@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 .venv/
+.venv-build/
 *.egg-info/
 .pytest_cache/
 /build/
@@ -9,3 +10,4 @@ __pycache__/
 *.fit
 *.xisf
 !tests/fixtures/*.fits
+.claude/settings.local.json

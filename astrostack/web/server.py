@@ -38,7 +38,7 @@ from ..tasks import sse_format
 from . import media
 
 HERE = os.path.dirname(__file__)
-PORT = 8775                       # neben der alten App (8765)
+PORT = int(os.environ.get("B2_PORT") or 8775)   # neben der alten App (8765); B2_PORT: Dev-Instanz (dev/start-dev.ps1)
 MAX_BODY = 10 * 1024 * 1024
 SETTINGS_LOCK = threading.Lock()
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")

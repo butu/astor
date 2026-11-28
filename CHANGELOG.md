@@ -5,6 +5,8 @@ Neueste Version oben. Der Abschnitt der aktuellen Version erscheint auch im Upda
 ## 0.14.2 – 28.11.2026
 
 - **Stacken ging nicht mehr, wenn b2stacker über Claude gestartet wurde.** PixInsight stürzte nach wenigen Sekunden ab („PixInsight hat das Startskript nicht ausgeführt“), weil es den Arbeitsordner `C:\Windows\System32` erbte – damit startet PixInsight 1.9.6 nicht. PixInsight startet jetzt immer in seinem eigenen Programmordner, egal wie b2stacker gestartet wurde. Betrifft Stacken, Selbsttest, eigene PixInsight-Skripte und „In PixInsight öffnen“.
+- **Einstellungsdatei aus dem Editor:** Eine `settings.json`, die mit Windows-Editor oder PowerShell gespeichert wurde (UTF-8 mit BOM), galt als kaputt und wurde durch die Standardwerte ersetzt. Sie wird jetzt normal gelesen.
+- **Claude findet b2stacker zuverlässiger,** auch wenn b2stacker unter einer festen Adresse läuft.
 
 ## 0.14.1 – 07.11.2026
 

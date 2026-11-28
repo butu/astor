@@ -97,7 +97,7 @@ def install(src: str | None = None, start=None, quit_fn=None) -> dict:
     logbook.event("installed", source=src, target=dst, shortcut=shortcut, claude=bool(claude and not claude.get("error")))
     if start is None:
         from .appclient import independent_env
-        start = lambda p: subprocess.Popen([p], close_fds=True, env=independent_env(),          # noqa: E731
+        start = lambda p: subprocess.Popen([p], close_fds=True, env=independent_env(), cwd=os.path.dirname(p),  # noqa: E731
                                            creationflags=0x00000008 | 0x00000200 if sys.platform == "win32" else 0)
     start(dst)
     if quit_fn:

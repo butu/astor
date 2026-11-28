@@ -1,0 +1,23 @@
+{
+  "enabledMcpjsonServers": ["b2stacker-dev"],
+  "permissions": {
+    "allow": [
+      "Bash(.venv/Scripts/python -m pytest *)",
+      "Bash(.venv/Scripts/python dev/mcp_selftest.py *)",
+      "Bash(.venv/Scripts/python dev/mcp_selftest.py)",
+      "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File dev/start-dev.ps1 *)",
+      "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File dev/start-dev.ps1)",
+      "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File dev/build-exe.ps1 *)",
+      "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File dev/build-exe.ps1)",
+      "Bash(gh run list *)",
+      "Bash(gh run view *)",
+      "Bash(gh run watch *)",
+      "Bash(git status *)",
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git diff)",
+      "Bash(git log *)",
+      "mcp__b2stacker-dev"
+    ]
+  }
+}

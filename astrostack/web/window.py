@@ -49,7 +49,7 @@ def run(port: int = server.PORT) -> None:
         oldwin._fallback(url)
         return
 
-    w = webview.create_window(oldwin.TITLE + " " + __version__, url, width=1440, height=920, min_size=(900, 600),
+    w = webview.create_window(oldwin.TITLE + " " + __version__ + (" DEV" if os.environ.get("B2_PORT") else ""), url, width=1440, height=920, min_size=(900, 600),
                               background_color="#0b0b0c", text_select=True)
     oldwin.STATE["window"] = w
 

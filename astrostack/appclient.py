@@ -36,12 +36,23 @@ def _probe(url: str, timeout: float = 0.6) -> dict | None:
         return None
 
 
+def _alive(url: str, timeout: float = 1.5) -> bool:
+    """Antwortet dort b2stacker? Neue App: /api/ping; alte App (bis 0.10): /api/sys."""
+    try:
+        with urllib.request.urlopen(url + "api/ping", timeout=timeout) as r:
+            if (json.loads(r.read() or b"{}") or {}).get("app") == "b2stacker":
+                return True
+    except Exception:  # noqa: BLE001 – kein Server, alte App (404), anderer Dienst
+        pass
+    return _probe(url, timeout) is not None
+
+
 def find() -> str | None:
     """URL der laufenden App oder None. B2_APP_URL überschreibt die Suche (Tests, anderer Port)."""
     env = os.environ.get("B2_APP_URL")
     if env:
         url = env.rstrip("/") + "/"
-        return url if _probe(url, 2.0) is not None else None
+        return url if _alive(url, 2.0) else None
     for port in PORTS:                               # zuerst die neue App (antwortet auf /api/ping)
         url = "http://127.0.0.1:%d/" % port
         try:
@@ -88,11 +99,19 @@ def independent_env() -> dict:
     return env
 
 
+def start_cwd() -> str:
+    """Arbeitsordner für den Start der App: Ordner der exe bzw. des Quellcodes – nie der des Starters. Die
+    MCP-Brücke läuft unter der Claude-Desktop-App in ``C:\Windows\System32``; das erbten sonst App und PixInsight."""
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(sys.executable)
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
 def start(window: bool | None = None, timeout: float = START_TIMEOUT) -> str:
     """App im Hintergrund starten (losgelöst: läuft weiter, wenn der Aufrufer endet) und auf sie warten."""
     window = _can_show_window() if window is None else window
     kw = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
-              env=independent_env())
+              env=independent_env(), cwd=start_cwd())
     if sys.platform == "win32":
         kw["creationflags"] = 0x00000008 | 0x00000200        # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
     else:
@@ -116,11 +135,12 @@ class Client:
         self.started = False
 
     def base(self) -> str:
-        if self.url and _probe(self.url, 1.5) is not None:
+        if self.url and _alive(self.url, 1.5):
             return self.url
         self.url = find()
         if not self.url:
-            if os.environ.get("B2_APP_URL"):           # feste Adresse: dort läuft nichts – nicht woanders starten
+            if os.environ.get("B2_APP_URL") and os.environ.get("B2_AUTOSTART") != "1":
+                # feste Adresse: dort läuft nichts – nicht woanders starten (Dev-Instanz: B2_AUTOSTART=1 + B2_PORT)
                 raise AppError("b2stacker läuft nicht unter %s." % os.environ["B2_APP_URL"])
             if not self.autostart:
                 raise AppError("b2stacker läuft nicht. Bitte b2stacker öffnen.")

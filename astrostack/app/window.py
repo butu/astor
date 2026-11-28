@@ -105,7 +105,8 @@ def focus() -> bool:
 
 def _storage_dir() -> str:
     base = os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA") or os.path.expanduser("~")
-    d = os.path.join(base, "b2stacker", "webview")
+    port = os.environ.get("B2_PORT")                       # Dev-Instanz: eigener Ordner neben dem Release
+    d = os.path.join(base, "b2stacker", "webview-%s" % port if port else "webview")
     os.makedirs(d, exist_ok=True)
     return d
 

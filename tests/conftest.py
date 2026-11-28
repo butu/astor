@@ -82,6 +82,32 @@ def _isolated_preview_cache(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_installed_pixinsight(monkeypatch, request):
+    """Tests sehen nie das auf dem Rechner installierte PixInsight (sonst hängt „gefunden/nicht gefunden“ vom PC ab).
+    Ausnahme: Tests mit echtem PixInsight (Marker ``realpi``)."""
+    if request.node.get_closest_marker("realpi"):
+        return
+    from astrostack import settings
+    monkeypatch.setattr(settings, "_default_pixinsight",
+                        lambda: os.path.join(os.path.sep, "nicht-installiert", "PixInsight", "bin", "PixInsight.exe"))
+
+
+def pytest_addoption(parser):
+    parser.addoption("--realpi", action="store_true", default=False,
+                     help="Tests mit dem installierten PixInsight ausführen (Marker realpi; dauert einige Minuten)")
+
+
+def pytest_collection_modifyitems(config, items):
+    """realpi-Tests laufen nur mit --realpi (oder -m realpi) – nie in der CI, nie nebenbei."""
+    if config.getoption("--realpi") or "realpi" in (config.getoption("-m") or ""):
+        return
+    skip = pytest.mark.skip(reason="echtes PixInsight: nur mit --realpi")
+    for item in items:
+        if item.get_closest_marker("realpi"):
+            item.add_marker(skip)
+
+
+@pytest.fixture(autouse=True)
 def _neutral_stack_options(monkeypatch, request):
     """Neue App: Stacken liest RAM-Grenze, Wachhalten und „Ergebnis öffnen“ aus den echten Einstellungen. In Tests
     neutral (kein RAM-Minimum, nichts öffnen) – außer ein Test prüft genau das (Marker ``stack_options``)."""

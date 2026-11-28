@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "b2stacker-dev": {
+      "command": ".venv/Scripts/python.exe",
+      "args": ["-m", "astrostack", "mcp"],
+      "env": {
+        "B2_APP_URL": "http://127.0.0.1:18775/",
+        "B2_PORT": "18775",
+        "B2_AUTOSTART": "1",
+        "B2_NO_UPDATE_CHECK": "1",
+        "ASTROSTACK_SETTINGS": "${LOCALAPPDATA}/b2stacker-dev/settings.json"
+      }
+    }
+  }
+}
