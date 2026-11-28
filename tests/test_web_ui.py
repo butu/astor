@@ -579,6 +579,11 @@ def test_gallery_add_folder_cover_on_start_tile_and_missing(page, app, tmp_path)
 def test_history_timeline_project_and_global(page, app):
     pid = pid_of(app, "vdB 131")
     with_stacks(app.core, pid)
+    # relative Zeitangabe: das neueste „Gestackt“ liegt immer 10 Tage zurück (feste Daten kippen sonst in „Letzten Monat“)
+    import datetime
+    ten_days = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    app.core.db.execute("UPDATE events SET at = ? WHERE id = (SELECT MAX(id) FROM events WHERE kind = 'stack_done' "
+                        "AND project_id = ?)", (ten_days, pid))
     page.goto(app.url + "#/p/%d/history" % pid)
     tl = page.locator(".tl")
     expect(tl).to_contain_text("neue Lights")
