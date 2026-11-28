@@ -82,6 +82,17 @@ def parse_tasklist(out: str) -> list[dict]:
     return res
 
 
+def pixinsight_cwd(exe: str) -> str | None:
+    r"""Arbeitsordner für jeden PixInsight-Start: der Programmordner von PixInsight.
+
+    PixInsight 1.9.6 stürzt beim Start sofort ab (QtWebEngine, ``user_agent_utils.cc NOTREACHED``, Code 0x80000003),
+    wenn der Arbeitsordner ``C:\Windows\System32`` ist. Den erbt b2stacker, sobald es von einem Prozess mit diesem
+    Arbeitsordner gestartet wird – z. B. über die MCP-Brücke aus der Claude-Desktop-App. Deshalb nie den eigenen
+    Arbeitsordner weitergeben. → Ordner oder None (unbekannt; dann wie bisher)"""
+    d = os.path.dirname(os.path.abspath(exe)) if exe and os.path.dirname(exe) else ""
+    return d if d and os.path.isdir(d) else None
+
+
 def pixinsight_processes() -> list[dict]:
     """Laufende PixInsight-Prozesse (Windows: tasklist). → [{pid, mem_mb}]"""
     if sys.platform != "win32":

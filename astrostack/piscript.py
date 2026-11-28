@@ -17,6 +17,7 @@ import sys
 import threading
 import time
 
+from . import system
 from .engines.pixinsight import StackError, build_command
 
 EXTENSIONS = (".js", ".scp")
@@ -87,7 +88,7 @@ def run(exe: str, script: str, args: list[str], workdir: str, log=print, cancel:
     log("Kommandozeile: %s" % cmd)
 
     popen = popen or _popen
-    kw = dict(stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+    kw = dict(stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=system.pixinsight_cwd(exe))
     if sys.platform == "win32":
         kw["creationflags"] = 0x08000000                       # CREATE_NO_WINDOW
         proc = popen(cmd, **kw)

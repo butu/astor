@@ -300,7 +300,8 @@ class Runner:
     def start(self, script: str, items: list[str]):
         cmd = build_command(self.exe, script, items)
         if sys.platform == "win32":
-            self.proc = subprocess.Popen(cmd, creationflags=0x08000000)  # CREATE_NO_WINDOW
+            self.proc = subprocess.Popen(cmd, creationflags=0x08000000,  # CREATE_NO_WINDOW
+                                         cwd=system.pixinsight_cwd(self.exe))
         else:
             self.proc = subprocess.Popen(shlex.split(cmd))
         return cmd
@@ -623,7 +624,7 @@ def run_plan(plan: dict, settings, log=print, on_status=None, cancel: threading.
         _record_stacks(plan, st, stamp, _log)
         _log("Fertig: " + ", ".join(os.path.basename(f) for f in st.finals))
         if (settings.open_results if open_results is None else open_results) and st.finals and real_pi:
-            subprocess.Popen([settings.pixinsight] + st.finals)
+            subprocess.Popen([settings.pixinsight] + st.finals, cwd=system.pixinsight_cwd(settings.pixinsight))
     except Cancelled:
         st.state, st.error = "cancelled", "vom Benutzer abgebrochen"
         _log("Abgebrochen.")

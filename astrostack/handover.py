@@ -19,6 +19,7 @@ import threading
 import time
 
 from . import db as dbm
+from . import system
 from .fmt import dm, dmy
 from .flow.plan import wbpp_values
 
@@ -387,7 +388,8 @@ def run(exe: str, launcher: str, job_path: str, progress=None, cancel: threading
         popen=subprocess.Popen, poll_s: float = 1.0) -> dict:
     """PixInsight mit dem Auftrag starten und bis zum Ende begleiten. → Ergebnis des Startskripts"""
     job = _read_json(job_path) or {}
-    kw = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+    kw = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+              cwd=system.pixinsight_cwd(exe))
     if sys.platform == "win32":
         kw["creationflags"] = 0x08000000
     proc = popen(command(exe, launcher, job_path), **kw)

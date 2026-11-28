@@ -917,7 +917,11 @@ class Core:
                                                    "ORDER BY id", (int(stack_id),)) if os.path.isfile(r["path"])]
         if not files:
             raise ValueError("Die Dateien dieses Stacks fehlen.")
-        (popen or subprocess.Popen)([self.pixinsight] + files)
+        if popen:
+            popen([self.pixinsight] + files)
+        else:
+            from . import system
+            subprocess.Popen([self.pixinsight] + files, cwd=system.pixinsight_cwd(self.pixinsight))
         logbook.event("open_in_pixinsight", project=pid, stack=stack_id, files=len(files))
         return dict(opened=files, stack_id=int(stack_id))
 

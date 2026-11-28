@@ -2,6 +2,10 @@
 
 Neueste Version oben. Der Abschnitt der aktuellen Version erscheint auch im Update-Dialog von b2stacker.
 
+## 0.14.2 – 28.11.2026
+
+- **Stacken ging nicht mehr, wenn b2stacker über Claude gestartet wurde.** PixInsight stürzte nach wenigen Sekunden ab („PixInsight hat das Startskript nicht ausgeführt“), weil es den Arbeitsordner `C:\Windows\System32` erbte – damit startet PixInsight 1.9.6 nicht. PixInsight startet jetzt immer in seinem eigenen Programmordner, egal wie b2stacker gestartet wurde. Betrifft Stacken, Selbsttest, eigene PixInsight-Skripte und „In PixInsight öffnen“.
+
 ## 0.14.1 – 07.11.2026
 
 - **Heute Nacht:** Beim Mond stehen nur noch Auf- und Untergang innerhalb der Nacht, in Klartext („geht um 05:03 auf“). Der Untergang am Nachmittag davor verwirrte.

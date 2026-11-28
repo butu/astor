@@ -941,7 +941,7 @@ def open_in_pixinsight(paths: list[str]):
     s = settings()
     if not os.path.exists(s.pixinsight):
         raise FileNotFoundError("PixInsight nicht gefunden: " + s.pixinsight)
-    subprocess.Popen([s.pixinsight] + paths)
+    subprocess.Popen([s.pixinsight] + paths, cwd=system.pixinsight_cwd(s.pixinsight))
 
 
 # ------------------------------------------------------------------ HTTP
