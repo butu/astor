@@ -92,7 +92,7 @@ def _work(item):
                 raw = imageio.load(path, data)
                 out["thumb"] = _calib_thumb(raw)
                 out["fast_jpg"] = _fast_media_plain(raw, meta)
-            except Exception:  # noqa: BLE001 – Vorschau ist Zugabe; „Neu prüfen“ holt sie nach
+            except Exception:  # noqa: BLE001 – Vorschau ist Zugabe; „Neu analysieren“ holt sie nach
                 pass
         return fid, out, None
     except Exception as e:  # noqa: BLE001

@@ -695,6 +695,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"app": "b2stacker", "ui": "neu", "version": __version__})
         if api == ["projects"]:
             return self._json(c.projects())
+        if api == ["hidden-projects"]:
+            return self._json(c.hidden_projects())
         if api == ["folder-suggestions"]:
             return self._json(c.folder_suggestions())
         if api == ["history"]:
@@ -926,6 +928,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(c.open_project(pid))
             if rest == ["rename"]:
                 return self._json(c.rename(pid, _text(b, "name")))
+            if rest == ["hide"]:
+                c.hide_project(pid, b.get("hidden") is not False)
+                return self._json({"ok": True})
+            if rest == ["open-folder"]:
+                return self._json({"path": c.open_project_folder(pid)})
             if rest == ["describe"]:
                 c.describe(pid, _text(b, "text"))
                 return self._json({"ok": True})

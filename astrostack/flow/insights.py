@@ -78,10 +78,10 @@ def _compute(db: dbm.Database, pid: int, ws) -> dict:
         no_tiles = sum(1 for r in rows if not r.get("tiles_fwhm"))
         if no_tiles:
             diag_note = ("Für %d von %d Lights fehlen die Messwerte über das Bildfeld (Schärfe in den Ecken, Sternform) – "
-                         "sie stammen aus einer älteren Version. „Neu prüfen“ misst sie nach." % (no_tiles, len(rows)))
+                         "sie stammen aus einer älteren Version. „Neu analysieren“ misst sie nach." % (no_tiles, len(rows)))
         elif no_night:
             diag_note = ("%d von %d Lights haben keine Nacht (Aufnahmezeit oder Standort fehlt im Header). Unter "
-                         "Einstellungen einen Ersatz-Standort eintragen und „Neu prüfen“." % (no_night, len(rows)))
+                         "Einstellungen einen Ersatz-Standort eintragen und „Neu analysieren“." % (no_night, len(rows)))
         else:
             diag_note = "Zu wenige verwendete Lights für Rig-Hinweise."
     first = db.one("SELECT f.meta_json FROM files f JOIN project_files pf ON pf.file_id = f.id WHERE pf.project_id = ? "

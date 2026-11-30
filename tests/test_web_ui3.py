@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from .test_web_ui import App, _wait, browser, pid_of, with_stacks  # noqa: F401
+from .test_web_ui import App, _wait, browser, menu, pick, pid_of, with_stacks  # noqa: F401
 
 try:
     from playwright.sync_api import expect
@@ -68,8 +68,7 @@ def test_mark_and_delete_frames(page, app, tmp_path):
     page.locator("#selBar [data-bulk='delete']").click()
     expect(page.locator("#vgrid .vt.del")).to_have_count(2)
     expect(page.locator("#delBan")).to_contain_text("2 Frames zum Löschen vorgemerkt")
-    page.click("#selClr")
-    page.locator("#fStat button", has_text="Zum Löschen").click()
+    pick(page, "#fStat", "delete")
     expect(page.locator("#vgrid .vt")).to_have_count(2)
     paths = [f["path"] for f in app.core.frames(pid, status="delete")["frames"]]
     assert len(paths) == 2 and all(os.path.isfile(p) for p in paths)
@@ -146,8 +145,8 @@ def test_stack_open_in_pixinsight_and_selftest_settings(page, app, monkeypatch):
     calls = []
     import subprocess
     monkeypatch.setattr(subprocess, "Popen", lambda cmd, *a, **k: calls.append(cmd))
-    page.goto(app.url + "#/p/%d/stacks" % pid)
-    page.locator("[data-pi]").first.click()
+    page.goto(app.url + "#/p/%d/gallery" % pid)
+    menu(page, page.locator(".gx2[data-sid]").first, "In PixInsight öffnen")
     expect(page.locator(".toast", has_text="PixInsight öffnet")).to_be_visible()
     assert calls and calls[0][0] == app.core.pixinsight
     page.click("#setBtn")
@@ -158,8 +157,9 @@ def test_stack_open_in_pixinsight_and_selftest_settings(page, app, monkeypatch):
 def test_compare_zoom(page, app):
     pid = pid_of(app, "vdB 131")
     with_stacks(app.core, pid)
-    page.goto(app.url + "#/p/%d/stacks" % pid)
-    page.click("#cmpLatest")
+    page.goto(app.url + "#/p/%d/gallery" % pid)
+    expect(page.locator(".gx2[data-sid]")).to_have_count(3)
+    menu(page, "#gMenu", "Neuesten Stack vergleichen")
     page.wait_for_function("() => document.querySelector('#cmpIa').naturalWidth > 0")
     box = page.locator("#cmpBox").bounding_box()
     page.mouse.move(box["x"] + box["width"] * 0.2, box["y"] + box["height"] / 2)
@@ -265,42 +265,62 @@ def test_frames_sort_filter_group_size_and_click_zoom(page, app):
     pid = pid_of(app, "vdB 131")
     page.goto(app.url + "#/p/%d/frames" % pid)
     expect(page.locator("#vgrid .vt")).to_have_count(7)
-    page.select_option("#fSortSel", "fwhm")                                    # schlechteste (größte) zuerst
+    expect(page.locator("#vgrid .fgc")).to_have_count(2)                          # nach Nacht gruppiert, alle offen
+
+    def view(what, key):
+        page.click("#fView")
+        page.locator("#selPop [data-%s='%s']" % (what, key)).click()
+        page.keyboard.press("Escape")
+        expect(page.locator("#selPop")).to_be_hidden()
+    view("vg", "")
+    expect(page.locator("#vgrid .fgc")).to_have_count(0)
+    view("vs", "fwhm")                                                            # schlechteste (größte) zuerst
     fw = [f["fwhm"] for f in app.core.frames(pid)["frames"]]
-    first = page.locator("#vgrid .vt[data-i='0'] .fx .m").inner_text()
-    assert first.replace("FWHM ", "").replace(",", ".").strip() == "%.2f" % max(x for x in fw if x is not None)
-    page.select_option("#fFilt", "RGB")
+    worst = ("FWHM %.2f" % max(x for x in fw if x is not None)).replace(".", ",")
+    expect(page.locator("#vgrid .vt[data-i='0']")).to_have_attribute("title", re.compile(re.escape(worst)))
+    page.click("#fView")
+    page.click("#fDir")
+    expect(page.locator("#fDir")).to_contain_text("Aufsteigend")
+    page.keyboard.press("Escape")
+    pick(page, "#fFilt", "RGB")
     expect(page.locator("#vgrid .vt")).to_have_count(3)
-    page.select_option("#fFilt", "")
-    page.select_option("#fGroup", "night")
-    expect(page.locator("#vgrid .vgh")).to_have_count(2)                      # 12.10. und 20.07.
-    expect(page.locator("#vgrid .vgh").first).to_contain_text("Nacht vom")
-    # Akkordeon im Solo-Modus: zu Beginn ist nur die erste Gruppe offen; die zweite öffnen schließt die erste
-    expect(page.locator("#vgrid .vgh.closed")).to_have_count(1)
-    expect(page.locator("#vgrid .vgh.closed")).to_contain_text("Frames")
-    n0 = page.locator("#vgrid .vt").count()
-    page.locator("#vgrid .vgh.closed").click()
-    expect(page.locator("#vgrid .vgh.closed")).to_have_count(1)
-    expect(page.locator("#vgrid .vgh").first).to_have_class(re.compile(r"\bclosed\b"))
-    page.locator("#vgrid .vgh").first.click()
-    expect(page.locator("#vgrid .vt")).to_have_count(n0)
-    # alle zu: die Hilfezeile darunter rutscht nicht ins Akkordeon (Feedback 0.13.1)
-    page.locator("#vgrid .vgh").first.click()
-    expect(page.locator("#vgrid .vgh.closed")).to_have_count(2)
-    page.wait_for_function("""() => {const g=document.querySelector('#vgrid'),h=[...g.querySelectorAll('.vgh')].pop(),
+    expect(page.locator("#fFilt")).to_have_text("RGB")
+    page.click("#fReset")
+    expect(page.locator("#vgrid .vt")).to_have_count(7)
+    view("vg", "night")
+    heads = page.locator("#vgrid .vgh")
+    expect(heads).to_have_count(2)
+    heads.first.click()
+    expect(page.locator("#vgrid .fgc.closed")).to_have_count(1)                   # die andere bleibt offen
+    heads.nth(1).click()
+    expect(page.locator("#vgrid .fgc.closed")).to_have_count(2)
+    expect(page.locator("#vgrid .vt")).to_have_count(0)
+    # alle zu: die Hilfezeile darunter rutscht nicht in die Karten (Feedback 0.13.1)
+    page.wait_for_function("""() => {const g=document.querySelector('#vgrid'),h=[...g.querySelectorAll('.fgc')].pop(),
         k=document.querySelector('#fKeys');if(!g||!h||!k)return false;const G=g.getBoundingClientRect(),
         H=h.getBoundingClientRect(),K=k.getBoundingClientRect();return G.bottom>=H.bottom-1&&K.top>=H.bottom;}""")
-    page.locator("#vgrid .vgh").first.click()
-    page.select_option("#fGroup", "status")
-    expect(page.locator("#vgrid .vgh").first).to_contain_text("Verwendet")
-    page.select_option("#fGroup", "night")
+    heads.first.click()
+    heads.nth(1).click()
+    expect(page.locator("#vgrid .vt")).to_have_count(7)
+    # ganze Gruppe auswählen und wieder aufheben
+    sel = page.locator("#vgrid [data-gsel]").first
+    sel.click()
+    expect(page.locator("#selBar")).to_be_visible()
+    expect(sel).to_have_text("Auswahl aufheben")
+    sel.click()
+    expect(page.locator("#selBar")).to_be_hidden()
+    view("vg", "status")
+    expect(heads.first).to_contain_text("Verwendet")
+    view("vg", "night")
     shot(page, "frames-gruppiert")
     w0 = page.wait_for_function("() => { const t = document.querySelector('#vgrid .vt'); "
                                 "return t && t.getBoundingClientRect().width; }").json_value()
+    page.click("#fView")
     page.locator("#fSize").fill("400")
     page.wait_for_function("w => { const t = document.querySelector('#vgrid .vt'); "
                            "return t && t.getBoundingClientRect().width > w * 1.5; }", arg=w0)
-    page.select_option("#fGroup", "")
+    page.keyboard.press("Escape")
+    view("vg", "")
     # Großansicht: Klick zoomt, Klick passt wieder ein; Metadaten aus dem Header
     page.locator("#vgrid .vt[data-i='0']").click()
     expect(page.locator("#lbMore")).to_contain_text("Gain")
@@ -311,42 +331,31 @@ def test_frames_sort_filter_group_size_and_click_zoom(page, app):
     expect(page.locator("#lbZoomI")).to_be_hidden()
 
 
-def test_overview_nights_rig_hints_and_report(page, app):
+def test_overview_nights_sort_rig_info_and_report(page, app):
     pid = pid_of(app, "vdB 131")
     page.goto(app.url + "#/p/%d/overview" % pid)
-    expect(page.locator("#insBox .ntab tr.nrow").first).to_be_visible(timeout=20000)
-    rows = page.locator("#insBox .ntab tr.nrow")
-    assert rows.count() >= 1
-    rows.first.locator("td").first.click()                       # aufklappen: Warum / Was tun
-    expect(page.locator("#insBox tr.nsub")).to_contain_text("Was tun")
-    fl = page.locator("#insBox tr.nsub [data-nflats]")
-    if fl.count():                                                  # „Flats anzeigen“: genau die verwendeten Flats
-        fl.first.click()
-        expect(page).to_have_url(re.compile(r"#/p/%d/frames" % pid))
-        expect(page.locator("#fType button.on")).to_contain_text("Flats")
-        expect(page.locator(".banner.info")).to_contain_text("Flats für die Nacht")
-        page.click("#fOnlyX")
-        page.goto(app.url + "#/p/%d/overview" % pid)
-        expect(page.locator("#insBox .ntab tr.nrow").first).to_be_visible(timeout=20000)
-        rows = page.locator("#insBox .ntab tr.nrow")
-    expect(page.locator("#insBox")).to_contain_text("Rig-Hinweise")
+    row = page.locator(".rstack .nrow").first
+    expect(row.locator(".pill")).to_be_visible(timeout=20000)                # Qualität ist berechnet
+    row.click()
+    expect(page.locator(".nb .nwhy")).to_contain_text("Frames")
     # sortierbare Spalten: zweiter Klick dreht um
-    page.locator("#insBox th[data-ns='night']").click()
-    expect(page.locator("#insBox th[data-ns='night']")).to_contain_text("▼")
-    page.locator("#insBox th[data-ns='fwhm']").click()
-    expect(page.locator("#insBox th[data-ns='fwhm']")).to_contain_text("▼")
-    page.locator("#insBox th[data-ns='night']").click()
-    rows = page.locator("#insBox .ntab tr.nrow")
+    head = page.locator(".rstack").first.locator("[data-rsort='eff']")
+    head.click()
+    expect(head).to_have_attribute("title", re.compile("aufsteigend"))
+    head.click()
+    expect(head).to_have_attribute("title", re.compile("absteigend"))
+    # „Was heißt das?“
+    page.locator("[data-info='eff']").first.click()
+    expect(page.locator("#tipPop")).to_contain_text("gewichtet nach Rauschen")
+    page.keyboard.press("Escape")
+    expect(page.locator("#tipPop")).to_be_hidden()
+    page.locator("#rigCard [data-ovs]").click()
+    expect(page.locator("#rigCard .rgr").first).to_be_visible()
     shot(page, "overview-insights")
-    page.click("#repOpen")
+    menu(page, "#pMenu", "Bericht")
     expect(page.locator("#repDlg")).to_be_visible()
     expect(page.frame_locator("#repFrame").locator("body")).to_contain_text("vdB 131", timeout=20000)
     page.locator("#repDlg [data-close]").click()
-    first = rows.first.get_attribute("data-nk")
-    rows.first.locator("[data-ngo]").click()                      # Frames genau dieser Nacht
-    expect(page).to_have_url(re.compile(r"#/p/%d/frames" % pid))
-    night = first.split("|")[0]
-    expect(page.locator("#fNight")).to_have_value(night)
 
 
 def test_stacking_flow_shows_phases_steps_and_live_log(page, app, tmp_path):
@@ -369,7 +378,8 @@ def test_stacking_flow_shows_phases_steps_and_live_log(page, app, tmp_path):
         gate.wait(30)
     t = app.core.tasks.submit("stack", "vdB 131 stacken", fn, lane="stack", project_id=pid)
     try:
-        page.goto(app.url + "#/p/%d/stacks" % pid)
+        page.goto(app.url + "#/p/%d/gallery" % pid)
+        page.click("#runTile")
         box = page.locator("#stackBox")
         expect(box).to_contain_text("Wird gestackt: RGB")
         expect(box.locator(".fstep.done")).to_contain_text("Kalibrier-Master")
@@ -387,8 +397,8 @@ def test_stacking_flow_shows_phases_steps_and_live_log(page, app, tmp_path):
 def test_cheat_sheet_for_finished_stack(page, app):
     pid = pid_of(app, "vdB 131")
     _stack(app, pid)
-    page.goto(app.url + "#/p/%d/stacks" % pid)
-    page.locator("[data-cheat]").first.click()
+    page.goto(app.url + "#/p/%d/gallery" % pid)
+    menu(page, page.locator(".gx2[data-sid]").first, "Spickzettel")
     dlg = page.locator("#cheatDlg")
     expect(dlg).to_be_visible()
     expect(dlg).to_contain_text("Linear (vor dem Strecken)")
@@ -424,12 +434,10 @@ def test_every_styled_select_takes_a_click(page, app):
             page.wait_for_function("([id, t]) => { const s = document.getElementById(id); "
                                    "return s && s.selectedIndex === t; }", arg=[sel_id, target])
             expect(page.locator("button.uisel[data-for='%s']" % sel_id)).to_contain_text(text[:12])
-    page.goto(app.url + "#/p/%d/frames" % pid)
-    expect(page.locator("#vgrid .vt").first).to_be_visible()
-    click_all("Frames")
-    page.goto(app.url + "#/p/%d/plan" % pid)
+    page.goto(app.url + "#/p/%d/overview" % pid)
     page.locator("[data-topt]").first.click()
-    click_all("Plan")
+    expect(page.locator("#optModal button.uisel").first).to_be_visible()
+    click_all("Optionen")
 
 
 def test_selected_frame_keeps_image_and_checkbox(page, app):
@@ -451,64 +459,40 @@ def test_selected_frame_keeps_image_and_checkbox(page, app):
     expect(t).not_to_have_class(re.compile(r"\bsel\b"))
 
 
-def test_stacking_tab_tiles_and_new_stack(page, app):
-    pid = pid_of(app, "vdB 131")
-    _stack(app, pid)
-    page.goto(app.url + "#/p/%d/stacks" % pid)
-    expect(page.locator("#pTabs a.on")).to_have_text(re.compile("^Stacks"))           # Feedback 0.13.1
-    expect(page.locator("#pTabs")).not_to_contain_text("bereit")                       # Ruhe, wenn alles passt
-    expect(page.locator(".stks .newstk")).to_be_visible()
-    expect(page.locator(".stks .stk[data-sid]")).to_have_count(1)
-    expect(page.locator(".stks .stk[data-sid] h3")).to_contain_text(re.compile(r"\d{4}-\d\d-\d\d HaO3 \d+h\d\d"))
-    shot(page, "stacking-tab")
-    page.click(".stks .newstk")
-    expect(page).to_have_url(re.compile(r"#/p/%d/plan$" % pid))
-    expect(page.locator("#pTabs a.on")).to_have_text(re.compile("^Stacks"))
-    expect(page.locator(".back", has_text="Stacks")).to_be_visible()
-    shot(page, "neuer-stack-plan")
+def test_night_state_quiet_unless_something_is_wrong(page, app):
+    """„Ruhe, wenn alles passt“ (Feedback 0.13.1): Abstand und von Hand gewählte Flats sind kein Befund; fehlende Flats
+    sperren, auffällige Flats und Frames sind gelb, „Passt so“ macht wieder Ruhe."""
+    page.wait_for_function("typeof nightState==='function'")
+    st = lambda f, fr=(): page.evaluate("([f,fr])=>nightState(f,fr)", [f, list(fr)])  # noqa: E731
+    ok = dict(night="2026-07-28", flat_night="2026-10-31", file_ids=[1, 2], verdict="good", far=True, days=95)
+    assert st(ok) == dict(lv="ok", t="Geklärt")
+    assert st(dict(ok, verdict="critical"))["t"] == "Flats prüfen"
+    assert st(dict(ok, verdict="critical", ok=True))["lv"] == "ok"
+    assert st(dict(ok, verdict="critical", manual=True))["lv"] == "ok"
+    assert st(dict(ok, file_ids=[])) == dict(lv="err", t="Flats fehlen")
+    assert st(dict(ok, file_ids=[], manual=True))["lv"] == "ok"
+    assert st(dict(ok, file_ids=[], master_path="m.xisf"))["lv"] == "ok"
+    warn = dict(type="light", status="use", origin="auto", reason="elongierte Sterne")
+    assert st(ok, [warn])["t"] == "1 Frame prüfen"
+    assert st(dict(ok, verdict="warning"), [warn, warn])["t"] == "Flats · 2 Frames prüfen"
+    assert st(ok, [dict(warn, origin="manual"), dict(warn, status="skip"), dict(warn, reason="")])["lv"] == "ok"
+    assert st(None)["lv"] == "muted"
 
 
-def test_overview_flat_problems_one_line_per_set_with_reason(page, app):
-    """Feedback 0.13: eine Zeile je Flat-Satz mit dem Grund. Feedback 0.13.1 („Ruhe, wenn alles passt“): der Abstand
-    erscheint gar nicht mehr, von Hand gewählte Flats auch nicht; ein vorhandener Master steht mit Namen da."""
-    page.wait_for_function("typeof problems==='function'")
-    fl = lambda night, days, manual=False: dict(  # noqa: E731
-        night=night, flat_night="2026-10-31", file_ids=[1, 2, 3], verdict="manual" if manual else "critical",
-        manual=manual, far=days > 14, days=days, reason="Flats vom 2026-10-31 (%d Tage entfernt), 43 Frames" % days,
-        findings=[dict(level="info" if manual else "critical", title="Flats zu hell"),
-                  dict(level="warning", title="Farbring")], hints=[])
-    plan = dict(runs=[dict(name="HaO3", enabled=True, problems=[],
-                           flats=[fl("2026-07-28", 95), fl("2026-10-18", 13), fl("2026-10-24", 7)])])
-    out = page.evaluate("p=>problems(p)", plan)
-    errs = [x for x in out if x["lvl"] == "err"]
-    assert len(errs) == 1 and "Flats zu hell" in errs[0]["t"] and "Tage" not in errs[0]["t"]
-    assert "3 Nächte" in errs[0]["t"] and "Farbring" not in errs[0]["t"]
-    assert not [x for x in out if x["lvl"] == "info"]
-    plan["runs"][0]["flats"][0]["master"] = dict(label="Master Flat 31.10. (aus 3 Flats)")
-    assert "Master Flat 31.10." in page.evaluate("p=>problems(p)", plan)[0]["t"]
-    plan["runs"][0]["flats"] = [fl("2026-07-28", 95, manual=True)]   # von Hand gewählt → bestätigt, Ruhe
-    assert page.evaluate("p=>problems(p)", plan) == []
-    plan["runs"][0]["flats"] = [dict(fl("2026-07-28", 95), verdict="good", findings=[])]
-    assert page.evaluate("p=>problems(p)", plan) == []
-
-
-def test_overview_quiet_solo_accordion_and_tonight(page, app):
-    """Feedback 0.13.1: Nächte und Rig-Hinweise als Akkordeon (Solo: eines auf, die anderen zu), Spalte „Kalibriert“
-    wie im Plan, Sichtbarkeit heute Nacht (hier ohne Koordinaten: Klartext), Quellordner eingeklappt."""
+def test_overview_sections_collapse_and_remember(page, app):
     pid = pid_of(app, "vdB 131")
     page.goto(app.url + "#/p/%d/overview" % pid)
-    expect(page.locator("#insBox .ntab tr.nrow").first).to_be_visible(timeout=20000)
-    expect(page.locator("#insBox .ntab thead")).to_contain_text("Kalibriert")
-    expect(page.locator("#tonCard")).to_contain_text("Sichtbarkeit heute Nacht")
-    page.locator("#insBox .acch[data-acck='rig']").click()
-    expect(page.locator("#insBox .ntab")).to_have_count(0)                  # Solo: Nächte zu
-    expect(page.locator("#insBox .acch[data-acck='rig']")).to_have_attribute("aria-expanded", "true")
-    page.locator("#srcCard .acch").click()
-    expect(page.locator("#insBox .acch[data-acck='rig']")).to_have_attribute("aria-expanded", "false")
+    expect(page.locator("#tonCard")).to_contain_text("Heute Nacht")            # hier ohne Koordinaten: Klartext
+    expect(page.locator("#rigCard .rgr")).to_have_count(0)
+    page.locator("#srcCard [data-ovs]").click()
     expect(page.locator(".srcrow")).to_have_count(1)
-    page.reload()                                                          # Zustand bleibt
+    run = page.locator(".rstack").first
+    run.locator(".rhd").click()
+    expect(run.locator(".nrow")).to_have_count(0)
+    page.reload()                                                              # Zustand bleibt
     expect(page.locator(".srcrow")).to_have_count(1)
-    expect(page.locator("#pAddSrc")).to_be_visible()
+    expect(page.locator(".rstack").first.locator(".nrow")).to_have_count(0)
+    expect(page.locator(".rstack").nth(1).locator(".nrow")).to_have_count(1)
 
 
 def test_drop_folder_into_window_and_new_project_suggestions(page, app, tmp_path):

@@ -175,6 +175,18 @@ def pid_of(app, name):
     return library.find_project(app.core.db, name)
 
 
+def pick(page, button, value):
+    """Auswahl an einem Filterknopf (Frames)."""
+    page.click(button)
+    page.locator("#selPop [data-v='%s']" % value).click()
+
+
+def menu(page, opener, text):
+    """Menü öffnen (Knopf oder Galerie-Kachel) und einen Punkt wählen."""
+    (page.locator(opener) if isinstance(opener, str) else opener).click()
+    page.locator("#selPop .mi", has_text=text).click()
+
+
 # ---------------------------------------------------------------- Startseite und neues Projekt
 
 def test_start_page_tiles_search_sort_months_and_new_project(page, app, tmp_path):
@@ -217,7 +229,7 @@ def test_start_page_tiles_search_sort_months_and_new_project(page, app, tmp_path
     expect(page).to_have_url(re.compile(r"#/p/\d+$"))
     expect(page.locator("#pName")).to_have_text("Neu")
     assert app.core.tasks.wait_idle(60)
-    expect(page.locator(".pmeta")).to_contain_text("Lights", timeout=10000)
+    expect(page.locator(".pmeta")).to_contain_text("6 Frames", timeout=10000)
     expect(page.locator("#tind")).to_contain_text("Alles erledigt")
     folders = app.core.project(pid_of(app, "Neu"))["folders"]
     assert folders[0]["path"].endswith("vdB 131")
@@ -227,13 +239,12 @@ def test_project_page_rename_describe_and_live_progress(page, app):
     pid = pid_of(app, "vdB 131")
     page.goto(app.url + "#/p/%d" % pid)
     expect(page.locator("#pName")).to_have_text("vdB 131")
-    # Ruhe, wenn alles passt (Feedback 0.13.1): kein „Bereit zum Stacken“, Quellordner eingeklappt
-    expect(page.locator(".banner.ok")).to_have_count(0)
+    expect(page.locator(".pmeta")).to_contain_text("2 Nächte")
+    expect(page.locator("#pTabs a")).to_have_text([re.compile(x) for x in ("Übersicht", "Frames", "Galerie", "Verlauf")])
+    # Quellordner eingeklappt (Ruhe, wenn alles passt)
     expect(page.locator(".srcrow")).to_have_count(0)
-    expect(page.locator("#srcCard .acch")).to_contain_text("1 Ordner")
-    page.locator("#srcCard .acch").click()
+    page.locator("#srcCard [data-ovs]").click()
     expect(page.locator(".srcrow")).to_have_count(1)
-    expect(page.locator("#insBox .acch[data-acck='nights']")).to_have_attribute("aria-expanded", "false")  # Solo
     # Umbenennen (Enter) und Beschreibung
     page.click("#pRen")
     page.fill("#renIn", "Iris")
@@ -244,9 +255,31 @@ def test_project_page_rename_describe_and_live_progress(page, app):
     page.fill("#descIn", "Neue Notiz")
     page.click("#descOk")
     expect(page.locator("#pDesc")).to_have_text("Neue Notiz")
-    # Neu prüfen: Auftrag erscheint live in der Kopfzeile und endet mit „Alles erledigt“
-    page.click("#pRefresh")
+    # ohne Beschreibung steht der Punkt im Menü
+    app.core.describe(pid, "")
+    page.reload()
+    expect(page.locator("#pDesc")).to_have_count(0)
+    menu(page, "#pMenu", "Beschreibung hinzufügen")
+    page.fill("#descIn", "Wieder da")
+    page.click("#descOk")
+    expect(page.locator("#pDesc")).to_have_text("Wieder da")
+    # Neu analysieren: Auftrag erscheint live in der Kopfzeile und endet mit „Alles erledigt“
+    menu(page, "#pMenu", "Neu analysieren")
     expect(page.locator("#tind")).to_contain_text("Alles erledigt", timeout=30000)
+
+
+def test_hide_project_and_bring_it_back(page, app):
+    pid = pid_of(app, "Cirrus")
+    page.goto(app.url + "#/p/%d" % pid)
+    menu(page, "#pMenu", "Aus der Liste entfernen")
+    page.click("#askOk")
+    expect(page.locator(".tile[data-pid]")).to_have_count(2)
+    assert app.core.project(pid)["name"] == "Cirrus"                              # nur ausgeblendet
+    page.click("#setBtn")
+    expect(page.locator("#hidList")).to_contain_text("Cirrus")
+    page.locator("[data-unhide]").click()
+    expect(page.locator("#hidF")).to_be_hidden()
+    assert any(p["id"] == pid for p in app.core.projects())
 
 
 # ---------------------------------------------------------------- Frames
@@ -254,26 +287,34 @@ def test_project_page_rename_describe_and_live_progress(page, app):
 def test_frames_virtualized_grid_lightbox_and_keyboard(page, app):
     pid = fake_project(app.core, "Viele", 3000, thumb=None, skip_every=0)
     page.goto(app.url + "#/p/%d/frames" % pid)
-    expect(page.locator("#fStat button[data-k='all'] .n")).to_have_text(re.compile(r"3\s000"))   # Zahl im Knopf
-    expect(page.locator("#fSum")).not_to_contain_text("angezeigt")
+    page.locator("#vgrid .vt").first.wait_for()
+    page.click("#fStat")
+    expect(page.locator("#selPop [data-v='all']")).to_contain_text(re.compile(r"3\s000"))      # Zahl je Status
+    page.keyboard.press("Escape")
     n = page.locator("#vgrid .vt").count()
     assert 0 < n < 200, n                                                         # nur sichtbare Kacheln im DOM
     page.locator("#view").evaluate("v => v.scrollTop = v.scrollHeight")
     expect(page.locator("#vgrid .vt[data-i='2999']")).to_be_attached()             # letzte Kachel gerendert
     assert page.locator("#vgrid .vt").count() < 200
     # Status-Filter und Mehrfachauswahl
-    page.locator("#fStat button", has_text="Aussortiert").click()
-    expect(page.locator("#fStat button[data-k='skip'] .n")).to_have_text("0")
-    page.locator("#fStat button", has_text="Alle").click()
+    pick(page, "#fStat", "skip")
+    expect(page.locator("#vgrid")).to_contain_text("Keine Frames in dieser Auswahl")
+    page.click("#fReset")
     page.locator("#view").evaluate("v => v.scrollTop = 0")
     first = page.locator("#vgrid .vt[data-i='0']")
     first.locator(".cb").click()
     page.locator("#vgrid .vt[data-i='4']").click(modifiers=["Shift"])
-    expect(page.locator("#selBar")).to_contain_text("5 ausgewählt")
+    expect(page.locator("#selBar")).to_contain_text("5 Frames ausgewählt")
     page.locator("#selBar [data-bulk='skip']").click()
     expect(page.locator("#vgrid .vt.skip")).to_have_count(5)
-    expect(page.locator("#fStat button[data-k='skip'] .n")).to_have_text("5")
-    page.click("#selClr")
+    expect(page.locator("#selBar")).to_be_hidden()                                # danach ist die Auswahl aufgehoben
+    page.click("#fStat")
+    expect(page.locator("#selPop [data-v='skip']")).to_contain_text("5")
+    page.keyboard.press("Escape")
+    # Tastatur auf der Auswahl
+    first.locator(".cb").click()
+    page.keyboard.press("v")
+    expect(page.locator("#vgrid .vt.skip")).to_have_count(4)
 
     # Großansicht im kleinen Projekt mit echten Bildern
     vdb = pid_of(app, "vdB 131")
@@ -292,7 +333,8 @@ def test_frames_virtualized_grid_lightbox_and_keyboard(page, app):
     expect(page.locator("#lbN")).to_contain_text("2 von 7")
     _wait(lambda: st(0)["status"] == "skip" and st(0)["origin"] == "manual")
     page.keyboard.press("ArrowLeft")
-    expect(page.locator("#lbSide .pill").first).to_have_text("aussortiert")
+    expect(page.locator("#lbSide .lbst")).to_contain_text("Nicht verwendet")
+    expect(page.locator("#lbSide .lbst")).to_contain_text("Von dir entschieden")
     page.keyboard.press("a")                                                      # zurück auf Automatik
     _wait(lambda: st(0)["origin"] is None or st(0)["origin"] == "auto")
     page.keyboard.press("v")
@@ -318,58 +360,163 @@ def _wait(cond, timeout=10.0):
 
 # ---------------------------------------------------------------- Plan und Stacken
 
-def test_plan_setting_persists_and_stack_shows_progress(page, app):
+def test_options_persist_and_single_run_stack_shows_progress(page, app):
     pid = pid_of(app, "vdB 131")
-    page.goto(app.url + "#/p/%d/plan" % pid)
-    runs = page.locator(".run")
-    expect(runs).to_have_count(2)
-    ha = page.locator(".run", has_text="HaO3")
-    ha.locator("[data-tcal]").click()
-    expect(ha.locator(".calrow").first).to_contain_text("Nacht")
-    expect(ha.locator("details.help")).to_contain_text("Wie wählt b2stacker")
+    page.goto(app.url + "#/p/%d/overview" % pid)
+    expect(page.locator(".rstack")).to_have_count(2)
+    ha = page.locator(".rstack", has_text="HaO3")
+    run = lambda: next(r for r in app.core.plan(pid)["runs"] if r["filter"] == "HaO3")  # noqa: E731
+    st = lambda k: next(x for x in run()["settings"] if x["key"] == k)  # noqa: E731
     ha.locator("[data-topt]").click()
-    opt = lambda: page.locator(".run", has_text="HaO3").locator(".optrow", has_text="Lokale Normalisierung")  # noqa: E731
-    sel = lambda: opt().locator("select[data-set]")  # noqa: E731
-    s0 = [x for r in app.core.plan(pid)["runs"] if r["name"] == "HaO3" for x in r["settings"]
-          if x["key"] == "local_normalization"][0]
-    expect(sel()).to_have_value("auto")                                  # Automatisch (an/aus)
-    assert ("an" if s0["auto"] else "aus") in opt().locator("button.uisel").inner_text()
-    # gleicher Wert wie die Automatik fest wählen: bleibt fest (früher nicht möglich)
-    sel().select_option("true" if s0["auto"] else "false")
-    expect(opt().locator(".adj")).to_have_text("fest")
-    s = [x for r in app.core.plan(pid)["runs"] if r["name"] == "HaO3" for x in r["settings"]
-         if x["key"] == "local_normalization"][0]
-    assert s["fixed"] and s["value"] is s0["auto"]
-    page.reload()                                                        # offener Bereich bleibt offen
-    expect(page.locator(".run", has_text="HaO3").locator("[data-topt]")).to_have_class(re.compile(r"\bopen\b"))
-    expect(opt().locator(".adj")).to_have_text("fest")
-    sel().select_option("auto")
-    expect(page.locator(".run", has_text="HaO3").locator(".optrow .adj")).to_have_count(0)
-    # Auswahl: Rejection (gestaltete Auswahlbox, darunter das echte <select>)
-    page.locator(".run", has_text="HaO3").locator("select[data-set$='|rejection']").select_option("winsorized")
-    expect(page.locator(".run", has_text="HaO3").locator(".optrow", has_text="Pixel-Rejection").locator(".adj")) \
-        .to_have_text("fest")
+    m = page.locator("#optModal")
+    expect(m).to_contain_text("Optionen · HaO3")
+    sel = m.locator("select[data-set$='|local_normalization']")
+    s0 = st("local_normalization")
+    expect(sel).to_have_value("auto")                                    # Automatisch (an/aus)
+    assert ("an" if s0["auto"] else "aus") in m.locator("button.uisel[data-for='opt_local_normalization']").inner_text()
+    # gleicher Wert wie die Automatik fest wählen: bleibt fest
+    sel.select_option("true" if s0["auto"] else "false")
+    expect(m.locator(".optrow.fixed")).to_have_count(1)
+    assert st("local_normalization")["fixed"]
+    m.locator("select[data-set$='|rejection']").select_option("winsorized")
+    expect(m.locator(".optrow.fixed")).to_have_count(2)
+    # Info-Knopf im Fenster: Grund der Automatik
+    m.locator(".optrow", has_text="Pixel-Rejection").locator(".ib").click()
+    expect(page.locator("#tipPop")).to_contain_text("Pixel-Rejection")
+    page.keyboard.press("Escape")                                        # Esc schließt erst den Hinweis …
+    expect(page.locator("#tipPop")).to_be_hidden()
+    expect(m).to_be_visible()
+    page.keyboard.press("Escape")                                        # … dann das Fenster
+    expect(m).to_be_hidden()
+    expect(ha.locator(".rfo")).to_contain_text("2 geändert")
+    page.reload()
+    ha.locator("[data-topt]").click()
+    m.locator(".optsd summary").click()
+    m.locator("[data-sd$='|structureLayers']").fill("6")
+    m.locator("[data-sd$='|structureLayers']").blur()
+    expect(m.locator(".sdrow .adj")).to_have_count(1)
+    assert st("star_detection")["value"]["structureLayers"] == 6
+    m.locator("[data-sd$='|structureLayers']").fill("")                  # leer = zurück zum Vorschlag
+    m.locator("[data-sd$='|structureLayers']").blur()
+    expect(m.locator(".sdrow .adj")).to_have_count(0)
+    assert "structureLayers" not in st("star_detection")["edited_keys"]
+    page.click("#planReset")
+    expect(m.locator(".optrow.fixed")).to_have_count(0)
+    m.locator(".mft [data-mx]").click()
+    expect(ha.locator(".rfo")).to_contain_text("automatisch")
     # Lauf umbenennen
-    page.locator(".run", has_text="HaO3").locator("[data-rren]").click()
+    ha.hover()
+    ha.locator("[data-rren]").click()
     page.fill("#txtIn", "Ha+OIII")
     page.click("#txtOk")
-    expect(page.locator(".run", has_text="Ha+OIII")).to_have_count(1)
-    assert any(r["name"] == "Ha+OIII" for r in app.core.plan(pid)["runs"])
-    # Stacken: Auftrag startet, Fortschritt kommt per SSE, am Ende fertig
-    go = page.locator("#stackGo")
+    ha = page.locator(".rstack", has_text="Ha+OIII")
+    expect(ha).to_have_count(1)
+    # Nur diesen Filter stacken: Galerie zeigt den laufenden Stack, am Ende genau einen fertigen
+    app.core.decide(pid, [f["id"] for f in app.core.frames(pid)["frames"] if f["reason"] and f["status"] == "use"], "use")
+    go = ha.locator("[data-go]")
     expect(go).to_be_enabled()
     os.environ["FAKE_STEP_S"] = "0.4"
     try:
         go.click()
+        expect(page).to_have_url(re.compile(r"#/p/%d/gallery$" % pid))
+        expect(page.locator("#runTile")).to_contain_text("Neuer Stack", timeout=10000)
+        page.click("#runTile")
         expect(page.locator("#stackBox")).to_contain_text("gestackt", timeout=10000)
-        expect(page.locator("#tind")).not_to_contain_text("Alles erledigt")
         assert app.core.tasks.wait_idle(60)
     finally:
         os.environ.pop("FAKE_STEP_S", None)
-    expect(page.locator("#stackGo")).to_be_visible(timeout=10000)
-    assert app.core.stacks(pid)[0]["status"] == "done"
+    expect(page.locator("#flowDlg")).to_be_hidden(timeout=10000)
+    expect(page.locator(".gx2[data-sid]")).to_have_count(1, timeout=10000)
+    expect(page.locator("#runTile")).to_have_count(0)
+    stacks = app.core.stacks(pid)
+    assert [s["run_label"] for s in stacks] == ["Ha+OIII"] and stacks[0]["status"] == "done"
     page.locator("#tind").click()
     expect(page.locator("#taskPop")).to_contain_text("fertig")
+
+
+def test_missing_flats_block_until_decided(page, app):
+    """Design v2: fehlende Flats sperren den Filter (und „Alle stacken“), bis Flats gewählt oder „Ohne Flats“ bestätigt ist."""
+    pid = pid_of(app, "vdB 131")
+    co = app.core
+    flats = [f["id"] for f in co.frames(pid, type_="flat")["frames"]]
+    co.decide(pid, flats, "skip")
+    page.goto(app.url + "#/p/%d/overview" % pid)
+    ha = page.locator(".rstack", has_text="HaO3")
+    expect(ha.locator(".nrow")).to_contain_text("Flats fehlen")
+    expect(ha.locator("[data-go]")).to_be_disabled()
+    expect(page.locator("#stackGo")).to_be_disabled()
+    expect(page.locator("#startBar")).to_contain_text("lösen, dann geht es los")
+    ha.locator(".nrow").click()
+    ha.locator("[data-noflats]").click()
+    expect(ha).to_contain_text("Staub und Vignettierung")
+    ha.locator("[data-noflatsno]").click()
+    ha.locator("[data-noflats]").click()
+    ha.locator("[data-noflatsok]").click()
+    expect(ha.locator(".nrow")).not_to_contain_text("Flats fehlen")
+    expect(ha).to_contain_text("Ohne Flats, von dir bestätigt")
+    expect(ha.locator("[data-go]")).to_be_enabled()
+    ha.locator("[data-unack]").click()
+    expect(ha.locator(".nrow")).to_contain_text("Flats fehlen")
+    expect(ha.locator("[data-go]")).to_be_disabled()
+
+
+def test_flat_warning_ack_persists_and_expires_with_other_flats(page, app):
+    """„Passt so“: gespeichert und nur für genau diese Flats gültig."""
+    pid = pid_of(app, "vdB 131")
+    co = app.core
+    run = next(r for r in co.plan(pid)["runs"] if r["filter"] == "HaO3")
+    f = run["flats"][0]
+    assert f["sig"] and not f["ok"]
+    get = lambda: next(r for r in co.plan(pid)["runs"] if r["id"] == run["id"])["flats"][0]  # noqa: E731
+    co.edit_plan(pid, runs={run["id"]: {"flat_ok": {f["night"]: f["sig"]}}})
+    assert get()["ok"]
+    co.decide(pid, f["file_ids"][:1], "skip")                                     # andere Flats → neu fragen
+    assert get()["sig"] != f["sig"] and not get()["ok"]
+    with pytest.raises(ValueError):
+        co.edit_plan(pid, runs={run["id"]: {"flat_ok": True}})
+    co.decide(pid, f["file_ids"][:1], "auto")
+    # Oberfläche: Warnung im Plan vortäuschen → „Passt so“ speichert die Kennung, „Rückgängig“ löscht sie
+    co.edit_plan(pid, runs={run["id"]: {"flat_ok": None}})
+    page.goto(app.url + "#/p/%d/overview" % pid)
+    page.locator(".rstack", has_text="HaO3").locator(".nrow").click()
+    res = page.evaluate("""() => { const r = S.P.plan.runs.find(x => x.filter === 'HaO3'), f = r.flats[0];
+        f.verdict = 'critical'; f.hints = [{level: 'critical', title: 'Flats zu hell', text: 'x'}]; renderRuns();
+        return nightState(f, []).t; }""")
+    assert res == "Flats prüfen"
+    page.locator("[data-ack]").click()
+    _wait(lambda: get()["ok"])
+
+
+def test_frames_to_check_counted_per_night_and_confirmed(page, app):
+    """Gelbe Frames („prüfen“): automatisch verwendet, aber auffällig; V bestätigt, der Zähler geht zurück."""
+    pid = pid_of(app, "vdB 131")
+    co = app.core
+    # die Teststerne sind länglich: alle 3 HaO3-Lights sind auffällig, werden aber verwendet
+    auto = [f for f in co.frames(pid)["frames"] if f["filter"] == "HaO3" and f["status"] == "use"]
+    assert len(auto) == 3 and all(f["reason"] == "elongierte Sterne" for f in auto)
+    page.goto(app.url + "#/p/%d/overview" % pid)
+    row = page.locator(".rstack", has_text="HaO3").locator(".nrow").first
+    expect(row).to_contain_text("3 Frames prüfen", timeout=15000)
+    row.click()
+    page.locator(".rstack", has_text="HaO3").locator("[data-frtog]").click()
+    expect(page.locator(".ngr .vt.warnf")).to_have_count(3)
+    expect(page.locator(".ngr .vt.warnf .why").first).to_contain_text("Sterne leicht oval")
+    page.locator(".ngr .vt.warnf").first.click()                                  # Großansicht aus der Übersicht
+    expect(page.locator("#lb")).to_be_visible()
+    expect(page.locator("#lbSide .lbst")).to_contain_text("Mit V bestätigen")
+    page.keyboard.press("v")
+    page.keyboard.press("Escape")
+    expect(row).to_contain_text("2 Frames prüfen")
+    _wait(lambda: sum(f["origin"] == "manual" for f in co.frames(pid)["frames"]) == 1)
+    page.locator(".ngr .vt.warnf .cb").first.click()
+    page.locator(".ngr .vt.warnf .cb").last.click()
+    expect(page.locator("#selBar")).to_contain_text("2 Frames ausgewählt")
+    page.locator("#selBar [data-bulk='use']").click()
+    expect(row).to_contain_text("Geklärt")
+    page.goto(app.url + "#/p/%d/frames" % pid)
+    pick(page, "#fStat", "warn")
+    rest = sum(f["status"] == "use" and f["origin"] != "manual" and bool(f["reason"]) for f in co.frames(pid)["frames"])
+    expect(page.locator("#vgrid .vt")).to_have_count(rest)
 
 
 # ---------------------------------------------------------------- Ersteinrichtung und Einstellungen
@@ -448,44 +595,48 @@ def with_stacks(co, pid):
     return a, b, c
 
 
-def test_stacks_list_note_cover_and_delete(page, app):
+def test_gallery_stacks_note_cover_and_delete(page, app):
     pid = pid_of(app, "vdB 131")
     a, b, c = with_stacks(app.core, pid)
-    page.goto(app.url + "#/p/%d/stacks" % pid)
-    cards = page.locator(".stk[data-sid]")
+    page.goto(app.url + "#/p/%d/stacks" % pid)                                     # alter Link führt in die Galerie
+    expect(page.locator("#pTabs a.on")).to_contain_text("Galerie")
+    cards = page.locator(".gx2[data-sid]")
     expect(cards).to_have_count(3)
-    expect(cards.first).to_contain_text("fehlgeschlagen")                          # neuester zuerst
-    good = page.locator(".stk[data-sid='%d']" % b)
-    expect(good.locator(".qv")).to_contain_text("Schärfe (FWHM)")
-    expect(good.locator(".sp img")).to_be_visible()
-    expect(good.locator(".smeta")).to_contain_text("150 Lights")
-    expect(page.locator("#cmpBar")).to_contain_text("3 Stacks")
-    # Notiz
-    good.locator(".snote").click()
-    page.fill("#noteIn", "Lieblingsversion")
-    page.click("#noteOk")
-    expect(good.locator(".snote")).to_have_text("Lieblingsversion")
-    assert [s for s in app.core.stacks(pid) if s["id"] == b][0]["note"] == "Lieblingsversion"
+    expect(page.locator("#gCount")).to_have_text("3 Bilder")
+    expect(cards.first).to_contain_text("Fehlgeschlagen")                          # neuester zuerst
+    expect(cards.first).to_contain_text("WBPP hat kein Master erzeugt")
+    good = page.locator(".gx2[data-sid='%d']" % b)
+    expect(good.locator("img")).to_be_visible()
+    expect(good).to_contain_text("14.10.2026 · HaO3")
+    # Ansehen: Qualität und Notiz
+    menu(page, good, "Ansehen")
+    expect(page.locator("#gvSide .qv")).to_contain_text("Schärfe (FWHM)")
+    page.fill("#gvNote", "Lieblingsversion")
+    page.locator("#gvNote").blur()
+    _wait(lambda: [s for s in app.core.stacks(pid) if s["id"] == b][0]["note"] == "Lieblingsversion")
+    page.keyboard.press("Escape")
+    expect(page.locator("#gv")).to_be_hidden()
     # Projektbild → Startseite zeigt die Stack-Vorschau
-    good.locator("[data-cover]").click()
+    menu(page, good, "Als Projektbild")
     expect(good.locator(".pill", has_text="Projektbild")).to_be_visible()
     page.goto(app.url + "#/")
     ph = page.locator(".tile[data-pid='%d'] .ph" % pid)
     expect(ph).to_have_attribute("style", re.compile(r"/api/stacks/%d/preview" % b))
     # Löschen mit Rückfrage
-    page.goto(app.url + "#/p/%d/stacks" % pid)
-    page.locator(".stk[data-sid='%d'] [data-del]" % c).click()
+    page.goto(app.url + "#/p/%d/gallery" % pid)
+    menu(page, page.locator(".gx2[data-sid='%d']" % c), "Löschen")
     expect(page.locator("#askDlg")).to_be_visible()
     page.click("#askOk")
-    expect(page.locator(".stk[data-sid]")).to_have_count(2)
+    expect(page.locator(".gx2[data-sid]")).to_have_count(2)
     assert [s["id"] for s in app.core.stacks(pid)] == [b, a]
 
 
 def test_compare_overlay_slider_and_values(page, app):
     pid = pid_of(app, "vdB 131")
     a, b, _ = with_stacks(app.core, pid)
-    page.goto(app.url + "#/p/%d/stacks" % pid)
-    page.click("#cmpLatest")
+    page.goto(app.url + "#/p/%d/gallery" % pid)
+    expect(page.locator(".gx2[data-sid]")).to_have_count(3)
+    menu(page, "#gMenu", "Neuesten Stack vergleichen")
     cmp = page.locator("#cmp")
     expect(cmp).to_be_visible()
     expect(page.locator("#cmpSide .mtab")).to_contain_text("besser")
@@ -511,26 +662,19 @@ def test_compare_overlay_slider_and_values(page, app):
     _wait(lambda: [s for s in app.core.stacks(pid) if s["id"] == a][0]["note"] == "geändert im Vergleich")
     page.keyboard.press("Escape")
     expect(cmp).to_be_hidden()
-    # 0.12.2: Klick aufs Vorschaubild öffnet den Stack groß (statt „braucht einen zweiten Stack“), von dort vergleichen
-    page.locator(".stk[data-sid='%d'] [data-open]" % a).click()
-    expect(page.locator("#gv")).to_be_visible()
+    # aus der Großansicht eines Stacks vergleichen
+    menu(page, page.locator(".gx2[data-sid='%d']" % a), "Ansehen")
     expect(page.locator("#gvSide .pill.info", has_text="Stack")).to_be_visible()
     page.click("#gvCmp")
     page.locator("#selPop [data-k]").first.click()
     expect(cmp).to_be_visible()
     expect(page.locator("#cmpSide .mtab")).to_be_visible()
     page.keyboard.press("Escape")
-    # Haken „zum Vergleich“ lässt die Karte, wie sie ist (früher schrumpfte sie auf 34 px – Klasse .sel doppelt belegt)
-    card = page.locator(".stk[data-sid='%d']" % a)
-    hgt = "e => e.getBoundingClientRect().height"                       # wartet auf die (ggf. neu gezeichnete) Karte
-    h0 = card.evaluate(hgt)
-    card.locator("[data-pick]").check()
-    expect(card).to_have_class(re.compile(r"\bsel\b"))
-    page.wait_for_function("([sel, h0]) => {const e=document.querySelector(sel);"
-                           "return e && Math.abs(e.getBoundingClientRect().height-h0)<2}",
-                           arg=[".stk[data-sid='%d']" % a, h0])
-    card.locator("[data-pick]").uncheck()
-    expect(card).not_to_have_class(re.compile(r"\bsel\b"))
+    # und direkt aus dem Menü
+    menu(page, page.locator(".gx2[data-sid='%d']" % a), "Vergleichen")
+    page.locator("#selPop [data-k]").first.click()
+    expect(cmp).to_be_visible()
+    page.keyboard.press("Escape")
 
 
 def _img(path, color=(180, 60, 60), size=(120, 80)):
@@ -548,11 +692,10 @@ def test_gallery_add_folder_cover_on_start_tile_and_missing(page, app, tmp_path)
     single = _img(str(tmp_path / "anders.jpg"), (90, 90, 90))
     page.goto(app.url + "#/p/%d/gallery" % pid)
     expect(page.locator("#gBody .empty")).to_contain_text("Noch keine Bilder")
-    page.fill("#gPath", str(d))
-    page.click("#gAdd")
+    add = lambda path: (menu(page, "#gMenu", "Pfad eingeben"), page.fill("#txtIn", path), page.click("#txtOk"))  # noqa: E731
+    add(str(d))
     expect(page.locator(".gt[data-aid]")).to_have_count(2)
-    page.fill("#gPath", single)
-    page.press("#gPath", "Enter")
+    add(single)
     expect(page.locator(".gt[data-aid]")).to_have_count(3)
     first = page.locator(".gt[data-aid]", has_text="Iris final.jpg")
     first.hover()
@@ -596,7 +739,7 @@ def test_history_timeline_project_and_global(page, app):
     sd.click()
     expect(sd.locator(".hdet")).to_contain_text("HaO3")
     sd.locator("[data-hgo]").click()
-    expect(page).to_have_url(re.compile(r"#/p/%d/stacks$" % pid))
+    expect(page).to_have_url(re.compile(r"#/p/%d/gallery$" % pid))
     page.go_back()
     fd = page.locator(".tli[data-kind='files_discovered']").first
     fd.click()
@@ -645,20 +788,26 @@ def test_settings_backup_list_and_restore(page, app, tmp_path):
     assert app.srv.core is not app.core
 
 
-def test_plan_calibration_links_frames_and_offers_no_confirmation(page, app):
-    """Feedback 0.13.1: ausgewählte Kalibrierframes führen per Klick genau zu diesen Frames; nichts muss abgehakt
-    werden (kein „Passt, Setup unverändert“), „Keine Flats“ steht am Ende der Auswahl."""
+def test_calibration_links_to_exactly_these_frames(page, app):
+    """Kalibrierframes führen per Klick genau zu diesen Frames; „Keine Flats“ steht am Ende der Auswahl, und wenn
+    alles passt, muss nichts abgehakt werden (kein „Passt so“)."""
     pid = pid_of(app, "vdB 131")
-    page.goto(app.url + "#/p/%d/plan" % pid)
-    ha = page.locator(".run", has_text="HaO3")
-    ha.locator("[data-tcal]").click()
-    expect(ha.locator("[data-flatok]")).to_have_count(0)
-    sel = ha.locator("select[data-flat]").first
-    opts = sel.locator("option").all_inner_texts()
-    assert opts[0] == "Automatisch" and opts[-1] == "Keine Flats"
-    link = ha.locator(".calrow .calk").first
-    n = len(link.get_attribute("data-showcal").split(","))
-    link.click()
+    page.goto(app.url + "#/p/%d/plan" % pid)                              # alter Link führt in die Übersicht
+    expect(page.locator("#pTabs a.on")).to_contain_text("Übersicht")
+    ha = page.locator(".rstack", has_text="HaO3")
+    ha.locator(".nrow").click()
+    expect(ha.locator("[data-ack]")).to_have_count(0)
+    opts = ha.locator("select[data-flat] option").all_inner_texts()
+    assert "Flats vom" in opts[0] and opts[-1] == "Keine Flats"
+    n = len(app.core.plan(pid)["runs"][[r["filter"] for r in app.core.plan(pid)["runs"]].index("HaO3")]["flats"][0]["file_ids"])
+    ha.locator("[data-nflats]").click(timeout=20000)
     expect(page).to_have_url(re.compile(r"#/p/%d/frames$" % pid))
     expect(page.locator(".banner", has_text="Gezeigt:")).to_contain_text("HaO3")
+    expect(page.locator("#fType button.on")).to_contain_text("Flats")
     page.wait_for_function("n=>typeof FV!=='undefined'&&FV.view.length===n", arg=n)
+    page.click("#fOnlyX")
+    page.goto(app.url + "#/p/%d/overview" % pid)
+    page.locator(".rstack", has_text="HaO3").locator("[data-ctype='bias']").click()
+    expect(page.locator("#fType button.on")).to_contain_text("Bias")
+
+

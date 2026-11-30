@@ -135,3 +135,41 @@ def list_projects(db: dbm.Database) -> list[dict]:
                (SELECT COUNT(*) FROM source_folders s WHERE s.project_id = p.id AND s.online = 0) AS offline
         FROM projects p ORDER BY COALESCE(p.opened_at, p.created_at) DESC, p.id DESC""")
     return [dict(r) for r in rows]
+
+
+# ---------------------------------------------------------------- aus der Liste genommene Projekte
+# Bewusst eine kleine Datei statt einer Spalte: kein neues Schema, eine ältere Version öffnet die Datenbank weiterhin
+# (und zeigt dann einfach alle Projekte).
+
+def _hidden_file(ws: Workspace) -> str:
+    return os.path.join(ws.system, "ausgeblendet.json")
+
+
+def _hidden(ws: Workspace) -> dict:
+    try:
+        with open(_hidden_file(ws), encoding="utf-8") as fh:
+            d = json.load(fh)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def hidden_ids(db: dbm.Database, ws: Workspace) -> set[int]:
+    """Ausgeblendete Projekte. Der Anlagezeitpunkt muss passen – nach dem Zurückspielen einer Sicherung kann dieselbe
+    Nummer ein anderes Projekt sein."""
+    h = _hidden(ws)
+    if not h:
+        return set()
+    return {int(r["id"]) for r in db.query("SELECT id, created_at FROM projects") if h.get(str(r["id"])) == r["created_at"]}
+
+
+def set_hidden(db: dbm.Database, ws: Workspace, pid: int, hidden: bool) -> None:
+    h = _hidden(ws)
+    if hidden:
+        h[str(pid)] = db.value("SELECT created_at FROM projects WHERE id = ?", (pid,))
+    else:
+        h.pop(str(pid), None)
+    tmp = _hidden_file(ws) + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(h, fh)
+    os.replace(tmp, _hidden_file(ws))

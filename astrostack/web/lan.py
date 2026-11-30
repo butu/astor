@@ -25,7 +25,7 @@ BLOCKED_POST = {"settings", "backups", "backup", "quit", "install", "update", "p
                 "pick-folders",
                 "pick-files", "check-pixinsight", "mcp-info", "mcp-token", "lan", "lan-key", "lan-info", "lan-firewall", "focus",
                 "clear-temp", "selftest", "library", "claude"}
-BLOCKED_PROJECT_POST = {"delete-frames", "import-stacks"}   # Pfade am Computer wählen
+BLOCKED_PROJECT_POST = {"delete-frames", "import-stacks", "open-folder", "hide"}   # Pfade am Computer wählen
 BLOCKED_STACK_POST = {"open-folder"}               # öffnet ein Fenster am Computer – vom Handy sinnlos
 
 

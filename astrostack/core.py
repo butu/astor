@@ -64,8 +64,11 @@ class Core:
     def projects(self) -> list[dict]:
         """Startseite: alle Projekte mit Kennzahlen, sofort aus der Datenbank."""
         out = []
+        hidden = library.hidden_ids(self.db, self.ws)
         for p in library.list_projects(self.db):
             pid = p["id"]
+            if pid in hidden:
+                continue
             rows = self.db.query(
                 "SELECT f.filter, COUNT(*) AS n, SUM(f.exposure) AS s, MIN(f.date_obs) AS first, MAX(f.date_obs) AS last "
                 "FROM files f JOIN project_files pf ON pf.file_id = f.id "
@@ -149,6 +152,18 @@ class Core:
         self._notify("projects")
         return dict(id=pid, folder=folder)
 
+    def hide_project(self, project, hidden: bool = True) -> None:
+        """Projekt aus der Liste nehmen oder zurückholen. Daten, Stacks und Dateien bleiben unverändert."""
+        pid = self._pid(project)
+        if hidden and any(t.lane == "stack" for t in self.tasks.active(pid)):
+            raise ValueError("Während dieses Projekt gestackt wird, bleibt es in der Liste.")
+        library.set_hidden(self.db, self.ws, pid, hidden)
+        self._notify("projects")
+
+    def hidden_projects(self) -> list[dict]:
+        ids = library.hidden_ids(self.db, self.ws)
+        return [dict(id=p["id"], name=p["name"]) for p in library.list_projects(self.db) if p["id"] in ids]
+
     def describe(self, project, text: str) -> None:
         library.set_description(self.db, self._pid(project), text)
         self._notify("projects")
@@ -195,6 +210,8 @@ class Core:
             "SELECT COALESCE(f.type, 'neu'), COUNT(*) FROM files f JOIN project_files pf ON pf.file_id = f.id "
             "WHERE pf.project_id = ? AND f.missing_since IS NULL GROUP BY f.type", (pid,)))
         p["counts"] = counts
+        p["source_bytes"] = self.db.value("SELECT SUM(f.size) FROM files f JOIN project_files pf ON pf.file_id = f.id "
+                                          "WHERE pf.project_id = ? AND f.missing_since IS NULL", (pid,)) or 0
         p["missing"] = self.db.value("SELECT COUNT(*) FROM files f JOIN project_files pf ON pf.file_id = f.id "
                                      "WHERE pf.project_id = ? AND f.missing_since IS NOT NULL", (pid,))
         p["decisions"] = dict(self.db.query("SELECT status, COUNT(*) FROM file_status WHERE project_id = ? "
@@ -881,6 +898,22 @@ class Core:
             subprocess.Popen(["xdg-open", os.path.dirname(p) if os.path.isfile(p) else target],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return target
+
+    def open_project_folder(self, project, opener=None) -> str:
+        """Projektordner (Stacks, Galerie) im Explorer öffnen."""
+        import subprocess
+        import sys
+        folder = self.db.value("SELECT folder FROM projects WHERE id = ?", (self._pid(project),))
+        path = self.ws.project_dir(folder)
+        if not os.path.isdir(path):
+            raise ValueError("Ordner nicht gefunden: %s" % path)
+        if opener:
+            opener(path)
+        elif sys.platform == "win32":
+            os.startfile(path)  # noqa: S606 – Explorer öffnen
+        else:
+            subprocess.Popen(["xdg-open", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return path
 
     def open_stack_folder(self, project, stack_id: int, opener=None) -> str:
         """Ordner eines Stacks (bei Fehlschlag: mit dem WBPP-Protokoll) im Explorer öffnen."""

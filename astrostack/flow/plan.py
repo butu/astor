@@ -120,6 +120,13 @@ def _apply_calib_edits(run: dict, ed: dict, lights: list[dict], lib: dict | None
         if not n["flats"]["file_ids"] and not n["flats"].get("manual")]
 
 
+def flat_sig(f: dict) -> str:
+    """Kennung der Flats einer Nacht: „Passt so“ gilt nur für genau diese Flats – kommen andere, wird neu gefragt."""
+    import hashlib
+    src = f.get("master_path") or ",".join(str(i) for i in sorted(f.get("file_ids") or []))
+    return hashlib.sha1(src.encode("utf-8")).hexdigest()[:12] if src else ""
+
+
 def best_reference(lights: list[dict]) -> tuple[int | None, str]:
     """Referenzbild: unter den 25 % mit den meisten Sternen der schärfste Frame."""
     cand = [x for x in lights if x["nstars"] and x["fwhm"]]
@@ -252,7 +259,9 @@ def build_plan(db: dbm.Database, pid: int, workdir: str, edits: dict | None = No
                         flat_night=x["flats"].get("night"), master_path=x["flats"].get("master_path"),
                         verdict=(x["flats"].get("quality") or {}).get("verdict"), hints=x["flats"].get("hints") or [],
                         days=x["flats"].get("days"), far=bool(x["flats"].get("far")), manual=x["flats"].get("manual"),
-                        lights=x.get("lights"), frames=x["flats"].get("frames"),
+                        lights=x.get("lights"), frames=x["flats"].get("frames"), sig=flat_sig(x["flats"]),
+                        ok=bool(flat_sig(x["flats"])) and (run_edit.get("flat_ok") or {}).get(x["night"] or "")
+                        == flat_sig(x["flats"]),
                         findings=[dict(level="info" if x["flats"].get("manual") else f.get("level"), title=f.get("title"))
                                   for f in (x["flats"].get("quality") or {}).get("findings") or []
                                   if f.get("level") in ("warning", "critical")])
@@ -260,7 +269,7 @@ def build_plan(db: dbm.Database, pid: int, workdir: str, edits: dict | None = No
             flat_options=[{k: o[k] for k in ("key", "filter", "night", "n", "master", "ids")} for o in run.get("flat_options") or []]
             + [dict(key=k, filter=m["filter"], night=m["night"], n=m["frames"], master=True, library=True, label=m["label"])
                for k, m in lib.items()],
-            calib_edits={k: run_edit[k] for k in ("flats", "bias", "darks") if k in run_edit},
+            calib_edits={k: run_edit[k] for k in ("flats", "bias", "darks", "flat_ok") if k in run_edit},
             bias=run["bias"], darks=run["darks"], problems=run["problems"], settings=settings,
             enabled=bool(enabled), why_off=why_off, disk_gb=round(disk, 1), ram_gb=round(ram, 1),
             light_stats=stats))
@@ -364,6 +373,9 @@ def edit_plan(db: dbm.Database, pid: int, workdir: str, options: dict | None = N
                         raise ValueError("unbekannte Einstellung: %s" % kk)
                     if kk == "star_detection" and vv is not None:
                         vv = _star_edit(run.get(kk), vv)
+                    if kk == "flat_ok" and vv is not None and not (
+                            isinstance(vv, dict) and all(isinstance(x, str) for x in vv.values())):
+                        raise ValueError("flat_ok: {Nacht: Kennung} erwartet")
                     if vv is None:
                         run.pop(kk, None)
                     else:
