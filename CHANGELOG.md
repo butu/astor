@@ -2,6 +2,25 @@
 
 Neueste Version oben. Der Abschnitt der aktuellen Version erscheint auch im Update-Dialog von b2stacker.
 
+## 0.15.0 – 01.12.2026
+
+Die Projektansicht ist neu aufgebaut. Die Startseite bleibt, wie sie war.
+
+**Übersicht**
+- **Ein Stapel je Filter** statt eigenem Plan: Belichtung, Nächte mit Qualität, Mond und Status, darunter der Knopf zum Stacken. Grün heißt geklärt, Gelb prüfen, Rot Flats fehlen.
+- **Einzelne Filter stacken** oder „Alle stacken“. Nur „Alle stacken“ richtet die Filter aufeinander aus.
+- **Fehlen Flats,** lässt sich der Filter erst stacken, wenn du Flats wählst oder „Ohne Flats“ bestätigst. Auffällige Flats bestätigst du mit **„Passt so“** – das gilt, bis die Nacht andere Flats bekommt.
+- **Alle WBPP-Einstellungen in einem Fenster** je Filter (Optionen → Anpassen …).
+- „Heute Nacht“, „Ausrüstung“ und „Quellordner“ stehen als aufklappbare Karten darunter. Die Glühbirne erklärt jeden Wert.
+
+**Frames und Galerie**
+- **Frames:** Filter nach Status, Filter und Nacht, eine Ansicht-Auswahl (sortieren, gruppieren, Größe) und eine Leiste unten für die Auswahl.
+- **Galerie:** Stacks und Bilder an einem Ort; der Reiter Stacks entfällt. Ein Klick auf einen Stack öffnet sein Menü, ein laufender Stack zeigt den Fortschritt.
+
+**Projekt**
+- **Aus der Liste entfernen** blendet ein Projekt nur aus; in den Einstellungen holst du es zurück. Daten werden dabei nicht gelöscht.
+- **Projektordner öffnen** im Menü ⋮; „Neu prüfen“ heißt jetzt „Neu analysieren“.
+
 ## 0.14.2 – 28.11.2026
 
 - **Stacken ging nicht mehr, wenn b2stacker über Claude gestartet wurde.** PixInsight stürzte nach wenigen Sekunden ab („PixInsight hat das Startskript nicht ausgeführt“), weil es den Arbeitsordner `C:\Windows\System32` erbte – damit startet PixInsight 1.9.6 nicht. PixInsight startet jetzt immer in seinem eigenen Programmordner, egal wie b2stacker gestartet wurde. Betrifft Stacken, Selbsttest, eigene PixInsight-Skripte und „In PixInsight öffnen“.
