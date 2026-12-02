@@ -1579,8 +1579,10 @@ async function openProject(pid,tab){
   }
 }
 async function reloadProject(){
-  if(!S.P)return;const pid=S.P.id;
+  if(!S.P)return;const pid=S.P.id,seq=PLANSEQ;
   try{const p=await api('/api/projects/'+pid);if(!S.P||S.P.id!==pid)return;
+    // inzwischen wurde der Plan geändert: diese Antwort hat den alten Plan – nicht übernehmen, gleich neu laden
+    if(seq!==PLANSEQ||PENDING.size){soon('project',reloadProject,300);return;}
     const countsChanged=JSON.stringify(p.counts)!==JSON.stringify(S.P.counts);
     S.P=p;renderHead();renderTabs();
     if(S.route.tab==='frames'){if(countsChanged||S.F&&S.F.stale)loadFrames(true);}
@@ -1770,12 +1772,12 @@ function renderOverview(box){
 }
 // Nur neu zeichnen, wenn sich wirklich etwas geändert hat (kein Flackern der Vorschaubilder)
 async function loadInsights(pid){
-  if(INS.busy===pid)return;INS.busy=pid;
+  if(INS.busy===pid){INS.again=pid;return;}INS.busy=pid;INS.again=null;
   try{const d=await api('/api/projects/'+pid+'/insights'),j=JSON.stringify(d);
     const neu=INS.pid!==pid||INS.json!==j;INS.pid=pid;INS.data=d;INS.json=j;
     if(neu&&S.P&&S.P.id===pid&&S.route.tab==='overview'){renderRuns();renderRig();}}
   catch(e){const b=$('#rigCard');if(b&&S.P&&S.P.id===pid){b.hidden=false;b.innerHTML=`<div class="citem"><span class="ci warnc">${ic('warn')}</span><div class="cx">Auswertung nicht möglich: ${esc(e.message||e)}</div></div>`;}}
-  finally{INS.busy=null;}
+  finally{INS.busy=null;if(INS.again===pid){INS.again=null;loadInsights(pid);}}
 }
 async function loadOvFrames(){
   const pid=S.P.id,tok=++OVF.tok,all=[];
@@ -1825,13 +1827,14 @@ function nightHtml(v,x){
       <span class="rch">${ic('down','s14')}</span></div>
     ${op?nightBody(v,x):''}</div>`;
 }
-const optLabel=o=>o.label||((o.master?'Master-Flat ':plural(o.n,'Flat','Flats')+' vom ')+dm(o.night));
+// Flats eines anderen Filters (z. B. HaO3 bei RGB) mit Filter, sonst sehen zwei Sätze vom selben Tag gleich aus
+const optLabel=(o,r)=>o.label||((o.master?'Master-Flat ':plural(o.n,'Flat','Flats')+(r&&o.filter&&o.filter!==r.filter?' '+o.filter:'')+' vom ')+dm(o.night));
 function flatSelect(r,f){
   const opts=r.flat_options||[],c=((r.calib_edits||{}).flats||{})[f.night||''];
   const own=opts.filter(o=>!o.library),lib=opts.filter(o=>o.library);
   const auto=noFlats(f)?'Flats wählen …':!c&&hasFlats(f)?(f.master?f.master.label:plural((f.file_ids||[]).length,'Flat','Flats')+(f.flat_night?' vom '+dm(f.flat_night):'')):'Automatisch';
-  return `<select data-flat="${esc(r.id+'|'+(f.night||''))}" aria-label="Flats für die Nacht ${esc(dm(f.night))}"><option value="auto" ${c?'':'selected'}>${esc(auto)}</option>
-    ${own.map(o=>`<option value="${esc(o.key)}" ${c===o.key?'selected':''}>${esc(optLabel(o))}</option>`).join('')}
+  return `<select data-flat="${esc(r.id+'|'+(f.night||''))}" aria-label="Flats für die Nacht ${esc(dm(f.night))}"><option value="auto" ${c?'':'selected'}>${esc(auto)}${!c&&hasFlats(f)?' (automatisch)':''}</option>
+    ${own.map(o=>`<option value="${esc(o.key)}" ${c===o.key?'selected':''}>${esc(optLabel(o,r))}</option>`).join('')}
     ${lib.map(o=>`<option value="${esc(o.key)}" ${c===o.key?'selected':''}>${esc(o.label)} (Bibliothek)</option>`).join('')}
     <option value="none" ${c==='none'?'selected':''}>Keine Flats</option></select>`;
 }
@@ -2637,6 +2640,7 @@ const SETL={
   star_detection:['Sternerkennung','ro'],
 };
 const PENDING=new Set();      // Lauf|Einstellung, die gerade gespeichert wird
+let PLANSEQ=0;                // zählt Planänderungen – ein Projekt-Nachladen von davor ist veraltet
 const STARL={maxStarDistortion:['Max. Sternverzerrung','Sterne, die ovaler sind, ignoriert PixInsight beim Ausrichten (rund = 0,785).'],
   minStructureSize:['Min. Strukturgröße','Kleinere Strukturen (Hotpixel, Rauschen) zählen nicht als Stern.'],
   hotPixelFilterRadius:['Hotpixel-Filter','Radius des Filters gegen Hotpixel vor der Sternsuche.'],
@@ -2674,10 +2678,10 @@ function showCalFrames(ids,type,label){
 }
 function autoText(L,v){if(L[1]==='bool')return v?'an':'aus';if(L[1]==='sel'){const o=L[2].find(x=>x[0]===v);return o?o[1]:String(v);}return v&&typeof v==='object'?'eigene Werte':String(v);}
 async function editPlan(body,key){
-  const pid=S.P.id;if(key)PENDING.add(key);
+  const pid=S.P.id;if(key)PENDING.add(key);PLANSEQ++;
   try{const plan=await api('/api/projects/'+pid+'/plan',body);if(S.P&&S.P.id===pid){S.P.plan=plan;}}
   catch(e){toast(e.message,true);}
-  finally{if(key)PENDING.delete(key);if(S.route.tab==='overview'&&S.P&&S.P.id===pid){renderRuns();renderHead();loadOvFrames();}}
+  finally{if(key)PENDING.delete(key);PLANSEQ++;if(S.route.tab==='overview'&&S.P&&S.P.id===pid){renderRuns();renderHead();loadOvFrames();}}
 }
 // Stacken: großer Knopf mit Grund, warum es (noch) nicht geht; Fortschritt live
 function stackBlock(){
@@ -2854,7 +2858,7 @@ function openCompare(a,b){if(!S.P)return;openCompareItems(stackItems(),'s'+a,'s'
 function openCompareItems(items,ka,kb){
   CV.items=items;CV.a=ka;CV.b=kb;CV.x=50;
   const opt=k=>items.map(x=>`<option value="${esc(itemKey(x))}" ${itemKey(x)===k?'selected':''}>${x.stack?'Stack · ':''}${esc(x.name)}</option>`).join('');
-  $('#cmpA').innerHTML=opt(ka);$('#cmpB').innerHTML=opt(kb);
+  $('#cmpA').innerHTML=opt(ka);$('#cmpB').innerHTML=opt(kb);cmpSync();
   $('#cmp').hidden=false;setSlider(50);loadCompare();
 }
 const cvItem=k=>(CV.items||[]).find(x=>itemKey(x)===k);
@@ -2932,7 +2936,9 @@ $('#cmpClose').innerHTML=ic('close');
 $('#cmpClose').onclick=()=>{closeCompare();if(S.route.tab==='gallery')drawGallery();};
 $('#cmpA').onchange=e=>{CV.a=e.target.value;loadCompare();};
 $('#cmpB').onchange=e=>{CV.b=e.target.value;loadCompare();};
-$('#cmpSwap').onclick=()=>{[CV.a,CV.b]=[CV.b,CV.a];$('#cmpA').value=CV.a;$('#cmpB').value=CV.b;loadCompare();};
+$('#cmpSwap').onclick=()=>{[CV.a,CV.b]=[CV.b,CV.a];$('#cmpA').value=CV.a;$('#cmpB').value=CV.b;cmpSync();loadCompare();};
+// die gestylten Auswahlknöpfe zeigen sonst den Stand vom Seitenaufbau (leer)
+function cmpSync(){for(const id of ['#cmpA','#cmpB']){const x=$(id);if(x&&x._sync)x._sync();}}
 (function(){
   const box=$('#cmpBox');
   const at=e=>{const r=box.getBoundingClientRect();setSlider(100*(e.clientX-r.left)/Math.max(1,r.width));};

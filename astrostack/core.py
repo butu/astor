@@ -284,7 +284,7 @@ class Core:
             self.prepare_media(pid)
             insights.forget(pid)
             return res
-        return self.tasks.submit("refresh", "%s prüfen%s" % (name, (" (%s)" % reason) if reason else ""), work,
+        return self.tasks.submit("refresh", "%s analysieren%s" % (name, (" (%s)" % reason) if reason else ""), work,
                                  lane="analysis", project_id=pid, key="refresh:%d" % pid)
 
     def prepare_media(self, project) -> tasks.Task:

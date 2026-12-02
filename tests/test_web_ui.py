@@ -515,8 +515,11 @@ def test_frames_to_check_counted_per_night_and_confirmed(page, app):
     expect(row).to_contain_text("Geklärt")
     page.goto(app.url + "#/p/%d/frames" % pid)
     pick(page, "#fStat", "warn")
-    rest = sum(f["status"] == "use" and f["origin"] != "manual" and bool(f["reason"]) for f in co.frames(pid)["frames"])
-    expect(page.locator("#vgrid .vt")).to_have_count(rest)
+    # das Öffnen prüft das Projekt neu (Frames werden neu bewertet) – warten, bis Liste und Kern übereinstimmen
+    rest = lambda: sum(f["status"] == "use" and f["origin"] != "manual" and bool(f["reason"])  # noqa: E731
+                       for f in co.frames(pid)["frames"])
+    assert co.tasks.wait_idle(60)
+    _wait(lambda: page.locator("#vgrid .vt").count() == rest())
 
 
 # ---------------------------------------------------------------- Ersteinrichtung und Einstellungen

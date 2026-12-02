@@ -2,6 +2,16 @@
 
 Neueste Version oben. Der Abschnitt der aktuellen Version erscheint auch im Update-Dialog von b2stacker.
 
+## 0.15.1 – 02.12.2026
+
+Fehler aus dem Test von 0.15.0 mit echten Projekten.
+
+- **Übersicht nach dem Einlesen:** War die Übersicht offen, während die Analyse fertig wurde, blieben effektive Belichtung und Qualität auf dem alten Stand (z. B. HaO3 ohne Werte, „0 min“). Jetzt wird nachgeladen.
+- **Flats-Auswahl:** Flats eines anderen Filters stehen mit Filter da („20 Flats HaO3 vom 18.03.2025“), die automatische Wahl ist mit „(automatisch)“ markiert.
+- **Optionen:** Eine gerade gewählte Einstellung (z. B. das Referenzbild) sprang manchmal kurz auf „Automatisch“ zurück.
+- **Vergleichen:** Die beiden Auswahlfelder oben zeigten nicht, welche Bilder verglichen werden.
+- Die Analyse heißt auch in der Statuszeile „… analysieren“.
+
 ## 0.15.0 – 01.12.2026
 
 Die Projektansicht ist neu aufgebaut. Die Startseite bleibt, wie sie war.

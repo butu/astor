@@ -3,6 +3,7 @@ Selbsttest und „In PixInsight öffnen“, Zoom im Vergleich, Handy-Ansicht."""
 import os
 import re
 import sys
+import time
 
 import pytest
 
@@ -479,6 +480,30 @@ def test_night_state_quiet_unless_something_is_wrong(page, app):
     assert st(None)["lv"] == "muted"
 
 
+def test_insights_reload_requested_while_loading_is_not_lost(page, app):
+    """0.15.0: Endete die Analyse, während die Kennzahlen gerade geladen wurden, ging das Nachladen verloren – die
+    Übersicht zeigte bis zum Neuladen alte Werte (HaO3 ohne effektive Belichtung). Jetzt wird es nachgeholt."""
+    pid = pid_of(app, "vdB 131")
+    page.goto(app.url + "#/p/%d/overview" % pid)
+    page.wait_for_function("typeof loadInsights==='function' && INS.pid!==null && !INS.busy")
+    assert app.core.tasks.wait_idle(60)                          # die Prüfung beim Öffnen lädt sonst selbst nach
+    page.wait_for_timeout(1500)
+    page.wait_for_function("!INS.busy")
+    late = page.evaluate("""async pid => {
+        let release, released = false, late = 0; const orig = window.api;
+        const gate = new Promise(r => release = r);
+        window.api = async (u, b) => {
+            if (!String(u).endsWith('/insights')) return orig(u, b);
+            if (released) late++; else await gate;            // erste Abfrage hängt, bis wir sie freigeben
+            return orig(u, b); };
+        const first = loadInsights(pid);
+        loadInsights(pid);                                       // kommt, während die erste noch läuft
+        released = true; release(); await first;
+        await new Promise(r => setTimeout(r, 1500));
+        window.api = orig; return late; }""", pid)
+    assert late >= 1                                             # die zweite Anfrage wurde nachgeholt
+
+
 def test_overview_sections_collapse_and_remember(page, app):
     pid = pid_of(app, "vdB 131")
     page.goto(app.url + "#/p/%d/overview" % pid)
@@ -506,9 +531,13 @@ def test_drop_folder_into_window_and_new_project_suggestions(page, app, tmp_path
     page.evaluate("p => { window.b2Drop([p]); }", str(extra))
     expect(page.locator("#askT")).to_contain_text("Ordner hinzufügen?")
     page.click("#askOk")
-    page.wait_for_function("() => true")
+    # die Anfrage kann noch unterwegs sein, wenn der Klick zurückkommt – warten, bis der Ordner da ist
+    added = lambda: any(f["path"] == str(extra) for f in app.core.project(pid)["folders"])
+    deadline = time.time() + 30
+    while not added() and time.time() < deadline:
+        time.sleep(0.2)
+    assert added()
     assert app.core.tasks.wait_idle(60)
-    assert any(f["path"] == str(extra) for f in app.core.project(pid)["folders"])
     # Startseite: Ziehen öffnet „Neues Projekt“ mit dem Ordner
     page.goto(app.url + "#/")
     page.evaluate("p => { window.b2Drop([p]); }", str(extra))
