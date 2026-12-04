@@ -27,49 +27,25 @@ class AppError(Exception):
         self.status = status
 
 
-def _probe(url: str, timeout: float = 0.6) -> dict | None:
-    try:
-        with urllib.request.urlopen(url + "api/sys", timeout=timeout) as r:
-            d = json.loads(r.read() or b"{}")
-            return d if isinstance(d, dict) else None
-    except Exception:  # noqa: BLE001 – kein Server, anderer Dienst, Zeitüberschreitung
-        return None
-
-
 def _alive(url: str, timeout: float = 1.5) -> bool:
-    """Antwortet dort b2stacker? Neue App: /api/ping; alte App (bis 0.10): /api/sys."""
+    """Is b2stacker answering there (``/api/ping``)?"""
     try:
         with urllib.request.urlopen(url + "api/ping", timeout=timeout) as r:
-            if (json.loads(r.read() or b"{}") or {}).get("app") == "b2stacker":
-                return True
-    except Exception:  # noqa: BLE001 – kein Server, alte App (404), anderer Dienst
-        pass
-    return _probe(url, timeout) is not None
+            return (json.loads(r.read() or b"{}") or {}).get("app") == "b2stacker"
+    except Exception:  # noqa: BLE001 – no server, another service, timeout
+        return False
 
 
 def find() -> str | None:
-    """URL der laufenden App oder None. B2_APP_URL überschreibt die Suche (Tests, anderer Port)."""
+    """URL of the running app or None. B2_APP_URL overrides the search (tests, another port)."""
     env = os.environ.get("B2_APP_URL")
     if env:
         url = env.rstrip("/") + "/"
         return url if _alive(url, 2.0) else None
-    for port in PORTS:                               # zuerst die neue App (antwortet auf /api/ping)
-        url = "http://127.0.0.1:%d/" % port
-        try:
-            with urllib.request.urlopen(url + "api/ping", timeout=0.6) as r:
-                if (json.loads(r.read() or b"{}") or {}).get("app") == "b2stacker":
-                    return url
-        except Exception:  # noqa: BLE001 – kein Server, alte App (404), anderer Dienst
-            continue
     for port in PORTS:
         url = "http://127.0.0.1:%d/" % port
-        if _probe(url) is not None:
-            try:
-                with urllib.request.urlopen(url + "api/steps", timeout=1.0) as r:   # wirklich b2stacker?
-                    if "analyze" in json.loads(r.read() or b"{}"):
-                        return url
-            except Exception:  # noqa: BLE001
-                continue
+        if _alive(url, 0.6):
+            return url
     return None
 
 
@@ -174,40 +150,3 @@ class Client:
 
     def post(self, path: str, body: dict | None = None, timeout: float = 120.0):
         return self._call("POST", path, body, timeout)
-
-    # -------------------------------------------------------------- Bequemlichkeit
-
-    @staticmethod
-    def q(name: str) -> str:
-        return urllib.parse.quote(name, safe="")
-
-    def project_name(self, name: str, projects: list | None = None) -> str:
-        """Projekt per Ordnername, Titel oder Objekt finden – nur eindeutige, exakte Treffer
-        (Groß-/Kleinschreibung und Leerzeichen egal: „m31“ = „M 31“). Nie raten: „M 31“ ist nicht „MCP Test M31“."""
-        projects = projects if projects is not None else self.get("api/state").get("projects") or []
-        norm = lambda x: str(x or "").lower().replace(" ", "").replace("_", "")    # noqa: E731
-        want = norm(name)
-        for key in ("name", "title", "target"):
-            hits = {p["name"] for p in projects if norm(p.get(key)) == want}
-            if len(hits) == 1:
-                return hits.pop()
-            if len(hits) > 1:
-                raise AppError("„%s“ ist nicht eindeutig: %s" % (name, ", ".join(sorted(hits))))
-        names = ", ".join("„%s“" % p.get("title") for p in projects) or "keine"
-        similar = [p.get("title") for p in projects if want and want in norm(p.get("title"))]
-        raise AppError("Projekt „%s“ nicht gefunden.%s Vorhanden: %s" % (
-            name, (" Meintest du „%s“?" % "“ oder „".join(similar)) if similar else "", names))
-
-    def workdir(self) -> str | None:
-        return (self.get("api/state").get("settings") or {}).get("workdir")
-
-    def wait_job(self, job_id: str, timeout: float, log_tail: int = 30, on_progress=None) -> dict:
-        """Auf einen Auftrag warten (höchstens timeout s). Fragt alle 1 s – leicht für die App."""
-        t0 = time.time()
-        while True:
-            j = self.get("api/job/" + self.q(job_id), tail=log_tail)
-            if on_progress:
-                on_progress(j)
-            if j.get("state") not in ("queued", "running") or time.time() - t0 >= timeout:
-                return j
-            time.sleep(min(1.0, max(0.05, timeout - (time.time() - t0))))

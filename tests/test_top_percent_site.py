@@ -5,7 +5,6 @@ import os
 import pytest
 
 from astrostack import fitsmeta, project
-from astrostack.app import server
 
 
 def _plan(tmp_path, monkeypatch, n=10):
@@ -41,23 +40,3 @@ def test_ranking_for_live_hours(tmp_path, monkeypatch):
     assert project.keep_count(10, 50) == 5 and project.keep_count(2, 10) == 2 and project.keep_count(40, 5) == 3
 
 
-def test_fallback_site(tmp_path, monkeypatch):
-    sp = tmp_path / "s.json"
-    monkeypatch.setenv("ASTROSTACK_SETTINGS", str(sp))
-    monkeypatch.setattr(server, "settings", lambda: __import__("astrostack.settings", fromlist=["Settings"]).Settings.load())
-    monkeypatch.setattr(server, "state", lambda: {})
-    monkeypatch.setattr(server.logbook, "setup", lambda *a: None)
-    monkeypatch.setattr(server.logbook, "event", lambda *a, **k: None)
-    h = {"IMAGETYP": "LIGHT", "DATE-OBS": "2026-01-10T20:00:00"}
-    assert fitsmeta.from_header(h, "x.fits").site_lat is None
-    server.save_settings({"workdir": str(tmp_path / "w"), "site_lat": "48,86", "site_lon": "15.01", "site_elev": ""})
-    assert json.load(open(sp))["site_lat"] == 48.86
-    m = fitsmeta.from_header(h, "x.fits")
-    assert (m.site_lat, m.site_lon, m.site_elev, m.site_fallback) == (48.86, 15.01, 0.0, True)
-    m2 = fitsmeta.from_header(dict(h, SITELAT=30.0, SITELONG=-110.0), "x.fits")
-    assert (m2.site_lat, m2.site_fallback) == (30.0, False), "Header geht vor"
-    with pytest.raises(ValueError, match="Breitengrad"):
-        server.save_settings({"site_lat": "95"})
-    with pytest.raises(ValueError, match="beide"):
-        server.save_settings({"site_lat": "", "site_lon": "15"})
-    os.utime(sp, None)

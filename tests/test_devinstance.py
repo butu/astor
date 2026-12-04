@@ -43,7 +43,6 @@ def ping_server():
 
 def test_fixed_url_finds_new_app(ping_server, monkeypatch):
     monkeypatch.setenv("B2_APP_URL", ping_server)
-    assert appclient._probe(ping_server) is None                   # alte Prüfung allein fand die neue App nie
     assert appclient._alive(ping_server)
     assert appclient.find() == ping_server
     c = appclient.Client()

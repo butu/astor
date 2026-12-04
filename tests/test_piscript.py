@@ -117,30 +117,3 @@ def test_missing_pixinsight(tmp_path):
         piscript.run(str(tmp_path / "nix.exe"), "x.js", [], str(tmp_path))
 
 
-def test_app_and_mcp_tool(fake, tmp_path, monkeypatch):
-    from http.server import ThreadingHTTPServer
-
-    from astrostack import appclient, mcp
-    from astrostack.app import server
-    exe, work = fake
-    settings_file = tmp_path / "settings.json"
-    settings_file.write_text(json.dumps({"workdir": str(work), "pixinsight": exe}))
-    monkeypatch.setenv("ASTROSTACK_SETTINGS", str(settings_file))
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    monkeypatch.setenv("B2_APP_URL", "http://127.0.0.1:%d/" % httpd.server_address[1])
-    try:
-        t = mcp.Tools(appclient.Client(autostart=False))
-        (work / "pitest").mkdir()
-        _script(work, "pitest/t1.js")
-        r = t.run_pixinsight_script({"script": "pitest/t1.js", "args": ["eins=1"]})
-        assert r["job"]["title"].endswith(server.VIA_AI)
-        j = t.job({"id": r["job"]["id"], "wait_s": 30})
-        assert j["state"] == "done", j
-        assert j["result"]["exit_code"] == 0 and any("args=eins=1" in x for x in j["result"]["output_tail"])
-        with pytest.raises(appclient.AppError, match="Arbeitsverzeichnis"):
-            t.run_pixinsight_script({"script": str(tmp_path / "fakepi.py")})
-        with pytest.raises(mcp.ToolError):
-            t.run_pixinsight_script({"script": "pitest/t1.js", "args": "x"})
-    finally:
-        httpd.shutdown()

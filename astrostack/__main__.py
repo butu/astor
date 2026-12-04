@@ -59,26 +59,21 @@ def run():
         except Exception:  # noqa: BLE001
             pass
     if len(sys.argv) >= 2 and sys.argv[1] == "_pick-file":
-        from .app.server import _pick_file_dialog
+        from .web.desktop import _pick_file_dialog
         _pick_file_dialog(sys.argv[2] if len(sys.argv) > 2 else "", sys.argv[3] if len(sys.argv) > 3 else "")
         return
     if len(sys.argv) >= 2 and sys.argv[1] == "_pick-files":
-        from .web.server import _pick_files_dialog
+        from .web.desktop import _pick_files_dialog
         _pick_files_dialog(sys.argv[2] if len(sys.argv) > 2 else "")
         return
     if len(sys.argv) >= 2 and sys.argv[1] == "_pick-folder":
-        from .app.server import _pick_folder_dialog
+        from .web.desktop import _pick_folder_dialog
         _pick_folder_dialog(sys.argv[2] if len(sys.argv) > 2 else "")
         return
     if len(sys.argv) >= 2 and sys.argv[1] == "_selftest":
         sys.exit(selftest())
     if len(sys.argv) == 1 or sys.argv[1:] == ["app"]:      # Doppelklick → eigenes Programmfenster
-        from .cli import new_ui
-        if new_ui():                                       # neue Oberfläche (Standard); B2_OLD_UI=1 → alte App
-            from .web import window as webwin
-            webwin.run()
-            return
-        from .app import window
+        from .web import window
         window.run()
         return
     from .cli import main
@@ -113,7 +108,7 @@ def selftest() -> int:
             ok = False
             print("FEHLER %-27s %s: %s" % (name, type(e).__name__, e))
     base = os.path.dirname(__file__)
-    for rel in ("app/index.html", "web/static/index.html", "report/template.html", "report/vendor/chart.umd.js",
+    for rel in ("web/static/index.html", "report/template.html", "report/vendor/chart.umd.js",
                 "pjsr/split.js"):
         check(rel, lambda rel=rel: os.path.getsize(os.path.join(base, rel)))
     check("numpy/scipy", lambda: __import__("scipy.ndimage").__version__)

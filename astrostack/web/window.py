@@ -15,7 +15,7 @@ import threading
 import time
 
 from .. import __version__, logbook
-from ..app import window as oldwin
+from . import desktop as oldwin
 from ..settings import Settings
 from . import server
 

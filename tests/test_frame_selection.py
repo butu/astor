@@ -126,31 +126,6 @@ def test_empty_roots_can_be_saved_and_block_stacking(tmp_path):
         assert "Quellordner" in str(e) or "Analyse" in str(e)
 
 
-def test_only_same_project_analysis_blocks_selection(monkeypatch):
-    """Während Aufträgen darf man weiterarbeiten; nur Auswahl/Plan/Quellen des gerade analysierten Projekts warten."""
-    from types import SimpleNamespace as NS
-    from astrostack.app import server
-
-    class Busy:
-        def __init__(self, job):
-            self.job = job
-
-        def running(self):
-            return self.job
-    monkeypatch.setattr(server, "JOBS", Busy(NS(kind="analyze", project="A")))
-    for action in ("override", "sources", "plan"):
-        try:
-            server.check_idle(action, "A")
-            raise AssertionError(action + " muss während der Analyse dieses Projekts warten")
-        except RuntimeError:
-            pass
-        server.check_idle(action, "B")              # anderes Projekt: frei
-    for action in ("delete", "stack-meta", "stack-delete", "asset-link", "stack", "meta", "frames"):
-        server.check_idle(action, "A")
-    monkeypatch.setattr(server, "JOBS", Busy(NS(kind="stack", project="A")))
-    server.check_idle("override", "A")               # Stacking hat den Plan schon gelesen
-
-
 def test_truncated_pixels_plan_and_frames_agree(tmp_path):
     from astrostack import analyze
     from astrostack.report import assess as A
@@ -198,48 +173,6 @@ def test_reanalyze_fills_existing_planning_project_with_other_object_name(tmp_pa
     assert res and res[0]["project"] == "API smoke"
     assert project.sources(pdir)["analysis_required"] is False
     assert project.project_facts(pdir)["hours_total"] > 0
-
-
-def test_known_frame_is_index_membership_not_full_assessment(tmp_path, monkeypatch):
-    from astrostack.app import server
-    pdir = _pdir(str(tmp_path / "w"), "Thumb")
-    project.write_frames_index(pdir, [_light_group(["/d/L1.fits"])], [])
-    monkeypatch.setattr(project, "frames", lambda p: (_ for _ in ()).throw(AssertionError("kein Vollassessment")))
-    assert server._known_frame(pdir, "/d/L1.fits") is True
-    assert server._known_frame(pdir, "/etc/passwd") is False
-
-
-def test_frame_thumb_refuses_unknown_and_renders_known_into_analysis(tmp_path, monkeypatch):
-    from astrostack.app import server
-    from astrostack import previews
-    from tests.conftest import NINA_LIGHT, make_fits
-    pdir = _pdir(str(tmp_path / "w"), "Thumb2")
-    good = make_fits(str(tmp_path / "data" / "L_thumb.fits"), NINA_LIGHT, shape=(64, 64))
-    project.write_frames_index(pdir, [_light_group([good])], [])
-    with pytest.raises(PermissionError):
-        server.frame_thumb(pdir, "/etc/passwd")
-    seen = {}
-    real = previews.frame_thumbnail
-
-    def spy(path, analysis_dir, width=320):
-        seen["args"] = (path, analysis_dir)
-        return real(path, analysis_dir, width=width)
-    monkeypatch.setattr(previews, "frame_thumbnail", spy)
-    out = server.frame_thumb(pdir, good)
-    assert seen["args"] == (good, os.path.join(pdir, "analysis"))
-    assert open(out, "rb").read(2) == b"\xff\xd8", "Vorschau ist ein JPEG"
-    assert os.path.dirname(out).startswith(os.path.join(pdir, "analysis")), "Cache liegt im Projekt, Original unberührt"
-
-
-def test_frames_payload_carries_thumb_url_for_every_frame(tmp_path, monkeypatch):
-    from astrostack.app import server
-    pdir = _pdir(str(tmp_path / "w"), "Payload")
-    project.write_frames_index(pdir, [_light_group(["/d/L1.fits", "/d/L2.fits"])], [])
-    monkeypatch.setattr(server, "settings", lambda: Settings(workdir=str(tmp_path / "w")))
-    body = server.project_frames("Payload")
-    assert len(body["frames"]) == 2
-    assert all(f["thumb_url"].startswith("/api/frame-thumb/Payload?path=") for f in body["frames"])
-    assert "summary" in body and "plan_stale" in body
 
 
 def test_measure_error_kind_is_shown_per_frame(tmp_path):

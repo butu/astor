@@ -46,9 +46,3 @@ def test_report_end_to_end(tmp_path, monkeypatch):
     assert os.path.exists(os.path.join(s.workdir, "projects", "vdB 131", "analysis", "report-data.json"))
 
 
-def test_cli_scan_json(mixed_tree, capsys, tmp_path, monkeypatch):
-    monkeypatch.setenv("ASTROSTACK_SETTINGS", str(tmp_path / "settings.json"))
-    from astrostack.cli import main
-    main(["--json", "scan", mixed_tree])
-    d = json.loads(capsys.readouterr().out)
-    assert any(g["target"] == "vdB 131" for g in d["lights"])

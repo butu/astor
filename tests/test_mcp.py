@@ -5,12 +5,10 @@ import os
 import subprocess
 import sys
 import threading
-from http.server import ThreadingHTTPServer
 
 import pytest
 
 from astrostack import appclient, claude_link, mcp
-from astrostack.app import server
 from astrostack.engines import pixinsight as pi
 
 from .conftest import NINA_LIGHT, make_fits
@@ -52,7 +50,7 @@ class _FakeTools:
 
 def _srv():
     out = io.BytesIO()
-    s = mcp.Server(tools=_FakeTools(), out=out)
+    s = mcp.Server(tools=_FakeTools(), out=out, known={"status", "project", "frames"})
     return s, out
 
 
@@ -66,23 +64,24 @@ def test_initialize_negotiates_version_and_has_instructions():
                   "params": {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "t"}}})
     assert r["result"]["protocolVersion"] == "2025-03-26"
     assert r["result"]["serverInfo"]["name"] == "b2stacker" and "tools" in r["result"]["capabilities"]
-    assert "Originaldateien" in r["result"]["instructions"]
+    assert "b2stacker" in r["result"]["instructions"]
     r = s.handle({"jsonrpc": "2.0", "id": 2, "method": "initialize", "params": {"protocolVersion": "1999-01-01"}})
     assert r["result"]["protocolVersion"] == mcp.PROTOCOLS[0]
 
 
 def test_tool_list_is_valid():
-    tools = mcp.tool_list()
+    from astrostack.web import mcp_tools
+    tools = mcp_tools.tool_list()
     names = [t["name"] for t in tools]
-    assert len(names) == len(set(names)) == len(mcp.TOOLS)
+    assert len(names) == len(set(names)) == len(mcp_tools.TOOLS)
     for t in tools:
-        assert hasattr(mcp.Tools, t["name"]), t["name"]
+        assert hasattr(mcp_tools.CoreTools, t["name"]), t["name"]
         sch = t["inputSchema"]
         assert sch["type"] == "object" and set(sch.get("required", [])) <= set(sch["properties"])
         assert len(t["description"]) > 30
         assert t["annotations"]["destructiveHint"] is False if not t["annotations"]["readOnlyHint"] else True
     ro = {t["name"] for t in tools if t["annotations"]["readOnlyHint"]}
-    assert {"status", "project", "frames", "job", "logs"} <= ro and not ({"stack", "set_frames", "analyze"} & ro)
+    assert {"status", "project", "frames", "job"} <= ro and not ({"stack", "set_frames", "analyze"} & ro)
 
 
 def test_protocol_edge_cases():
@@ -112,83 +111,6 @@ def test_tool_errors_are_results_not_crashes():
 
 # ------------------------------------------------------------------ App + Werkzeuge im selben Prozess
 
-@pytest.fixture
-def app(tmp_path, monkeypatch):
-    """Echter b2stacker-HTTP-Server mit nachgebautem PixInsight (eigener Prozess je Lauf)."""
-    settings_file = tmp_path / "settings.json"
-    settings_file.write_text(json.dumps({"workdir": str(tmp_path / "work"), "pixinsight": sys.executable,
-                                         "open_results": False, "min_free_ram_gb": 0.1, "analysis_workers": 1}))
-    monkeypatch.setenv("ASTROSTACK_SETTINGS", str(settings_file))
-    monkeypatch.setattr(pi, "Runner", lambda exe: ProcRunner())
-    monkeypatch.setattr(pi.system, "pixinsight_processes", lambda: [])
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    url = "http://127.0.0.1:%d/" % httpd.server_address[1]
-    monkeypatch.setenv("B2_APP_URL", url)
-    try:
-        yield mcp.Tools(appclient.Client(autostart=False)), tmp_path
-    finally:
-        httpd.shutdown()
-
-
-def test_full_flow_create_analyze_review_stack(app):
-    t, tmp = app
-    root = _data(tmp)
-    st = t.status({})
-    assert st["version"] and st["pixinsight_ok"] and st["workdir"].endswith("work")
-    scan = t.scan_folders({"folders": [root]})
-    assert any(x["name"] == "vdB 131" for x in scan["targets"])
-    cp = t.create_project({"title": "Test MCP", "folders": [root]})
-    assert cp["job"]["title"].endswith(server.VIA_AI), "Auftrag ist im Fenster als KI-Auftrag erkennbar"
-    j = t.job({"id": cp["job"]["id"], "wait_s": 60})
-    assert j["state"] == "done", j
-    p = t.project({"name": "test mcp"})
-    assert p["stack_ready"] and p["runs"][0]["lights"] == 4 and p["frames"]["lights"] == 4
-    fr = t.frames({"project": "Test MCP", "limit": 3})
-    assert fr["matching"] == 4 and len(fr["frames"]) == 3 and fr["more"] == 1
-    one = fr["frames"][0]["file"]
-    res = t.set_frames({"project": "Test MCP", "frames": [one], "decision": "out"})
-    assert res["changed"] == 1
-    assert t.project({"name": "Test MCP"})["runs"][0]["lights"] == 3
-    t.set_frames({"project": "Test MCP", "frames": [one], "decision": "auto"})
-    assert t.project({"name": "Test MCP"})["runs"][0]["lights"] == 4
-    with pytest.raises(mcp.ToolError, match="Nichts geändert"):
-        t.set_frames({"project": "Test MCP", "frames": [one, "gibtsnicht.fits"], "decision": "out"})
-    assert t.project({"name": "Test MCP"})["runs"][0]["lights"] == 4, "alles oder nichts"
-    pl = t.change_plan({"project": "Test MCP", "options": {"local_normalization": False}})
-    assert pl["changed"] and pl["options"]["local_normalization"] is False
-    with pytest.raises(appclient.AppError):
-        t.change_plan({"project": "Test MCP", "runs": {"Quatsch": {"enabled": False}}})
-    run = p["runs"][0]["name"]
-    sk = t.stack({"project": "Test MCP", "runs": [run]})
-    assert sk["stacking"][0]["lights"] == 4
-    j = t.job({"id": sk["job"]["id"], "wait_s": 90, "log_lines": 50})
-    assert j["state"] == "done", (j.get("error"), j.get("log"))
-    p = t.project({"name": "Test MCP"})
-    assert p["stacks"] and p["stacks"][-1]["outputs"][0]["exists"]
-    assert any(e.get("kind") == "job_end" for e in t.logs({"last": 50})), "Protokoll lesbar"
-    with pytest.raises(appclient.AppError, match="nicht gefunden"):
-        t.project({"name": "gibtsnicht"})
-    with pytest.raises(appclient.AppError):
-        t.stack({"project": "Test MCP", "runs": ["Quatsch"]})
-
-
-def test_project_names_never_guess(app):
-    t, _tmp = app
-    t.create_project({"title": "MCP Test M31", "analyze": False})
-    t.create_project({"title": "M 33", "analyze": False})
-    with pytest.raises(appclient.AppError, match="Meintest du"):
-        t.project({"name": "M31"})
-    assert t.project({"name": "m33"})["title"] == "M 33"
-    assert t.project({"name": "mcp test m31"})["title"] == "MCP Test M31"
-
-
-def test_stack_refuses_with_clear_reason(app):
-    t, _tmp = app
-    t.create_project({"title": "Leer", "analyze": False})
-    with pytest.raises(mcp.ToolError, match="Stacken nicht möglich"):
-        t.stack({"project": "Leer"})
-
 
 # ------------------------------------------------------------------ echter Unterprozess (stdin/stdout-Pipes)
 
@@ -213,32 +135,11 @@ def test_subprocess_speaks_mcp_over_pipes(tmp_path):
     lines = [json.loads(x) for x in r.stdout.decode("utf-8").splitlines() if x.strip()]
     by_id = {m["id"]: m for m in lines}
     assert set(by_id) == {1, 2, 3, 4}, (r.stdout[:500], r.stderr[-800:])
-    assert len(by_id[2]["result"]["tools"]) == len(mcp.TOOLS)
-    assert by_id[3]["result"]["isError"] and "läuft nicht" in by_id[3]["result"]["content"][0]["text"]
+    assert by_id[1]["result"]["serverInfo"]["name"] == "b2stacker"
+    for i in (2, 3, 4):                       # no app at the pinned address: clear error, never a hang
+        assert "läuft nicht" in by_id[i]["error"]["message"] or "not running" in by_id[i]["error"]["message"]
     assert r.returncode == 0
-    assert by_id[4]["result"]["isError"]
     assert all(set(m) <= {"jsonrpc", "id", "result", "error"} for m in lines), "nur JSON-RPC auf stdout"
-
-
-def test_official_client_if_installed(app):
-    pytest.importorskip("mcp.client.stdio")
-    import anyio
-    from mcp import ClientSession, StdioServerParameters
-    from mcp.client.stdio import stdio_client
-    t, _tmp = app
-    t.create_project({"title": "SDK", "analyze": False})
-
-    async def go():
-        params = StdioServerParameters(command=sys.executable, args=["-m", "astrostack", "mcp"],
-                                       env=dict(os.environ, PYTHONPATH=ROOT), cwd=ROOT)
-        async with stdio_client(params) as (r, w):
-            async with ClientSession(r, w) as s:
-                await s.initialize()
-                tools = await s.list_tools()
-                res = await s.call_tool("list_projects", {})
-                return [x.name for x in tools.tools], json.loads(res.content[0].text)
-    names, projects = anyio.run(go)
-    assert "stack" in names and [p["title"] for p in projects] == ["SDK"]
 
 
 # ------------------------------------------------------------------ Claude-Desktop-Konfiguration
@@ -274,16 +175,6 @@ def test_claude_config_broken_file_is_never_overwritten(tmp_path, monkeypatch):
         claude_link.install()
     assert cfg.read_text() == '{"mcpServers": {kaputt'
     assert claude_link.status()["files"][0]["error"]
-
-
-def test_claude_link_api(app, tmp_path, monkeypatch):
-    cfg = tmp_path / "C" / "claude_desktop_config.json"
-    cfg.parent.mkdir()
-    monkeypatch.setenv("B2_CLAUDE_CONFIG", str(cfg))
-    c = appclient.Client(autostart=False)
-    assert c.get("api/claude")["installed"] is False
-    assert c.post("api/claude/install")["installed"] is True
-    assert c.post("api/claude/uninstall")["installed"] is False
 
 
 def test_claude_store_app_found_without_config(tmp_path, monkeypatch):

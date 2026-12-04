@@ -232,7 +232,7 @@ def startup_chores() -> None:
 def save_settings(srv: WebServer, data: dict) -> dict:
     """Einstellungen prüfen (gleiche Regeln wie die alte App) und speichern; PixInsight-Pfad und Anzahl der
     Analysen gelten sofort, ein neues Arbeitsverzeichnis erst nach einem Neustart."""
-    from ..app.server import _setting_value, _site_value
+    from .desktop import _setting_value, _site_value
     with SETTINGS_LOCK:
         s = Settings.load()
         for k, v in data.items():
@@ -376,48 +376,6 @@ def restore_backup(srv: WebServer, name: str) -> dict:
     return dict(ok=True, restored=name, backups=new.backups())
 
 
-def pick_images(initial: str = "") -> list[str]:
-    """Mehrere Bilder wählen: im Programmfenster nativ, sonst über einen Hilfsprozess mit Dateidialog."""
-    import subprocess
-    from ..app import window as oldwin
-    from ..app.server import IMAGE_PATTERNS
-    w = oldwin.STATE.get("window")
-    if w is not None:
-        import webview
-        kind = getattr(getattr(webview, "FileDialog", None), "OPEN", None) or webview.OPEN_DIALOG
-        d = initial if os.path.isdir(initial or "") else os.path.dirname(initial or "")
-        res = w.create_file_dialog(kind, directory=d if d and os.path.isdir(d) else "", allow_multiple=True,
-                                   file_types=("Bilder (%s)" % IMAGE_PATTERNS.replace(" ", ";"), "Alle Dateien (*.*)"))
-        return [os.path.normpath(p) for p in (res or [])]
-    cmd = ([sys.executable, "_pick-files", initial or ""] if getattr(sys, "frozen", False) else
-           [sys.executable, "-m", "astrostack", "_pick-files", initial or ""])
-    try:
-        out = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900,
-                             env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1"),
-                             creationflags=0x08000000 if sys.platform == "win32" else 0)
-    except Exception as e:  # noqa: BLE001
-        raise RuntimeError("Datei-Dialog nicht verfügbar (%s) – Pfad bitte eintippen." % e) from None
-    if out.returncode != 0:
-        raise RuntimeError("Datei-Dialog nicht verfügbar – Pfad bitte eintippen.")
-    return [os.path.normpath(p) for p in out.stdout.splitlines() if p.strip()]
-
-
-def _pick_files_dialog(initial: str = "") -> None:
-    """Hilfsprozess (``_pick-files``): tkinter-Dialog, eine Zeile je gewählter Datei auf stdout."""
-    import tkinter as tk
-    from tkinter import filedialog
-
-    from ..app.server import IMAGE_PATTERNS
-    root = tk.Tk()
-    root.withdraw()
-    root.attributes("-topmost", True)
-    d = initial if os.path.isdir(initial) else os.path.dirname(initial)
-    ps = filedialog.askopenfilenames(initialdir=d or None, title="Bilder wählen",
-                                     filetypes=[("Bilder", IMAGE_PATTERNS), ("Alle Dateien", "*.*")])
-    sys.stdout.write("\n".join(ps or ()))
-    sys.stdout.flush()
-
-
 def bootstrap(srv: WebServer) -> dict:
     """Alles für den ersten Bildschirm in einer Antwort; danach hält ``/api/events`` den Stand aktuell."""
     from .. import install
@@ -434,15 +392,14 @@ def bootstrap(srv: WebServer) -> dict:
 
 
 def dialogs():
-    """Ordner-/Datei-Dialoge und PixInsight-Prüfung der alten App (im Programmfenster nativ, sonst über einen
-    Hilfsprozess). Eigene Funktion, damit Tests sie ersetzen können."""
-    from ..app import server as old
-    return old
+    """Native dialogs and the PixInsight check (``desktop``); a function so tests can replace it."""
+    from . import desktop
+    return desktop
 
 
 def dialogs_web():
-    """Dialoge dieses Servers (mehrere Bilder wählen); eigene Funktion, damit Tests sie ersetzen können."""
-    return sys.modules[__name__]
+    """Kept for tests that replace the image picker; same module as ``dialogs``."""
+    return dialogs()
 
 
 def quit_server(srv: WebServer) -> dict:
@@ -454,8 +411,8 @@ def quit_server(srv: WebServer) -> dict:
     def bye():
         time.sleep(0.3)                       # die Antwort soll noch ankommen
         srv.stop()
-        from ..app import window              # im Programmfenster: Fenster schließen
-        w = window.STATE.get("window")
+        from .desktop import STATE             # im Programmfenster: Fenster schließen
+        w = STATE.get("window")
         if w is not None:
             try:
                 w.destroy()
@@ -919,8 +876,8 @@ class Handler(BaseHTTPRequestHandler):
             logbook.event("mcp_token_renewed", ui="web")
             return self._json(mcp_http.info(self.server.url, tok))
         if api == ["focus"]:
-            from ..app import window
-            return self._json({"ok": window.focus()})
+            from . import desktop
+            return self._json({"ok": desktop.focus()})
         if len(api) == 3 and api[0] == "tasks" and api[2] == "cancel":
             t = c.tasks.cancel(api[1])
             if t is None:

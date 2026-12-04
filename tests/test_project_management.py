@@ -314,16 +314,6 @@ def test_project_facts_prefers_hours_total_over_used_hours(tmp_path):
     assert project.project_facts(pdir, {"runs": []}, [])["hours_total"] == 1.0
 
 
-def test_server_stack_start_is_blocked_without_valid_analysis(tmp_path, monkeypatch):
-    from astrostack.app import server
-    base = str(tmp_path / "w")
-    s = Settings(workdir=base)
-    project.create_project(s, "Planung", [str(tmp_path / "data")])
-    monkeypatch.setattr(server, "settings", lambda: s)
-    with pytest.raises(ValueError):
-        server.start_stack("Planung")
-
-
 def test_delete_is_archive_only(tmp_path):
     s = Settings(workdir=str(tmp_path / "w"))
     pdir = project.create_project(s, "Test", [])
@@ -466,6 +456,6 @@ def test_project_name_is_optional(tmp_path):
 def test_image_picker_filter_is_valid_for_the_app_window():
     # pywebview lehnt Filter mit Leerzeichen zwischen den Endungen ab → früher erschien ein Texteingabe-Notbehelf
     import re
-    from astrostack.app import server
+    from astrostack.web import desktop as server
     flt = "Bilder (%s)" % server.IMAGE_PATTERNS.replace(" ", ";")
     assert re.search(r'^([\w ]+)\((\*(?:\.(?:\w+|\*))*(?:;\*(?:\.(?:\w+|\*))*)*)\)$', flt)

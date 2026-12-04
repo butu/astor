@@ -1,30 +1,14 @@
-"""MCP über HTTP: Schlüssel, Origin, JSON-RPC, Weiterleitung des stdio-Servers an die laufende App."""
+"""MCP over HTTP: key, origin, JSON-RPC, and the stdio bridge forwarding to the running app."""
 import io
 import json
-import threading
 import urllib.error
 import urllib.request
-from http.server import ThreadingHTTPServer
 
 import pytest
 
 from astrostack import appclient, mcp, mcp_http
-from astrostack.app import server
-from astrostack.settings import Settings
 
-
-@pytest.fixture
-def app(tmp_path, monkeypatch):
-    sf = tmp_path / "settings.json"
-    sf.write_text(json.dumps({"workdir": str(tmp_path / "work")}))
-    monkeypatch.setenv("ASTROSTACK_SETTINGS", str(sf))
-    server._MCP.update(handler=None, url=None)
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    url = "http://127.0.0.1:%d/" % httpd.server_address[1]
-    monkeypatch.setenv("B2_APP_URL", url)
-    yield url
-    httpd.shutdown()
+from .test_web import TOKEN, bare  # noqa: F401
 
 
 def _post(url, body, token=None, origin=None):
@@ -43,77 +27,75 @@ def _post(url, body, token=None, origin=None):
         return e.code, json.loads(raw) if raw else None
 
 
-def _info(url):
-    req = urllib.request.Request(url + "api/mcp-info", data=b"{}", method="POST",
-                                 headers={"X-Astrostack": "1", "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=10) as r:
-        return json.loads(r.read())
-
-
-def test_info_token_and_snippets(app):
-    i = _info(app)
-    assert i["url"] == app + "mcp" and len(i["token"]) >= 32
-    assert i["token"] in i["claude_code"] and json.loads(i["opencode"])["mcp"]["b2stacker"]["type"] == "remote"
-    assert Settings.load().mcp_token == i["token"]
-    assert _info(app)["token"] == i["token"]                         # bleibt stabil
-    req = urllib.request.Request(app + "api/mcp-token", data=b"{}", method="POST",
-                                 headers={"X-Astrostack": "1", "Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=10) as r:
-        assert json.loads(r.read())["token"] != i["token"]
-
-
-def test_auth_and_origin(app):
-    tok = _info(app)["token"]
+def test_auth_and_origin(bare):  # noqa: F811
+    url = bare.url
     init = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}}
-    assert _post(app, init)[0] == 401
-    assert _post(app, init, token="falsch")[0] == 401
-    assert _post(app, init, token=tok, origin="https://boese.example")[0] == 403
-    code, r = _post(app, init, token=tok, origin="http://localhost:3000")
+    assert _post(url, init)[0] == 401
+    assert _post(url, init, token="wrong")[0] == 401
+    assert _post(url, init, token=TOKEN, origin="https://evil.example")[0] == 403
+    code, r = _post(url, init, token=TOKEN, origin="http://localhost:3000")
     assert code == 200 and r["result"]["serverInfo"]["name"] == "b2stacker"
-    with pytest.raises(urllib.error.HTTPError) as e:
-        urllib.request.urlopen(app + "mcp", timeout=5)
-    assert e.value.code == 405
 
 
-def test_tools_list_call_batch_and_notifications(app):
-    tok = _info(app)["token"]
-    code, r = _post(app, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, token=tok)
+def test_tools_list_call_batch_and_notifications(bare):  # noqa: F811
+    url = bare.url
+    code, r = _post(url, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, token=TOKEN)
     names = {t["name"] for t in r["result"]["tools"]}
     assert code == 200 and {"status", "run_pixinsight_script"} <= names
-    code, r = _post(app, {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
-                          "params": {"name": "status", "arguments": {}}}, token=tok)
+    code, r = _post(url, {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                          "params": {"name": "status", "arguments": {}}}, token=TOKEN)
     assert code == 200 and r["result"]["isError"] is False
     assert json.loads(r["result"]["content"][0]["text"])["version"]
-    code, r = _post(app, {"jsonrpc": "2.0", "id": 4, "method": "tools/call",
-                          "params": {"name": "gibtsnicht", "arguments": {}}}, token=tok)
+    code, r = _post(url, {"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                          "params": {"name": "does_not_exist", "arguments": {}}}, token=TOKEN)
     assert r["error"]["code"] == -32602
-    code, r = _post(app, [{"jsonrpc": "2.0", "id": 5, "method": "ping"},
-                          {"jsonrpc": "2.0", "method": "notifications/initialized"}], token=tok)
+    code, r = _post(url, [{"jsonrpc": "2.0", "id": 5, "method": "ping"},
+                          {"jsonrpc": "2.0", "method": "notifications/initialized"}], token=TOKEN)
     assert code == 200 and isinstance(r, list) and len(r) == 1 and r[0]["id"] == 5
-    assert _post(app, {"jsonrpc": "2.0", "method": "notifications/initialized"}, token=tok)[0] == 202
+    assert _post(url, {"jsonrpc": "2.0", "method": "notifications/initialized"}, token=TOKEN)[0] == 202
 
 
-def test_stdio_server_forwards_to_app(app):
+def test_stdio_bridge_forwards_to_app(bare, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("B2_APP_URL", bare.url)
     out = io.BytesIO()
     client = appclient.Client(autostart=False)
-    s = mcp.Server(tools=mcp.Tools(client), out=out, forward=mcp.app_forwarder(client))
-    msgs = [{"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+    s = mcp.Server(out=out, forward=mcp.app_forwarder(client))
+    msgs = [{"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {}},
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
             {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "status", "arguments": {}}}]
     s.serve(io.BytesIO(b"".join(json.dumps(m).encode() + b"\n" for m in msgs)))
     res = {r["id"]: r for r in (json.loads(x) for x in out.getvalue().splitlines())}
+    assert res[0]["result"]["serverInfo"]["name"] == "b2stacker"
     assert any(t["name"] == "run_pixinsight_script" for t in res[1]["result"]["tools"])
     assert res[2]["result"]["isError"] is False
 
 
-def test_stdio_falls_back_without_endpoint(tmp_path, monkeypatch):
+def test_stdio_bridge_reports_unreachable_app():
     out = io.BytesIO()
-    s = mcp.Server(tools=mcp.Tools(appclient.Client(autostart=False)), out=out, forward=lambda m: None)
+
+    def broken(msg):
+        raise appclient.AppError("b2stacker is not running.")
+    s = mcp.Server(out=out, forward=broken)
     s.serve(io.BytesIO(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).encode() + b"\n"))
     r = json.loads(out.getvalue())
-    assert len(r["result"]["tools"]) == len(mcp.TOOLS)
+    assert r["id"] == 1 and "not running" in r["error"]["message"]
 
 
-def test_origin_rules():
-    assert mcp_http.origin_ok({}) and mcp_http.origin_ok({"Origin": "http://127.0.0.1:8765"})
-    assert not mcp_http.origin_ok({"Origin": "http://127.0.0.1.evil.com"})
+def test_stdio_bridge_without_endpoint():
+    out = io.BytesIO()
+    s = mcp.Server(out=out, forward=lambda m: None)
+    s.serve(io.BytesIO(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                   "params": {"name": "status"}}).encode() + b"\n"))
+    r = json.loads(out.getvalue())
+    assert r["error"]["code"] == -32603
+
+
+@pytest.mark.parametrize("origin,ok", [(None, True), ("http://127.0.0.1:8775", True), ("http://localhost", True),
+                                       ("http://127.0.0.1.evil.com", False), ("https://evil.example", False)])
+def test_origin_rules(origin, ok):
+    assert mcp_http.origin_ok({"Origin": origin} if origin else {}) is ok
+
+
+def test_authorized_needs_a_token():
     assert not mcp_http.authorized({"Authorization": "Bearer x"}, "")
+    assert mcp_http.authorized({"Authorization": "Bearer abc"}, "abc")

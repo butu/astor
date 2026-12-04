@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 
 from astrostack import analyze, cli, filters, fitsmeta as fm, plan, project
-from astrostack.app import server
 from astrostack.report import assess
+from astrostack.web import desktop
 from astrostack.settings import LOAD_PROBLEMS, Settings
 
 from .conftest import NINA_LIGHT, make_fits
@@ -322,27 +322,6 @@ def test_settings_save_is_atomic(tmp_path, monkeypatch):
     assert not list(tmp_path.glob("*.tmp"))
 
 
-@pytest.mark.parametrize("key,cur,val,want", [
-    ("analysis_workers", 2, "3", 3), ("keep_awake", True, "false", False), ("keep_awake", True, "nein", False),
-    ("min_free_ram_gb", 8.0, "4,5", 4.5), ("workdir", "", " /a ", "/a"),
-    ("analysis_workers", 2, 1, 1), ("analysis_workers", 2, 32, 32), ("min_free_ram_gb", 8.0, 0, 0.0),
-    ("keep_awake", True, False, False), ("keep_awake", False, 1, True), ("custom_filters", {}, {"a": "b"}, {"a": "b"}),
-    ("sources", [], ["a"], ["a"]),
-])
-def test_setting_values_from_ui(key, cur, val, want):
-    assert server._setting_value(key, cur, val) == want
-
-
-@pytest.mark.parametrize("key,cur,val", [
-    ("analysis_workers", 2, 0), ("analysis_workers", 2, "zwei"), ("keep_awake", True, "vielleicht"),
-    ("workdir", "", 5), ("sources", [], "abc"), ("min_free_ram_gb", 8.0, float("nan")),
-    ("analysis_workers", 2, 33), ("min_free_ram_gb", 8.0, -1), ("custom_filters", {}, ["a"]), ("analysis_workers", 2, None),
-])
-def test_setting_values_from_ui_rejected(key, cur, val):
-    with pytest.raises(ValueError):
-        server._setting_value(key, cur, val)
-
-
 @pytest.mark.parametrize("name,want", [("CON", "_CON"), ("com1", "_com1"), ("../../böse", "_böse"),
                                        ("x" * 300, "x" * project.MAX_NAME), ("", "unbenannt")])
 def test_safe_project_names(name, want):
@@ -445,25 +424,6 @@ def _cli(tmp_path, *args):
                           cwd=os.path.dirname(os.path.dirname(__file__)), timeout=120)
 
 
-def test_cli_plan_text_and_errors(small_project, tmp_path):
-    s, pdir = small_project
-    json.dump({"workdir": s.workdir}, open(tmp_path / "s.json", "w"))
-    name = os.path.basename(pdir)
-    r = _cli(tmp_path, "plan", name)
-    assert r.returncode == 0 and "Lights" in r.stdout, r.stderr
-    r = _cli(tmp_path, "--json", "plan", name)
-    d = json.loads(r.stdout)
-    assert d["runs"][0]["n_lights"] == 3 and "lights" not in d["runs"][0]
-    for bad, msg in ((["plan", name, "--disable", "Foo"], "nbekannter Lauf"),
-                     (["plan", name, "--set", "ohne"], "mit ="),
-                     (["stack", name, "--only", "Foo"], "nbekannter Lauf"),
-                     (["settings", "--set", "analysis_workers=zwei"], "kein gültiger Wert"),
-                     (["settings", "--set", "gibts=1"], "unbekannte Einstellung")):
-        r = _cli(tmp_path, *bad)
-        assert r.returncode != 0 and msg in (r.stderr + r.stdout), (bad, r.stderr)
-        assert "Traceback" not in r.stderr
-
-
 def test_cli_settings_parses_types(tmp_path):
     json.dump({"workdir": str(tmp_path / "w")}, open(tmp_path / "s.json", "w"))
     assert _cli(tmp_path, "settings", "--set", "site_lat=48,5", "keep_awake=nein").returncode == 0
@@ -533,3 +493,24 @@ def test_cached_measurement_of_multiplane_file_is_not_reused(tmp_path):
     logs = []
     analyze.analyze_group(frames, out, workers=1, catalog_dir=str(tmp_path / "cat"), log=logs.append)
     assert any("1 unveränderte defekte" in x for x in logs), "unveränderter Würfel wird nicht erneut gelesen"
+
+
+@pytest.mark.parametrize("key,cur,val,want", [
+    ("analysis_workers", 2, "3", 3), ("keep_awake", True, "false", False), ("keep_awake", True, "nein", False),
+    ("min_free_ram_gb", 8.0, "4,5", 4.5), ("workdir", "", " /a ", "/a"),
+    ("analysis_workers", 2, 1, 1), ("analysis_workers", 2, 32, 32), ("min_free_ram_gb", 8.0, 0, 0.0),
+    ("keep_awake", True, False, False), ("keep_awake", False, 1, True), ("custom_filters", {}, {"a": "b"}, {"a": "b"}),
+    ("sources", [], ["a"], ["a"]),
+])
+def test_setting_values_from_ui(key, cur, val, want):
+    assert desktop._setting_value(key, cur, val) == want
+
+
+@pytest.mark.parametrize("key,cur,val", [
+    ("analysis_workers", 2, 0), ("analysis_workers", 2, "zwei"), ("keep_awake", True, "vielleicht"),
+    ("workdir", "", 5), ("sources", [], "abc"), ("min_free_ram_gb", 8.0, float("nan")),
+    ("analysis_workers", 2, 33), ("min_free_ram_gb", 8.0, -1), ("custom_filters", {}, ["a"]), ("analysis_workers", 2, None),
+])
+def test_setting_values_from_ui_rejected(key, cur, val):
+    with pytest.raises(ValueError):
+        desktop._setting_value(key, cur, val)

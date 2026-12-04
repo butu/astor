@@ -78,7 +78,7 @@ def test_unknown_future_fields_are_kept(tmp_path):
 
 
 def test_check_pixinsight(tmp_path):
-    from astrostack.app.server import check_pixinsight
+    from astrostack.web.desktop import check_pixinsight
     base = tmp_path / "PixInsight"
     (base / "bin").mkdir(parents=True)
     exe = base / "bin" / "PixInsight.exe"

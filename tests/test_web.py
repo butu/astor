@@ -370,21 +370,6 @@ def test_static_page(bare):
     assert st == 200 and b"/api/bootstrap" in html and h["Content-Type"].startswith("text/html")
 
 
-def test_cli_web_and_new_ui_switch(monkeypatch, tmp_path):
-    calls = []
-    monkeypatch.setattr(web, "main", lambda port, open_browser: calls.append(("web", port, open_browser)))
-    from astrostack.app import server as old
-    monkeypatch.setattr(old, "main", lambda port, open_browser: calls.append(("old", port, open_browser)))
-    _settings(tmp_path, monkeypatch, str(tmp_path / "work"))
-    monkeypatch.setenv("B2_OLD_UI", "1")
-    cli.main(["gui", "--no-browser"])
-    cli.main(["web", "--no-browser"])
-    cli.main(["web", "--port", "9000"])
-    monkeypatch.delenv("B2_OLD_UI")
-    cli.main(["gui", "--no-browser"])
-    assert calls == [("old", 8765, False), ("web", 8775, False), ("web", 9000, True), ("web", 8775, False)]
-
-
 # ---------------------------------------------------------------- Dialoge, MCP-Infos, Programmfenster
 
 def test_pickers_and_pixinsight_check(bare, monkeypatch, tmp_path):
@@ -424,35 +409,3 @@ def test_mcp_info_and_new_token(bare):
     assert call(bare, "POST", "mcp", init, headers={"Authorization": "Bearer " + info["token"]})[0] == 200
 
 
-def test_double_click_opens_new_window_unless_old_switch(monkeypatch):
-    import sys
-
-    from astrostack import __main__ as entry
-    from astrostack.app import window as oldwin
-    from astrostack.web import window as webwin
-    calls = []
-    monkeypatch.setattr(oldwin, "run", lambda *a, **k: calls.append("alt"))
-    monkeypatch.setattr(webwin, "run", lambda *a, **k: calls.append("neu"))
-    monkeypatch.setattr(sys, "argv", ["b2stacker.exe"])
-    monkeypatch.setenv("B2_OLD_UI", "1")
-    entry.run()
-    monkeypatch.delenv("B2_OLD_UI")
-    entry.run()
-    assert calls == ["alt", "neu"]
-
-
-def test_new_workdir_applies_at_once_while_empty(bare, tmp_path):
-    old = bare.core
-    sse = SSE(bare, "?last=%d" % old.tasks.hub.last_id)
-    new = str(tmp_path / "anderswo")
-    st, r, _ = call(bare, "POST", "api/settings", {"workdir": new})
-    assert st == 200 and r["restart_needed"] is False and r["workdir"] == bare.core.ws.root
-    assert bare.core is not old and bare.core.ws.root == Workspace(new).root
-    assert call(bare, "GET", "api/bootstrap")[1]["workdir"] == bare.core.ws.root
-    assert sse.next(5) is None                                         # Live-Verbindung endet → Client verbindet neu
-    sse.close()
-    call(bare, "POST", "api/projects", {"name": "M 31"})               # jetzt nicht mehr leer → Neustart nötig
-    assert bare.core.tasks.wait_idle(30)
-    st, r, _ = call(bare, "POST", "api/settings", {"workdir": str(tmp_path / "dritter")})
-    assert st == 200 and r["restart_needed"] is True and bare.core.ws.root == Workspace(new).root
-    bare.core.close()

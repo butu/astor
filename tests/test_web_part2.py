@@ -510,9 +510,9 @@ def test_mcp_tools_on_core(srv2, tmp_path):
     assert st["pixinsight_ok"] and st["projects"] == 1
 
 
-# ---------------------------------------------------------------- Kommandozeile „neu“
+# ---------------------------------------------------------------- command line
 
-def test_cli_neu_direct_and_via_server(c, tmp_path, monkeypatch, capsys):  # noqa: F811
+def test_cli_direct_and_via_server(c, tmp_path, monkeypatch, capsys):  # noqa: F811
     co, data = c
     s = _settings(tmp_path, monkeypatch, co.ws.root, co.pixinsight)
     co.create_project("vdB 131", [data])
@@ -520,26 +520,26 @@ def test_cli_neu_direct_and_via_server(c, tmp_path, monkeypatch, capsys):  # noq
     srv = _serve(co, s)
     try:
         monkeypatch.setenv("B2_WEB_URL", srv.url)
-        cli.main(["--json", "neu", "projects"])
+        cli.main(["--json", "projects"])
         out = json.loads(capsys.readouterr().out)
         assert out[0]["name"] == "vdB 131" and out[0]["lights"] == 6
-        cli.main(["--json", "neu", "refresh", "vdB 131"])
+        cli.main(["--json", "refresh", "vdB 131"])
         assert json.loads(capsys.readouterr().out)["state"] == "done"
-        cli.main(["neu", "history", "vdB 131"])
+        cli.main(["history", "vdB 131"])
         assert "neue Lights" in capsys.readouterr().out
-        cli.main(["neu", "frames", "vdB 131", "--status", "skip"])
-        assert "1 von 1" in capsys.readouterr().out
+        cli.main(["frames", "vdB 131", "--status", "skip"])
+        assert "1 of 1" in capsys.readouterr().out
         with pytest.raises(SystemExit, match="nicht gefunden"):
-            cli.main(["neu", "project", "gibt es nicht"])
+            cli.main(["project", "gibt es nicht"])
     finally:
         _stop(srv)
     co.close()
     # ohne Server: Core direkt
     monkeypatch.setenv("B2_WEB_URL", "http://127.0.0.1:9/")
-    cli.main(["--json", "neu", "stacks", "vdB 131"])
+    cli.main(["--json", "stacks", "vdB 131"])
     assert json.loads(capsys.readouterr().out) == []
-    cli.main(["neu", "project", "vdB 131"])
-    assert "Bereit zum Stacken" in capsys.readouterr().out
+    cli.main(["project", "vdB 131"])
+    assert "Ready to stack" in capsys.readouterr().out
 
 
 def test_broken_backup_is_refused_and_old_state_stays(srv2):

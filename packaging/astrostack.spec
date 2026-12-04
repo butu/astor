@@ -6,8 +6,6 @@ from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 root = os.path.abspath(os.path.join(SPECPATH, ".."))
 datas = [
-    (os.path.join(root, "astrostack", "app", "index.html"), "astrostack/app"),
-    (os.path.join(root, "astrostack", "app", "vendor", "photoswipe"), "astrostack/app/vendor/photoswipe"),
     (os.path.join(root, "astrostack", "web", "static", "index.html"), "astrostack/web/static"),
     (os.path.join(root, "astrostack", "report", "template.html"), "astrostack/report"),
     (os.path.join(root, "astrostack", "report", "vendor"), "astrostack/report/vendor"),
@@ -19,7 +17,7 @@ datas += collect_data_files("astropy", excludes=["**/tests/**", "**/*.c", "**/*.
 datas += collect_data_files("astropy_iers_data")
 hidden = collect_submodules("astropy.coordinates") + collect_submodules("astropy.io.fits") + ["erfa"]
 hidden += ["astrostack.mcp", "astrostack.appclient", "astrostack.claude_link", "astrostack.web.server",
-           "astrostack.web.window", "astrostack.web.lan", "astrostack.trash", "astrostack.selftest_neu",
+           "astrostack.web.window", "astrostack.web.lan", "astrostack.web.desktop", "astrostack.trash", "astrostack.selftest_neu",
            "astrostack.wbppschema", "astrostack.stackimport", "astrostack.flow.insights", "astrostack.checklist",
            "astrostack.fmt"]
 hidden += collect_submodules("segno")         # QR-Code fürs Handy (nur in Funktionen importiert)

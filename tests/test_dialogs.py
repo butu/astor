@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from astrostack.app import server, window
+from astrostack.web import desktop as server
 
 
 def _result(cmd, code=0, stdout="", stderr=""):
@@ -13,7 +13,7 @@ def _result(cmd, code=0, stdout="", stderr=""):
 
 def _linux(monkeypatch):
     monkeypatch.setattr(server.sys, "platform", "linux")
-    monkeypatch.setattr(window, "pick_folder", lambda initial="": False)
+    monkeypatch.setattr(server, "_window_pick_folder", lambda initial="": False)
 
 
 def _tools(monkeypatch, paths):
@@ -126,7 +126,7 @@ def test_tk_failure_on_linux_mentions_zenity_or_kdialog(tmp_path, monkeypatch):
 def test_webview_dialog_has_priority(tmp_path, monkeypatch):
     _linux(monkeypatch)
     _tools(monkeypatch, {"zenity": "/usr/bin/zenity"})
-    monkeypatch.setattr(window, "pick_folder", lambda initial="": str(tmp_path / "Webview"))
+    monkeypatch.setattr(server, "_window_pick_folder", lambda initial="": str(tmp_path / "Webview"))
 
     def no_native(cmd, kw):
         raise AssertionError("native Dialog darf bei vorhandenem webview nicht starten")
