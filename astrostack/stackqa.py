@@ -117,7 +117,7 @@ def align_channels(img: np.ndarray, shifts: dict, log=print) -> tuple[np.ndarray
     for name, (dy, dx) in todo.items():
         k = {"R": 0, "B": 2}[name]
         out[k] = ndi.shift(img[k], (-dy, -dx), order=3, mode="nearest", prefilter=True)
-        log("  Farbsaum korrigiert: %s um %.2f px verschoben" % ({"R": "Rot", "B": "Blau"}[name], math.hypot(dy, dx)))
+        log("  Colour fringe corrected: %s shifted by %.2f px" % ({"R": "red", "B": "blue"}[name], math.hypot(dy, dx)))
     return out, True
 
 
@@ -233,13 +233,13 @@ def process_master(master: str, run: dict, target: str, finaldir: str, previewdi
     outputs = []
     shifts_before = {}
     if img.shape[0] == 3:
-        log("  Messe Farbkanäle …")
+        log("  Measuring colour channels …")
         _, S = star_points(img[1])
         pts = S[:, :2] if len(S) else np.zeros((0, 2))
         shifts_before = channel_shifts(img, 1, pts)
-        log("  Versatz gegenüber Grün: " + ", ".join(
+        log("  Offset relative to green: " + ", ".join(
             "%s %.2f px" % (k, math.hypot(*v)) for k, v in shifts_before.items() if k in ("R", "B")) if any(
-            k in shifts_before for k in ("R", "B")) else "  Versatz: zu wenige Sterne zum Messen")
+            k in shifts_before for k in ("R", "B")) else "  Offset: too few stars to measure")
         if fix_fringes:
             img, changed = align_channels(img, shifts_before, log)
             shifts_after = channel_shifts(img, 1, pts) if changed else shifts_before

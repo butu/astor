@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from .i18n import tr
 
 # Filtertypen
 BROADBAND = "broadband"            # RGB/UV-IR-Cut/Clear/L-Pro … an Farbkamera; L an Mono
@@ -118,20 +119,20 @@ def processing_for(kind: str, is_osc: bool) -> Processing:
     if not is_osc:
         name = {MONO_L: "L", MONO_R: "R", MONO_G: "G", MONO_B: "B", NARROW_HA: "Ha", NARROW_SII: "SII",
                 NARROW_OIII: "OIII", BROADBAND: "L"}.get(kind, "Mono")
-        return Processing("mono", (name,), note="Monokamera: Filter einzeln stacken")
+        return Processing("mono", (name,), note=tr("Mono camera: stack filters separately"))
     if kind == DUAL_HA_OIII:
         return Processing("extract", ("Ha", "OIII"), {"Ha": "R", "OIII": "GB"},
-                          "Dualband an Farbkamera: Ha aus den roten, OIII aus den grünen und blauen Pixeln")
+                          tr("Dual-band on a colour camera: Ha from the red, OIII from the green and blue pixels"))
     if kind == DUAL_SII_OIII:
         return Processing("extract", ("SII", "OIII"), {"SII": "R", "OIII": "GB"},
-                          "Dualband an Farbkamera: SII aus den roten, OIII aus den grünen und blauen Pixeln")
+                          tr("Dual-band on a colour camera: SII from the red, OIII from the green and blue pixels"))
     if kind == NARROW_HA:
-        return Processing("extract", ("Ha",), {"Ha": "R"}, "Ha-Filter an Farbkamera: nur rote Pixel")
+        return Processing("extract", ("Ha",), {"Ha": "R"}, tr("Ha filter on a colour camera: only red pixels"))
     if kind == NARROW_SII:
-        return Processing("extract", ("SII",), {"SII": "R"}, "SII-Filter an Farbkamera: nur rote Pixel")
+        return Processing("extract", ("SII",), {"SII": "R"}, tr("SII filter on a colour camera: only red pixels"))
     if kind == NARROW_OIII:
-        return Processing("extract", ("OIII",), {"OIII": "GB"}, "OIII-Filter an Farbkamera: grüne und blaue Pixel")
-    return Processing("debayer", ("RGB",), note="Breitband an Farbkamera: normal debayern")
+        return Processing("extract", ("OIII",), {"OIII": "GB"}, tr("OIII filter on a colour camera: green and blue pixels"))
+    return Processing("debayer", ("RGB",), note=tr("Broadband on a colour camera: normal debayering"))
 
 
 def is_narrowband(kind: str) -> bool:

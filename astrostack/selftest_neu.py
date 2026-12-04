@@ -18,6 +18,7 @@ from . import flow, handover, library, stacking, system
 from .flow import plan as fplan
 from .selftest import make_dataset
 from .workspace import Workspace
+from .i18n import tr
 
 
 def environment(pixinsight: str, workdir: str, folder: str) -> dict:
@@ -58,27 +59,27 @@ def run(pixinsight: str, workdir: str, folder: str, progress=None, cancel=None, 
 
     env = environment(pixinsight, workdir, folder)
     res["environment"] = env
-    step("PixInsight gefunden", env["pixinsight_ok"], env["pixinsight"] or "nicht eingestellt")
-    step("WBPP gefunden", env["wbpp_ok"], env["wbpp_main"])
-    step("Testordner auf Netzlaufwerk", True, "ja" if env["test_folder_remote"] else "nein (lokal)", optional=True)
-    prog("Testdaten anlegen", 0)
+    step(tr("PixInsight found"), env["pixinsight_ok"], env["pixinsight"] or tr("not set"))
+    step(tr("WBPP found"), env["wbpp_ok"], env["wbpp_main"])
+    step(tr("Test folder on a network drive"), True, "ja" if env["test_folder_remote"] else tr("no (local)"), optional=True)
+    prog(tr("Create test data"), 0)
     root = make_dataset(folder, log=lambda *_: None)
     step("Testdaten", os.path.isdir(root), root)
     ws = Workspace(os.path.join(workdir, "selbsttest", "neu")).ensure()
     db = ws.open_db()
     try:
-        prog("Testdaten einlesen und vermessen", 1)
-        pid = db.value("SELECT id FROM projects WHERE name = ?", ("Selbsttest",))
+        prog(tr("Read and measure test data"), 1)
+        pid = db.value("SELECT id FROM projects WHERE name = ?", (tr("Self-test"),))
         if pid is None:
-            pid = library.create_project(db, ws, "Selbsttest", folders=[root])
+            pid = library.create_project(db, ws, tr("Self-test"), folders=[root])
         cancel_fn = (lambda: cancel.is_set()) if cancel is not None else None
         flow.run_project(db, ws, pid, workers=2, cancel=cancel_fn)
         plan = fplan.update_plan(db, pid, ws.root)
         runs = [r for r in plan["runs"] if r["enabled"]]
         lights = sum(r["lights"] for r in runs)
         flats = sum(len(r.get("flats") or []) for r in runs)
-        step("Ablauf (Entdecken bis Plan)", bool(runs) and lights >= 8,
-             "%d Läufe, %d Lights, %d Flat-Sätze" % (len(runs), lights, flats))
+        step(tr("Flow (discovery to plan)"), bool(runs) and lights >= 8,
+             tr("%d runs, %d lights, %d flat sets") % (len(runs), lights, flats))
         if runs:
             # Einstellungen von Hand wie aus der Oberfläche (Werte als Text eingetippt): Sternerkennung mit allen
             # Werten, Rejection ausdrücklich. Prüft den Weg, an dem vdB 131 (RGB) gescheitert ist – große Sterne,
@@ -93,34 +94,34 @@ def run(pixinsight: str, workdir: str, folder: str, progress=None, cancel=None, 
                         if s["key"] == "star_detection"]
                 ok = bool(vals) and all(isinstance(v, (int, float)) and not isinstance(v, bool)
                                         for d in vals for v in d.values())
-                step("Einstellungen von Hand (Sternerkennung, Rejection)", ok,
-                     "als Zahlen gespeichert" if ok else "nicht als Zahlen gespeichert: %s" % vals)
+                step(tr("Settings by hand (star detection, rejection)"), ok,
+                     tr("stored as numbers") if ok else tr("not stored as numbers: %s") % vals)
             except ValueError as e:
-                step("Einstellungen von Hand (Sternerkennung, Rejection)", False, str(e))
+                step(tr("Settings by hand (star detection, rejection)"), False, str(e))
         if with_pixinsight and env["pixinsight_ok"] and env["wbpp_ok"]:
-            for i, label in ((2, "erster Durchlauf"), (3, "zweiter Durchlauf (Master wiederverwenden)")):
+            for i, label in ((2, tr("first pass")), (3, tr("second pass (reuse masters)"))):
                 if cancel is not None and cancel.is_set():
                     break
-                prog("Stacken mit PixInsight – " + label, i)
+                prog(tr("Stacking with PixInsight – ") + label, i)
                 out = stacking.stack_project(db, ws, pid, pixinsight, progress=None, cancel=cancel, runner=runner,
                                              origin="selftest")
                 ok = bool(out) and all(r["status"] == "done" for r in out)
                 det = "; ".join("%s: %s" % (r["run"], r["error"] or ", ".join(os.path.basename(f) for f in r["files"]))
                                 for r in out)
-                step("Stacken – " + label, ok, det)
+                step(tr("Stacking – ") + label, ok, det)
                 res.setdefault("stacks", []).append(out)
                 if i == 3 and ok:
                     reused = [m for r in out for m in r.get("masters") or [] if m["reused"]]
                     kinds = sorted({m["kind"] for m in reused})
-                    step("Master wiederverwendet", bool(reused),
-                         "%d Master (%s)" % (len(reused), ", ".join(kinds) or "keine"))
+                    step(tr("Masters reused"), bool(reused),
+                         "%d Master (%s)" % (len(reused), ", ".join(kinds) or "none"))
                 if not ok:
                     break
         else:
-            step("Stacken mit PixInsight", False, "übersprungen (PixInsight/WBPP nicht gefunden)")
+            step(tr("Stacking with PixInsight"), False, tr("skipped (PixInsight/WBPP not found)"))
     finally:
         db.close()
-    prog("Bericht schreiben", 4)
+    prog(tr("Write report"), 4)
     res["ok"] = all(s["ok"] for s in res["steps"] if not s["optional"])
     res["duration_s"] = round(time.time() - t0, 1)
     os.makedirs(os.path.join(workdir, "selbsttest"), exist_ok=True)

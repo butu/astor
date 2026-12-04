@@ -61,7 +61,7 @@ def clean_file(src: str, dst: str, is_cfa: bool | None = None) -> dict:
         h = hd[0].header.copy()
         data = hd[0].data
     if data is None or data.ndim != 2:
-        raise ValueError("kein 2D-Rohbild: " + src)
+        raise ValueError("not a 2D raw image: " + src)
     if is_cfa is None:
         is_cfa = bool(h.get("BAYERPAT") or h.get("COLORTYP") or h.get("CFA-PAT"))
     mask, rep = detect(data, is_cfa)
@@ -72,7 +72,7 @@ def clean_file(src: str, dst: str, is_cfa: bool | None = None) -> dict:
     else:
         out[mask] = rep[mask]
     n = int(mask.sum())
-    h.add_history("b2stacker: %d Hot-/Kaltpixel ersetzt (keine Darks vorhanden)" % n)
+    h.add_history("b2stacker: %d hot/cold pixels replaced (no darks available)" % n)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     tmp = dst + ".tmp"
     for k in ("BZERO", "BSCALE", "BITPIX"):           # astropy setzt das passend zum Datentyp (uint16 → int16+32768)

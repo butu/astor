@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from . import filters as flt
 from . import fitsmeta as fm
 from .catalog import canonical, open_catalog
+from .i18n import tr
 
 DEFAULT_SKIP_DIRS = ("work", "final", "_claude", "$recycle.bin", ".git", "__pycache__")
 # NINA-Snapshot-Ordner: Test-Lights ignorieren, Kalibrierframes (z. B. Bias) aber verwenden
@@ -330,4 +331,4 @@ def _guess_target(path: str, roots: list[str], custom_filters: dict | None = Non
                     continue
                 return p
             return os.path.basename(os.path.abspath(r))
-    return "unbenannt"
+    return tr("unnamed")

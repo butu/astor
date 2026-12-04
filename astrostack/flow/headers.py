@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from .. import db as dbm
 from .. import fitsmeta as fm
+from ..i18n import tr
 
 HEADER_VERSION = 1            # erhöhen, wenn sich fitsmeta so ändert, dass alte Ergebnisse falsch sind
 
@@ -66,7 +67,7 @@ def read_headers(db: dbm.Database, pid: int, progress=None, cancel=None, workers
     if not rows:
         return res
     if progress:
-        progress(step="Header lesen", done=0, total=len(rows))
+        progress(step=tr("Read headers"), done=0, total=len(rows))
     with ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
         batch = []
         for i, (row, (meta, err)) in enumerate(zip(rows, ex.map(lambda r: _read(r["path"]), rows)), 1):
@@ -76,7 +77,7 @@ def read_headers(db: dbm.Database, pid: int, progress=None, cancel=None, workers
                     for r, m, e in batch:
                         if m is None:
                             db.execute("UPDATE files SET header_version = ?, header_error = ?, type = 'unknown' "
-                                       "WHERE id = ?", (HEADER_VERSION, e or "unlesbar", r["id"]))
+                                       "WHERE id = ?", (HEADER_VERSION, e or tr("unreadable"), r["id"]))
                             res["errors"] += 1
                         else:
                             store_meta(db, int(r["id"]), m, bool(r["excluded_dir"]))

@@ -11,6 +11,7 @@ from __future__ import annotations
 import glob
 import os
 import re
+from .i18n import tr
 
 # Grenzwerte: gute Frames liegen bei Maßstab 0,999–1,001 (gleiche Optik!), Quality > 0,7, Inliers > 0,3
 SCALE_TOL = 0.01
@@ -110,22 +111,22 @@ def judge(regs: list[dict], info: dict | None = None) -> list[dict]:
             t = ((r.get("tx") or 0) ** 2 + (r.get("ty") or 0) ** 2) ** 0.5
             other = []
             if fi.get("night") and rinfo.get("night") and fi["night"] != rinfo["night"]:
-                other.append("andere Nacht")
+                other.append(tr("other night"))
             if fi.get("pier") and rinfo.get("pier") and fi["pier"] != rinfo["pier"]:
-                other.append("andere Meridianseite")
+                other.append(tr("other pier side"))
             if other and t < LOCK_PX and abs(r.get("rotation") or 0) < 1:
                 lock = True
-                why.append("am Sensor statt an den Sternen ausgerichtet (%s, trotzdem %.2f px / %.2f°)" % (
+                why.append(tr("aligned on the sensor instead of the stars (%s, still %.2f px / %.2f°)") % (
                     " + ".join(other), t, r.get("rotation") or 0))
         if r.get("failed") and not r.get("ok"):
-            why.append("nicht registriert")
+            why.append(tr("not registered"))
         sc = r.get("scale")
         if sc is not None and abs(sc - 1) > SCALE_TOL:
-            why.append("Maßstab %.3f statt 1,000" % sc)
+            why.append(tr("scale %.3f instead of 1.000") % sc)
         if r.get("inliers") is not None and r["inliers"] < MIN_INLIERS:
-            why.append("nur %.0f %% passende Sterne" % (100 * r["inliers"]))
+            why.append(tr("only %.0f %% matching stars") % (100 * r["inliers"]))
         if r.get("quality") is not None and r["quality"] < MIN_QUALITY:
-            why.append("Qualität %.2f" % r["quality"])
+            why.append(tr("quality %.2f") % r["quality"])
         if why:
             bad.append(dict(r, why=why, lock=lock))
     return bad
@@ -194,35 +195,31 @@ def map_to_lights(bad: list[dict], lights: list[str]) -> list[str]:
 _CAUSES = [
     # (Muster, Schweregrad, Text) – Text darf {n}, {kind}, {path} aus dem Treffer nutzen
     (re.compile(r"Canceled: Integration \[(Bias|Dark|Flat|Dark ?flat)[^\]]*frames = (\d+)", re.I), "error",
-     "PixInsight konnte keinen Master-{kind} erstellen (nur {n} {kind}-Bild{pl}). Vermutlich ist die Datei schon ein fertiger "
-     "Master (z. B. aus Astro Pixel Processor) oder es fehlen Kalibrierbilder – Kalibrierdaten prüfen."),
+     "PixInsight could not create a master {kind} (only {n} {kind} image{pl}). The file is probably already a finished master (e.g. from Astro Pixel Processor) or calibration images are missing – check the calibration data."),
     (re.compile(r"Numeric parameter value out of range: ([-\d.]+?)\.? Valid range", re.I), "error",
-     "PixInsight hat einen Parameterwert abgelehnt ({path} liegt außerhalb des gültigen Bereichs) – das ist ein Fehler "
-     "in b2stacker, bitte melden."),
+     "PixInsight rejected a parameter value ({path} is outside the valid range) – this is a bug in b2stacker, please report it."),
     (re.compile(r"Registration failed[: ]*(.*)$", re.I | re.M), "error",
-     "Die Ausrichtung (Registrierung) der Lights ist fehlgeschlagen."),
+     "Aligning (registering) the lights failed."),
     (re.compile(r"No active frames to be integrated", re.I), "error",
-     "Nach der Ausrichtung blieb kein Light für die Integration übrig – es entstand kein Stack."),
+     "After alignment no light was left for integration – no stack was created."),
     (re.compile(r"^(?:(?!Diagnostics).)*\*\*\* Error[^\n]*Cannot create files with a path longer than (\d+) characters", re.I | re.M), "error",
-     "Windows erlaubt nur Pfade bis {n} Zeichen. Lange Pfade in Windows aktivieren (LongPathsEnabled) oder ein "
-     "kürzeres Arbeitsverzeichnis wählen (z. B. D:\\b2)."),
+     "Windows only allows paths up to {n} characters. Enable long paths in Windows (LongPathsEnabled) or choose a shorter working directory (e.g. D:\\b2)."),
     (re.compile(r"Pipeline builder script failed.*?(TypeError|Error)[: ]*(.*)$", re.I | re.M), "warning",
-     "Die Hotpixel-Korrektur in PixInsight ist fehlgeschlagen (Pipeline-Skript passt nicht zu dieser WBPP-Version)."),
+     "The hot pixel correction in PixInsight failed (the pipeline script does not fit this WBPP version)."),
     (re.compile(r"Cosmetic Correction requires a master dark", re.I), "warning",
-     "PixInsight-Hotpixel-Korrektur braucht einen Master-Dark."),
+     "PixInsight's hot pixel correction needs a master dark."),
     (re.compile(r"(?:File|Directory) not found:\s*(.+)$", re.I | re.M), "error",
-     "PixInsight findet eine Datei nicht: {path} – ist das Laufwerk erreichbar?"),
+     "PixInsight cannot find a file: {path} – is the drive reachable?"),
     (re.compile(r"(\w+)\.(\w+)\(\): Invalid argument type: numeric value expected", re.I), "error",
-     "Eine Einstellung ({path}) wurde an PixInsight als Text statt als Zahl übergeben – ein Fehler in b2stacker, "
-     "nicht in deinen Daten. Bitte b2stacker aktualisieren und neu stacken."),
+     "A setting ({path}) was passed to PixInsight as text instead of a number – a bug in b2stacker, not in your data. Please update b2stacker and stack again."),
     (re.compile(r"Invalid argument(?! type: numeric value expected)", re.I), "error",
-     "PixInsight hat ein Argument nicht verstanden (Sonderzeichen im Pfad?)."),
+     "PixInsight did not understand an argument (special characters in the path?)."),
     (re.compile(r"Flat frames not calibrated", re.I), "error",
-     "Die Flats konnten nicht kalibriert werden, weil ein Master-Bias bzw. Dark-Flat fehlt."),
+     "The flats could not be calibrated because a master bias or dark flat is missing."),
     (re.compile(r"Light frames not calibrated", re.I), "error",
-     "Die Lights konnten nicht kalibriert werden, weil ein Master (Bias/Dark/Flat) fehlt."),
+     "The lights could not be calibrated because a master (bias/dark/flat) is missing."),
     (re.compile(r"No frames to be measured|(\d+) frame\(s\) excluded", re.I), "error",
-     "Kein Light blieb für die Integration übrig."),
+     "No light was left for integration."),
 ]
 # Echte Fehler während des Laufs → rote Meldung. WBPPs Vorab-Diagnose („Problems found before the execution“,
 # „Diagnostics: …“) ist nur ein Hinweis: sie prüft z. B. die Windows-Einstellung für lange Pfade, nicht die Pfade
@@ -251,7 +248,9 @@ def diagnose_text(text: str) -> list[dict]:
         g = m.groups()
         kind = (g[0] or "").replace("Dark flat", "Dark-Flat").replace("Darkflat", "Dark-Flat").capitalize() if g else ""
         n = next((x for x in g if x and x.isdigit()), "") if g else ""
-        txt = msg.format(n=n, kind=kind, pl="" if n == "1" else "er", path=(g[-1] if g else "").strip())
+        from .i18n import language
+        pl = "" if n == "1" else ("er" if language() == "de" else "s")
+        txt = tr(msg).format(n=n, kind=kind, pl=pl, path=(g[-1] if g else "").strip())
         if txt not in seen:
             seen.add(txt)
             out.append(dict(level=level, text=txt, line=m.group(0)[:200]))
@@ -304,11 +303,11 @@ class CalibTracker:
         m = _BEGIN_INT.search(line)
         if m and _k(m.group(1)) != "light":
             k = _k(m.group(1))
-            self._sub("master_" + k, "Master-%s erstellen" % _KIND_DE.get(k, k))
+            self._sub("master_" + k, tr("Create master %s") % _KIND_DE.get(k, k))
             return
         m = _WRITE_MASTER.search(line)
         if m and _k(m.group(1)) != "light":
-            s = self._sub("master_" + _k(m.group(1)), "Master-%s erstellen" % _KIND_DE.get(_k(m.group(1)), ""))
+            s = self._sub("master_" + _k(m.group(1)), tr("Create master %s") % _KIND_DE.get(_k(m.group(1)), ""))
             s["state"] = "done"
             return
         m = _CAL_FRAME.search(line)
@@ -320,9 +319,9 @@ class CalibTracker:
             if "/calibrated/light" in low:
                 kind = "light"
             if kind == "flat":
-                s = self._sub("cal_flat", "Flats kalibrieren", self.n_flats)
+                s = self._sub("cal_flat", tr("Calibrate flats"), self.n_flats)
             else:
-                s = self._sub("cal_light", "Lights kalibrieren", self.n_lights)
+                s = self._sub("cal_light", tr("Calibrate lights"), self.n_lights)
             self._cal[kind].add(m.group(1))
             s["done"] = len(self._cal[kind])
             if s["total"] and s["done"] >= s["total"]:
@@ -342,8 +341,8 @@ def hint_text(line: str, max_path: int | None = None) -> str:
     if m:
         lim = int(m.group(1))
         if max_path:
-            return ("Windows-Einstellung „lange Pfade“ ist aus. Für diesen Lauf %s (längster Pfad ca. %d von %d Zeichen)."
-                    % ("unkritisch" if max_path < lim - 10 else "knapp", max_path, lim))
-        return "Windows-Einstellung „lange Pfade“ ist aus (Pfade bis %d Zeichen)." % lim
+            return (tr("The Windows setting “long paths” is off. For this run %s (longest path about %d of %d characters).")
+                    % (tr("not critical") if max_path < lim - 10 else tr("tight"), max_path, lim))
+        return tr("The Windows setting “long paths” is off (paths up to %d characters).") % lim
     txt = re.sub(r"^\W*(\[[^\]]*\]\s*)?\**\s*Warning:\s*", "", line).strip()
-    return "Hinweis von PixInsight: " + txt
+    return tr("Note from PixInsight: ") + txt

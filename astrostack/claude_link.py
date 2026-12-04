@@ -11,6 +11,7 @@ import json
 import os
 import sys
 import time
+from .i18n import tr
 
 KEY = "b2stacker"
 FILE = "claude_desktop_config.json"
@@ -74,10 +75,9 @@ def _read(p: str) -> dict:
         with open(p, encoding="utf-8-sig") as fh:
             d = json.load(fh)
     except (OSError, ValueError) as e:
-        raise ValueError("Die Claude-Konfiguration %s ist nicht lesbar (%s) – sie wird nicht verändert. "
-                         "Bitte in Claude unter Einstellungen → Entwickler prüfen." % (p, e)) from None
+        raise ValueError(tr("The Claude configuration %s is not readable (%s) – it is not changed. Please check in Claude under Settings → Developer.") % (p, e)) from None
     if not isinstance(d, dict):
-        raise ValueError("Die Claude-Konfiguration %s hat ein unerwartetes Format – sie wird nicht verändert." % p)
+        raise ValueError(tr("The Claude configuration %s has an unexpected format – it is not changed.") % p)
     return d
 
 
@@ -114,32 +114,30 @@ def status() -> dict:
     installed = any(f.get("installed") for f in files)
     current = installed and all(f.get("current") for f in files if f.get("installed"))
     if not claude:
-        text = "Claude-Desktop-App nicht gefunden (gesucht: %s)." % "; ".join(os.path.dirname(p) for p in cands)
+        text = tr("Claude desktop app not found (looked in: %s).") % "; ".join(os.path.dirname(p) for p in cands)
     elif not installed:
-        text = "Nicht verbunden."
+        text = tr("Not connected.")
     elif not current:
-        text = "Verbunden, aber mit einem anderen Programmpfad – bitte neu verbinden."
+        text = tr("Connected, but with a different program path – please reconnect.")
     else:
-        text = "Verbunden. Claude kann b2stacker bedienen."
+        text = tr("Connected. Claude can operate b2stacker.")
     return dict(claude_found=claude, installed=installed, current=current, files=files, entry=want, text=text)
 
 
 def install(command: str | None = None) -> dict:
     targets = _targets()
     if not targets:
-        raise ValueError("Claude-Desktop-App nicht gefunden. Gesucht in: %s. Falls Claude installiert ist: in Claude "
-                         "unter Einstellungen → Entwickler → „Konfiguration bearbeiten“ den Ordner öffnen und den Pfad "
-                         "melden – oder dort beim Eintrag „b2stacker“ den Programmpfad von Hand setzen: %s"
+        raise ValueError(tr("Claude desktop app not found. Looked in: %s. If Claude is installed: in Claude open the folder under Settings → Developer → “Edit config” and report the path – or set the program path by hand in the “b2stacker” entry there: %s")
                          % ("; ".join(config_candidates()) or "–", server_entry()["command"]))
     for p in targets:
         d = _read(p)                                         # unlesbar → Abbruch, nichts wird geschrieben
         servers = d.get("mcpServers")
         if servers is not None and not isinstance(servers, dict):
-            raise ValueError("mcpServers in %s hat ein unerwartetes Format – nichts geändert." % p)
+            raise ValueError(tr("mcpServers in %s has an unexpected format – nothing changed.") % p)
         d["mcpServers"] = dict(servers or {}, **{KEY: server_entry(command)})
         _write(p, d)
     return dict(status(), changed=targets,
-                next="Claude-App ganz beenden (auch im Infobereich) und neu starten, damit sie b2stacker lädt.")
+                next=tr("Quit the Claude app completely (also in the system tray) and start it again so that it loads b2stacker."))
 
 
 def uninstall() -> dict:

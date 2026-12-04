@@ -11,6 +11,7 @@ import json
 import os
 import threading
 import time
+from .i18n import tr
 
 CONTEXT_FILE = "selection_context.json"
 CONTEXT_VERSION = 1
@@ -110,7 +111,7 @@ def visible_rows(ctx: dict, plan: dict) -> list[dict]:
                              set_id=os.path.dirname(path), set_type=typ, set_folder=os.path.dirname(path)))
     for e in ctx.get("errors") or []:
         rows.append(dict(path=e.get("path"), type="unknown", filter=None, night=None, excluded=True,
-                         error=str(e.get("reason") or "Grund unbekannt")))
+                         error=str(e.get("reason") or tr("reason unknown"))))
     return rows
 
 

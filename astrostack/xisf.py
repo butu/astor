@@ -9,6 +9,7 @@ import re
 from xml.sax.saxutils import escape
 
 import numpy as np
+from .i18n import tr
 
 _SIG = b"XISF0100"
 _DTYPES = {"Float32": "<f4", "Float64": "<f8", "UInt16": "<u2", "UInt8": "u1", "UInt32": "<u4"}
@@ -20,13 +21,13 @@ def _open(src):
 
 
 def _name(src) -> str:
-    return "<Speicher>" if isinstance(src, (bytes, bytearray, memoryview)) else str(src)
+    return "<memory>" if isinstance(src, (bytes, bytearray, memoryview)) else str(src)
 
 
 def _xml(path) -> tuple[str, int]:
     with _open(path) as f:
         if f.read(8) != _SIG:
-            raise ValueError("keine XISF-Datei: " + _name(path))
+            raise ValueError(tr("not an XISF file: ") + _name(path))
         hl = int.from_bytes(f.read(4), "little")
         f.read(4)
         return f.read(hl).decode("utf-8", "replace"), 16 + hl
@@ -71,7 +72,7 @@ def read_image(path, index: int = 0) -> np.ndarray:
     imgs = _images(xml)
     a = imgs[index]
     if "compression" in a:
-        raise ValueError("komprimierte XISF wird nicht unterstützt: " + _name(path))
+        raise ValueError(tr("compressed XISF is not supported: ") + _name(path))
     w, h, *c = (int(x) for x in a["geometry"].split(":"))
     ch = c[0] if c else 1
     off, size = (int(x) for x in a["location"].split(":")[1:3])

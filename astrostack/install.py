@@ -16,6 +16,7 @@ import os
 import shutil
 import subprocess
 import sys
+from .i18n import tr
 
 APP = "b2stacker"
 
@@ -71,9 +72,9 @@ def install(src: str | None = None, start=None, quit_fn=None) -> dict:
     ``start(path)`` startet die installierte exe (Standard: losgelöst), ``quit_fn()`` beendet diese Instanz."""
     src = src or current_exe()
     if not src:
-        raise RuntimeError("Aus dem Quellcode gestartet – Installation nur für die exe.")
+        raise RuntimeError(tr("Started from source code – installing is only for the exe."))
     if is_installed(src):
-        return dict(status(), changed=False, text="b2stacker ist bereits installiert.")
+        return dict(status(), changed=False, text=tr("b2stacker is already installed."))
     dst = install_exe()
     os.makedirs(install_dir(), exist_ok=True)
     tmp = dst + ".neu"
@@ -82,8 +83,7 @@ def install(src: str | None = None, start=None, quit_fn=None) -> dict:
         os.replace(tmp, dst)
     except PermissionError:
         os.remove(tmp)
-        raise RuntimeError("Die installierte b2stacker.exe läuft gerade (oder wird von Claude benutzt). Bitte diese "
-                           "Instanz beenden und erneut versuchen.") from None
+        raise RuntimeError(tr("The installed b2stacker.exe is running (or used by Claude). Please quit this instance and try again.")) from None
     shortcut = _shortcut(dst)
     claude = None
     try:
@@ -103,5 +103,4 @@ def install(src: str | None = None, start=None, quit_fn=None) -> dict:
     if quit_fn:
         quit_fn()
     return dict(status(), changed=True, shortcut=shortcut, claude=claude,
-                text="Installiert nach %s. b2stacker startet von dort neu; die Datei im Download-Ordner kann "
-                     "gelöscht werden." % dst)
+                text=tr("Installed to %s. b2stacker restarts from there; the file in the download folder can be deleted.") % dst)

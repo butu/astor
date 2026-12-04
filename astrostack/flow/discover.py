@@ -11,6 +11,7 @@ import os
 
 from .. import db as dbm
 from .. import discover as legacy_discover
+from ..i18n import tr
 
 CHUNK = 500
 
@@ -105,7 +106,7 @@ def discover_project(db: dbm.Database, pid: int, progress=None, cancel=None) -> 
         if cancel is not None and cancel():
             break
         if progress:
-            progress(step="Neue Dateien suchen", done=i, total=len(folders),
+            progress(step=tr("Find new files"), done=i, total=len(folders),
                      message=os.path.basename(f["path"]) or f["path"])
         r = discover_folder(db, pid, int(f["id"]), f["path"], cancel=cancel)
         total["new_ids"] += r.pop("new_ids")

@@ -18,6 +18,7 @@ from .flow import insights
 from .flow import plan as fplan
 from .flow.headers import summarize_new
 from .workspace import Workspace
+from .i18n import tr
 
 
 class Core:
@@ -151,7 +152,7 @@ class Core:
         except library.LibraryError as e:
             raise ValueError(str(e)) from None
         self._notify("projects")
-        task = self.refresh(pid, reason="Projekt angelegt")
+        task = self.refresh(pid, reason=tr("Project created"))
         return dict(id=pid, task=task.as_dict())
 
     def add_folders(self, project, folders: list[str]) -> dict:
@@ -167,12 +168,12 @@ class Core:
                 seen.add(k)
                 clean.append(f)
         library.add_folders(self.db, pid, clean)
-        return dict(id=pid, task=self.refresh(pid, reason="Ordner hinzugefügt").as_dict())
+        return dict(id=pid, task=self.refresh(pid, reason=tr("Folder added")).as_dict())
 
     def remove_folder(self, project, folder_id: int) -> None:
         pid = self._pid(project)
         library.remove_folder(self.db, pid, folder_id)
-        self.refresh(pid, reason="Ordner entfernt", discover=False)
+        self.refresh(pid, reason=tr("Folder removed"), discover=False)
 
     def rename(self, project, name: str) -> dict:
         pid = self._pid(project)
@@ -190,7 +191,7 @@ class Core:
         """Projekt aus der Liste nehmen oder zurückholen. Daten, Stacks und Dateien bleiben unverändert."""
         pid = self._pid(project)
         if hidden and any(t.lane == "stack" for t in self.tasks.active(pid)):
-            raise ValueError("Während dieses Projekt gestackt wird, bleibt es in der Liste.")
+            raise ValueError(tr("While this project is being stacked it stays in the list."))
         library.set_hidden(self.db, self.ws, pid, hidden)
         self._notify("projects")
 
@@ -207,7 +208,7 @@ class Core:
         pid = self._pid(project)
         library.touch_opened(self.db, pid)
         self.tasks.prefer_project(pid)
-        self.refresh(pid, reason="Projekt geöffnet")
+        self.refresh(pid, reason=tr("project opened"))
         return self.project(pid)
 
     def folder_suggestions(self, project=None, limit: int = 6) -> list[dict]:
@@ -228,9 +229,9 @@ class Core:
                 "ON s.id = pf.source_folder_id WHERE s.path = ? GROUP BY f.type", (r["path"],)))
             calib = sum(v for k2, v in kinds.items() if k2 in ("flat", "bias", "dark", "darkflat"))
             out.append(dict(path=r["path"], projects=int(r["n"]), online=bool(r["online"]),
-                            kind="Kalibrierung" if calib and calib >= kinds.get("light", 0) else
+                            kind=tr("Calibration") if calib and calib >= kinds.get("light", 0) else
                             "Lights" if kinds.get("light") else ""))
-        out.sort(key=lambda x: (-x["projects"], x["kind"] != "Kalibrierung"))
+        out.sort(key=lambda x: (-x["projects"], x["kind"] != tr("Calibration")))
         return out[:limit]
 
     def project(self, project) -> dict:
@@ -308,17 +309,17 @@ class Core:
             d, m = res.get("discover") or {}, res.get("measure") or {}
             parts = []
             if d.get("new"):
-                parts.append("%d neue Dateien" % d["new"])
+                parts.append(tr("%d new files") % d["new"])
             if m.get("measured"):
-                parts.append("%d vermessen" % m["measured"])
+                parts.append(tr("%d measured") % m["measured"])
             if m.get("errors"):
-                parts.append("%d nicht lesbar" % m["errors"])
-            task.progress(step="Fertig", message=", ".join(parts) or "alles aktuell – nichts Neues")
+                parts.append(tr("%d not readable") % m["errors"])
+            task.progress(step=tr("Done"), message=", ".join(parts) or tr("everything up to date – nothing new"))
             self._notify("project", id=pid)
             self.prepare_media(pid)
             insights.forget(pid)
             return res
-        return self.tasks.submit("refresh", "%s analysieren%s" % (name, (" (%s)" % reason) if reason else ""), work,
+        return self.tasks.submit("refresh", tr("Analyze %s%s") % (name, (" (%s)" % reason) if reason else ""), work,
                                  lane="analysis", project_id=pid, key="refresh:%d" % pid)
 
     def prepare_media(self, project) -> tasks.Task:
@@ -332,12 +333,12 @@ class Core:
             if r["done"]:
                 self._notify("project", id=pid)
             return r
-        return self.tasks.submit("media", "%s: Großansicht vorbereiten" % name, work, lane="misc", project_id=pid,
+        return self.tasks.submit("media", tr("%s: prepare large view") % name, work, lane="misc", project_id=pid,
                                  key="media:%d" % pid)
 
     def refresh_all(self) -> list[dict]:
         """App-Start: alle Projekte im Hintergrund prüfen (das geöffnete hat Vorrang, siehe open_project)."""
-        return [self.refresh(p["id"], reason="Programmstart").as_dict() for p in library.list_projects(self.db)]
+        return [self.refresh(p["id"], reason=tr("program start")).as_dict() for p in library.list_projects(self.db)]
 
     # ------------------------------------------------------------ Frames
     def frames(self, project, type_: str = "light", status: str | None = None, offset: int = 0,
@@ -366,7 +367,7 @@ class Core:
         r = self.db.one("SELECT f.id, f.path, f.size, f.meta_json, m.data_json FROM files f LEFT JOIN frame_metrics m "
                         "ON m.file_id = f.id WHERE f.id = ?", (int(file_id),))
         if not r:
-            raise ValueError("Frame nicht gefunden.")
+            raise ValueError(tr("Frame not found."))
         meta = json.loads(r["meta_json"] or "{}")
         data = json.loads(r["data_json"] or "{}") if r["data_json"] else {}
         keep_m = ("source", "object", "filter", "exposure", "gain", "offset", "readout", "binning", "width", "height",
@@ -382,7 +383,7 @@ class Core:
         """Die letzten Zeilen des WBPP-Protokolls eines laufenden Stack-Auftrags (Live-Protokoll)."""
         t = self.tasks.get(task_id)
         if t is None:
-            raise ValueError("Auftrag nicht gefunden.")
+            raise ValueError(tr("Task not found."))
         d = (t.detail or {}).get("logdir")
         if not d or not os.path.isdir(d):
             return dict(lines=[], file=None)
@@ -416,17 +417,17 @@ class Core:
                           "ORDER BY f.date_obs DESC LIMIT 1", (pid,))
         meta = meta_from_json(row["meta_json"]) if row else None
         if meta is None or meta.ra is None or meta.dec is None:
-            return dict(available=False, why="Die Lights nennen keine Objektkoordinaten (RA/DEC) im Header.")
+            return dict(available=False, why=tr("The lights state no object coordinates (RA/DEC) in the header."))
         try:
             s = Settings.load()
             lat, lon, elev = s.site_lat, s.site_lon, s.site_elev
         except Exception:  # noqa: BLE001
             lat = lon = elev = None
-        src = "Einstellungen"
+        src = tr("Settings")
         if lat is None or lon is None:
-            lat, lon, elev, src = meta.site_lat, meta.site_lon, meta.site_elev, "Aufnahmen"
+            lat, lon, elev, src = meta.site_lat, meta.site_lon, meta.site_elev, tr("Captures")
         if lat is None or lon is None:
-            return dict(available=False, why="Kein Standort – unter Einstellungen eintragen.")
+            return dict(available=False, why=tr("No location – enter one in the settings."))
         key = (pid, round(lat, 3), round(lon, 3), round(meta.ra, 3), round(meta.dec, 3), night,
                __import__("datetime").date.today().isoformat(), __import__("datetime").datetime.now().hour >= 8)
         cache = self.__dict__.setdefault("_tonight", {})
@@ -468,8 +469,8 @@ class Core:
                 "SELECT p.name FROM project_files pf JOIN projects p ON p.id = pf.project_id "
                 "LEFT JOIN file_status st ON st.project_id = pf.project_id AND st.file_id = pf.file_id "
                 "WHERE pf.file_id = ? AND pf.project_id != ? AND COALESCE(st.status, 'use') != 'delete'", (r["id"], pid))
-            d["blocked"] = ("wird auch im Projekt „%s“ verwendet" % other[0]["name"]) if other else (
-                None if d["exists"] else "Datei nicht erreichbar")
+            d["blocked"] = (tr("also used in the project “%s”") % other[0]["name"]) if other else (
+                None if d["exists"] else tr("File not reachable"))
             if not d["blocked"]:
                 total += r["size"] or 0
             out.append(d)
@@ -483,18 +484,17 @@ class Core:
         ``confirm_count`` muss der Anzahl entsprechen, die die Oberfläche angezeigt hat. Ohne Papierkorb (NAS)
         wird nur mit ``allow_permanent`` gelöscht. Jede Löschung landet im Verlauf und im Protokoll."""
         if origin == "mcp":
-            raise ValueError("Frames löschen ist nur in der Oberfläche möglich.")
+            raise ValueError(tr("Deleting frames is only possible in the user interface."))
         pid = self._pid(project)
         if any(t.lane == "stack" for t in self.tasks.active(pid)):
-            raise ValueError("Während dieses Projekt gestackt wird, werden keine Frames gelöscht.")
+            raise ValueError(tr("No frames are deleted while this project is being stacked."))
         lst = {d["id"]: d for d in self.deletion_list(pid)["frames"]}
         want = [int(x) for x in file_ids]
         chosen = [lst[i] for i in want if i in lst and not lst[i]["blocked"]]
         if not chosen or len(chosen) != int(confirm_count) or len(chosen) != len(set(want)):
-            raise ValueError("Die Auswahl hat sich geändert – bitte die Liste neu öffnen und erneut bestätigen.")
+            raise ValueError(tr("The selection has changed – please open the list again and confirm again."))
         if any(not d["trash"] for d in chosen) and not allow_permanent:
-            raise ValueError("Ein Teil der Frames liegt an einem Ort ohne Papierkorb – endgültiges Löschen muss "
-                             "ausdrücklich bestätigt werden.")
+            raise ValueError(tr("Some of the frames are in a place without a recycle bin – permanent deletion must be confirmed explicitly."))
         done, failed, size, mode = [], [], 0, {"trash": 0, "permanent": 0}
         now = dbm.now()
         for d in chosen:
@@ -534,21 +534,20 @@ class Core:
     def stack(self, project, run_ids: list[str] | None = None, origin: str = "ui") -> dict:
         pid = self._pid(project)
         if not self.pixinsight or not os.path.isfile(self.pixinsight):
-            raise ValueError("PixInsight nicht gefunden – bitte in den Einstellungen angeben.")
+            raise ValueError(tr("PixInsight not found – please set it in the settings."))
         busy = [t for t in self.tasks.active(pid) if t.lane == "analysis"]
         if busy:
-            raise ValueError("Bitte kurz warten: %s läuft noch." % busy[0].title)
+            raise ValueError(tr("Please wait a moment: %s is still running.") % busy[0].title)
         plan = fplan.load_plan(self.db, pid)
         if not plan or not (run_ids or plan.get("ready")):
-            raise ValueError("Der Plan hat keinen aktiven Lauf.")
+            raise ValueError(tr("The plan has no active run."))
         name = self.db.value("SELECT name FROM projects WHERE id = ?", (pid,))
         opts = self._stack_options()
         if opts["min_free_ram_gb"]:
             from . import system
             free = system.ram_gb()[0]
             if free is not None and free < opts["min_free_ram_gb"]:
-                raise ValueError("Nur %.1f GB Arbeitsspeicher frei – zum Stacken mindestens %.0f GB (Einstellungen). "
-                                 "Bitte andere Programme schließen." % (free, opts["min_free_ram_gb"]))
+                raise ValueError(tr("Only %.1f GB of memory free – stacking needs at least %.0f GB (settings). Please close other programs.") % (free, opts["min_free_ram_gb"]))
 
         def work(task: tasks.Task):
             import contextlib
@@ -561,7 +560,7 @@ class Core:
             self._notify("project", id=pid)
             done = [r for r in res if r["status"] == "done"]
             for i, r in enumerate(done):                         # Qualität + Vorschau gleich messen
-                task.progress(step="Qualität messen", done=i, total=len(done), message=r["run"])
+                task.progress(step=tr("Measure quality"), done=i, total=len(done), message=r["run"])
                 r["quality"] = {k: v for k, v in stackview.measure(self.db, self.ws, r["stack_id"]).items()
                                 if k in ("fwhm", "fwhm_unit", "noise", "stars", "ecc", "gradient_pct", "error")}
             if done:
@@ -577,7 +576,7 @@ class Core:
                     except (ValueError, OSError) as e:
                         logbook.event("open_results_failed", error=str(e))
             return res
-        title = "%s stacken" % name + (" · per Claude" if origin == "mcp" else "")
+        title = tr("Stack %s") % name + (" · per Claude" if origin == "mcp" else "")
         return self.tasks.submit("stack", title, work, lane="stack", project_id=pid, origin=origin).as_dict()
 
     def stacks(self, project, measure: bool = True) -> list[dict]:
@@ -591,7 +590,7 @@ class Core:
                 stackimport.fill_missing(self.db, pid)
             except Exception:  # noqa: BLE001 – Zusatzinfo
                 import logging
-                logging.getLogger(__name__).exception("Belichtung übernommener Stacks")
+                logging.getLogger(__name__).exception("Exposure of imported stacks")
         cover = self.db.value("SELECT cover_asset_id FROM projects WHERE id = ?", (pid,))
         out, todo = [], []
         for r in self.db.query("SELECT * FROM stacks WHERE project_id = ? ORDER BY created_at DESC, id DESC", (pid,)):
@@ -632,13 +631,13 @@ class Core:
                                 if stackview.needs_measure(r)]
             for i, sid in enumerate(ids):
                 task.check_cancel()
-                task.progress(step="Stack-Qualität messen", done=i, total=len(ids))
+                task.progress(step=tr("Measure stack quality"), done=i, total=len(ids))
                 stackview.measure(self.db, self.ws, sid)
             self._notify("project", id=pid)
             self._notify("projects")
             return dict(measured=len(ids))
         name = self.db.value("SELECT name FROM projects WHERE id = ?", (pid,))
-        return self.tasks.submit("quality", "%s: Stacks vermessen" % name, work, lane="misc", project_id=pid,
+        return self.tasks.submit("quality", tr("%s: measure stacks") % name, work, lane="misc", project_id=pid,
                                  key="quality:%d" % pid)
 
     def import_stacks(self, project, paths: list[str]) -> dict:
@@ -667,7 +666,7 @@ class Core:
     def delete_stack(self, project, stack_id: int) -> list[str]:
         pid = self._pid(project)
         if any(t.lane == "stack" for t in self.tasks.active(pid)):
-            raise ValueError("Während dieses Projekt gestackt wird, kann kein Stack gelöscht werden.")
+            raise ValueError(tr("No stack can be deleted while this project is being stacked."))
         removed = stacking.delete_stack(self.db, self.ws, pid, int(stack_id))
         stackview.forget(self.ws, int(stack_id))
         self._notify("project", id=pid)
@@ -692,7 +691,7 @@ class Core:
         rows = {r["id"]: json.loads(r["quality_json"] or "null") or {} for r in self.db.query(
             "SELECT id, quality_json FROM stacks WHERE project_id = ? AND id IN (?, ?)", (pid, int(a), int(b)))}
         if int(a) not in rows or int(b) not in rows:
-            raise FileNotFoundError("Stack nicht gefunden.")
+            raise FileNotFoundError(tr("Stack not found."))
         pa, pb, meta = stackview.compare_paths(self.ws, int(a), int(b), rows[int(a)], rows[int(b)])
         if not (os.path.isfile(pa) and os.path.isfile(pb)):
             self.compare(pid, a, b)
@@ -702,7 +701,7 @@ class Core:
         q = json.loads(self.db.value("SELECT quality_json FROM stacks WHERE id = ?", (int(stack_id),)) or "null")
         p = stackview.preview_path(self.ws, q)
         if not p:
-            raise FileNotFoundError("Für diesen Stack gibt es (noch) keine Vorschau.")
+            raise FileNotFoundError(tr("There is no preview for this stack (yet)."))
         return p, q["preview"]
 
     def run_script(self, script: str, args: list[str] | None = None, timeout_min: float | None = None,
@@ -711,7 +710,7 @@ class Core:
         zum Stacken). Ausgabe zeilenweise als Meldung des Auftrags, vollständig in ``logs/pixinsight-scripts``."""
         from . import piscript
         if not self.pixinsight or not os.path.isfile(self.pixinsight):
-            raise ValueError("PixInsight nicht gefunden – bitte in den Einstellungen angeben.")
+            raise ValueError(tr("PixInsight not found – please set it in the settings."))
         try:
             path, argv, notes = piscript.check(script, self.ws.root, args)
         except piscript.ScriptError as e:
@@ -719,12 +718,12 @@ class Core:
         runner = self.script_runner or piscript.run
 
         def work(task: tasks.Task):
-            task.progress(step="PixInsight-Skript: %s" % os.path.basename(path))
+            task.progress(step=tr("PixInsight script: %s") % os.path.basename(path))
             res = runner(self.pixinsight, path, argv, self.ws.root, log=lambda line: task.progress(message=line),
                          cancel=task.cancel_event, timeout_s=float(timeout_min or 30) * 60)
             res["notes"] = notes
             return res
-        title = "Skript %s" % os.path.basename(path) + (" · per Claude" if origin == "mcp" else "")
+        title = tr("Script %s") % os.path.basename(path) + (" · per Claude" if origin == "mcp" else "")
         return self.tasks.submit("script", title, work, lane="stack", origin=origin).as_dict()
 
     # ------------------------------------------------------------ Galerie
@@ -863,7 +862,7 @@ class Core:
         for b in self.backups():
             if b["name"] == name:
                 return b["path"]
-        raise ValueError("Sicherung nicht gefunden: %s" % name)
+        raise ValueError(tr("Backup not found: %s") % name)
 
     # ------------------------------------------------------------ Selbsttest, PixInsight öffnen
     def selftest(self, folder: str = "", origin: str = "ui") -> dict:
@@ -872,7 +871,7 @@ class Core:
         from . import selftest_neu
         folder = (folder or "").strip() or self.ws.root
         if not os.path.isdir(folder):
-            raise ValueError("Ordner nicht gefunden: %s" % folder)
+            raise ValueError(tr("Folder not found: %s") % folder)
 
         def work(task: tasks.Task):
             kw = dict(runner=self.stack_runner) if self.stack_runner else {}
@@ -881,7 +880,7 @@ class Core:
             logbook.event("selftest", ok=res.get("ok"), report=res.get("report"), environment=res.get("environment"),
                           steps=res.get("steps"), ui="neu")
             return res
-        title = "Selbsttest" + (" · per Claude" if origin == "mcp" else "")
+        title = tr("Self-test") + (" · per Claude" if origin == "mcp" else "")
         return self.tasks.submit("selftest", title, work, lane="stack", origin=origin).as_dict()
 
     def selftest_reports(self, limit: int = 5) -> list[dict]:
@@ -915,10 +914,10 @@ class Core:
             known = self.db.value("SELECT 1 FROM files WHERE path = ? UNION SELECT 1 FROM assets WHERE path = ? "
                                   "UNION SELECT 1 FROM masters WHERE path = ? LIMIT 1", (p, p, p))
         if not known:
-            raise ValueError("Unbekannte Datei – im Explorer zeigen geht nur für Dateien des Projekts.")
+            raise ValueError(tr("Unknown file – showing in Explorer only works for files of the project."))
         target = p if os.path.exists(p) else os.path.dirname(p)
         if not os.path.exists(target):
-            raise ValueError("Nicht gefunden (Laufwerk offline?): %s" % p)
+            raise ValueError(tr("Not found (drive offline?): %s") % p)
         if opener:
             opener(target)
         elif sys.platform == "win32":
@@ -940,7 +939,7 @@ class Core:
         folder = self.db.value("SELECT folder FROM projects WHERE id = ?", (self._pid(project),))
         path = self.ws.project_dir(folder)
         if not os.path.isdir(path):
-            raise ValueError("Ordner nicht gefunden: %s" % path)
+            raise ValueError(tr("Folder not found: %s") % path)
         if opener:
             opener(path)
         elif sys.platform == "win32":
@@ -957,10 +956,10 @@ class Core:
         row = self.db.one("SELECT s.folder, p.folder AS pfolder FROM stacks s JOIN projects p ON p.id = s.project_id "
                           "WHERE s.id = ? AND s.project_id = ?", (int(stack_id), pid))
         if not row or not row["folder"]:
-            raise ValueError("Zu diesem Stack gibt es keinen Ordner.")
+            raise ValueError(tr("This stack has no folder."))
         path = os.path.join(self.ws.project_dir(row["pfolder"]), row["folder"])
         if not os.path.isdir(path):
-            raise ValueError("Ordner nicht gefunden: %s" % path)
+            raise ValueError(tr("Folder not found: %s") % path)
         if opener:
             opener(path)
         elif sys.platform == "win32":
@@ -974,16 +973,16 @@ class Core:
         import subprocess
         pid = self._pid(project)
         if not self.pixinsight or not os.path.isfile(self.pixinsight):
-            raise ValueError("PixInsight nicht gefunden – bitte in den Einstellungen angeben.")
+            raise ValueError(tr("PixInsight not found – please set it in the settings."))
         if stack_id is None:
             stack_id = self.db.value("SELECT id FROM stacks WHERE project_id = ? AND status = 'done' "
                                      "ORDER BY created_at DESC, id DESC LIMIT 1", (pid,))
         if stack_id is None or not self.db.one("SELECT 1 FROM stacks WHERE id = ? AND project_id = ?", (stack_id, pid)):
-            raise ValueError("Kein Stack gefunden – erst stacken.")
+            raise ValueError(tr("No stack found – stack first."))
         files = [r["path"] for r in self.db.query("SELECT path FROM assets WHERE stack_id = ? AND owned = 1 AND hidden = 0 "
                                                    "ORDER BY id", (int(stack_id),)) if os.path.isfile(r["path"])]
         if not files:
-            raise ValueError("Die Dateien dieses Stacks fehlen.")
+            raise ValueError(tr("The files of this stack are missing."))
         if popen:
             popen([self.pixinsight] + files)
         else:
@@ -1060,17 +1059,17 @@ class Core:
         """Gespeicherten Master vergessen und seine Datei löschen (eine von b2stacker erzeugte Datei, keine Rohdaten).
         Beim nächsten Stack entsteht er bei Bedarf neu aus den Rohframes."""
         if [t for t in self.tasks.active() if t.lane == "stack"]:
-            raise ValueError("Während gestackt wird, bleibt die Kalibrier-Bibliothek unverändert.")
+            raise ValueError(tr("The calibration library stays unchanged while stacking."))
         r = self.db.one("SELECT * FROM masters WHERE id = ?", (int(master_id),))
         if not r:
-            raise ValueError("Master nicht gefunden.")
+            raise ValueError(tr("Master not found."))
         root = os.path.realpath(self.ws.root)
         p = os.path.realpath(r["path"])
         if os.path.isfile(p) and os.path.commonpath([root, p]) == root:   # nur im Arbeitsverzeichnis
             try:
                 os.remove(p)
             except PermissionError:
-                raise ValueError("Die Datei ist gerade geöffnet – bitte schließen und erneut versuchen.") from None
+                raise ValueError(tr("The file is open – please close it and try again.")) from None
         with self.db.transaction():
             self.db.execute("DELETE FROM masters WHERE id = ?", (r["id"],))
             self.db.event("master_deleted", r["project_id"], json.dumps(dict(type=r["type"], name=os.path.basename(p))))
@@ -1079,7 +1078,7 @@ class Core:
 
     def clear_temp(self) -> int:
         if [t for t in self.tasks.active() if t.lane == "stack"]:
-            raise ValueError("Während gestackt wird, bleibt der Temp-Ordner unangetastet.")
+            raise ValueError(tr("The temp folder stays untouched while stacking."))
         return self.ws.clear_temp()
 
 
@@ -1101,11 +1100,11 @@ def restore(core: Core, name: str) -> Core:
     import shutil
     src = core.find_backup(name)
     if any(t.lane == "stack" for t in core.tasks.active()):
-        raise ValueError("Während gestackt wird, kann keine Sicherung zurückgespielt werden.")
+        raise ValueError(tr("A backup cannot be restored while stacking."))
     for t in core.tasks.active():
         core.tasks.cancel(t.id)
     if not core.tasks.wait_idle(30):
-        raise ValueError("Laufende Aufträge enden nicht – bitte kurz warten und erneut versuchen.")
+        raise ValueError(tr("Running tasks do not end – please wait a moment and try again."))
     tmp = os.path.join(core.ws.system, "restore-source.db")
     shutil.copy2(src, tmp)
     try:
@@ -1117,7 +1116,7 @@ def restore(core: Core, name: str) -> Core:
         try:
             dbm.restore_backup(tmp, db_path)
         except Exception as e:  # noqa: BLE001 – z. B. beschädigte Sicherung: bisherigen Stand wieder öffnen
-            raise RestoreError("Zurückspielen nicht möglich (%s) – es gilt weiter der bisherige Stand." % e,
+            raise RestoreError(tr("Restoring not possible (%s) – the previous state remains.") % e,
                                Core(root, **args)) from e
     finally:
         try:

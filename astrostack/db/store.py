@@ -14,6 +14,7 @@ import threading
 from typing import Any, Iterator
 
 from .schema import MIGRATIONS, SCHEMA_VERSION
+from ..i18n import tr
 
 DB_NAME = "b2stacker.db"
 BACKUP_KEEP = 10
@@ -132,8 +133,7 @@ def _migrate(con: sqlite3.Connection) -> list[int]:
     current = int(con.execute("PRAGMA user_version").fetchone()[0])
     if current > SCHEMA_VERSION:
         raise DatabaseTooNew(
-            "Die Datenbank hat Schema-Version %d, diese b2stacker-Version kennt nur bis %d. "
-            "Bitte b2stacker aktualisieren." % (current, SCHEMA_VERSION))
+            tr("The database has schema version %d, this b2stacker version only knows up to %d. Please update b2stacker.") % (current, SCHEMA_VERSION))
     done = []
     for version in range(current + 1, SCHEMA_VERSION + 1):
         script = MIGRATIONS[version - 1]
@@ -164,8 +164,7 @@ def open_database(path: str, backup_dir: str | None = None, keep: int = BACKUP_K
         version = int(con.execute("PRAGMA user_version").fetchone()[0])
         if version > SCHEMA_VERSION:
             raise DatabaseTooNew(
-                "Die Datenbank hat Schema-Version %d, diese b2stacker-Version kennt nur bis %d. "
-                "Bitte b2stacker aktualisieren." % (version, SCHEMA_VERSION))
+                tr("The database has schema version %d, this b2stacker version only knows up to %d. Please update b2stacker.") % (version, SCHEMA_VERSION))
         if existed and backup_dir:
             if version < SCHEMA_VERSION:
                 _backup_con(con, backup_dir, keep, label="vor-update-v%d" % SCHEMA_VERSION)
@@ -237,7 +236,7 @@ def _backup_con(con: sqlite3.Connection, backup_dir: str, keep: int, label: str 
 def backup(db: Database, backup_dir: str, keep: int = BACKUP_KEEP, label: str = "") -> str:
     """Konsistente Kopie der laufenden Datenbank anlegen; ältere über ``keep`` hinaus löschen. → Pfad"""
     if label and not re.fullmatch(r"[a-z0-9-]+", label):
-        raise ValueError("Ungültige Bezeichnung für eine Sicherung: %r" % label)
+        raise ValueError(tr("Invalid name for a backup: %r") % label)
     return _backup_con(db.con, backup_dir, keep, label)
 
 
@@ -247,10 +246,10 @@ def restore_backup(backup_path: str, db_path: str) -> None:
     try:
         ok = src.execute("PRAGMA integrity_check").fetchone()[0]
         if ok != "ok":
-            raise sqlite3.DatabaseError("Sicherung ist beschädigt: %s" % ok)
+            raise sqlite3.DatabaseError(tr("Backup is damaged: %s") % ok)
         version = int(src.execute("PRAGMA user_version").fetchone()[0])
         if version > SCHEMA_VERSION:
-            raise DatabaseTooNew("Die Sicherung stammt von einer neueren b2stacker-Version (Schema %d)." % version)
+            raise DatabaseTooNew(tr("The backup comes from a newer b2stacker version (schema %d).") % version)
         dst = _connect(db_path)
         try:
             src.backup(dst)

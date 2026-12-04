@@ -20,6 +20,7 @@ from ..report import assess as legacy_assess
 from .assess import _rows
 from .headers import meta_from_json
 from .measure import THUMBS
+from ..i18n import tr
 
 _CACHE: dict = {}
 _LOCK = threading.Lock()
@@ -55,7 +56,7 @@ def _compute(db: dbm.Database, pid: int, ws) -> dict:
     rows, unusable = _rows(db, pid)
     if not rows:
         return dict(rows=[], nights=[], filters=[], kpi=[], diag=None, sky=None, rec=[], meta={}, unusable=len(unusable),
-                    diag_note="Noch keine vermessenen Lights.")
+                    diag_note=tr("No measured lights yet."))
     for r in rows:                                 # Felder, die der alte Bericht aus metrics.csv kannte
         r.setdefault("frame", os.path.basename(r["path"]))
         r.setdefault("file", os.path.basename(r["path"]))
@@ -70,20 +71,17 @@ def _compute(db: dbm.Database, pid: int, ws) -> dict:
         diag = rig_diagnostics(rows, scale, lambda r: _thumb(ws, r))
     except Exception as e:  # noqa: BLE001 – Hinweise dürfen die Übersicht nicht verhindern
         import logging
-        logging.getLogger(__name__).exception("Rig-Hinweise")
-        diag_note = ("Die Rig-Hinweise ließen sich nicht berechnen (%s: %s). Das ist ein Fehler in b2stacker – bitte "
-                     "melden; die übrige Auswertung stimmt." % (type(e).__name__, e))
+        logging.getLogger(__name__).exception("Rig notes")
+        diag_note = (tr("The rig notes could not be calculated (%s: %s). This is a bug in b2stacker – please report it; the rest of the evaluation is correct.") % (type(e).__name__, e))
     if diag is None and diag_note is None:
         no_night = sum(1 for r in rows if not r.get("night"))
         no_tiles = sum(1 for r in rows if not r.get("tiles_fwhm"))
         if no_tiles:
-            diag_note = ("Für %d von %d Lights fehlen die Messwerte über das Bildfeld (Schärfe in den Ecken, Sternform) – "
-                         "sie stammen aus einer älteren Version. „Neu analysieren“ misst sie nach." % (no_tiles, len(rows)))
+            diag_note = (tr("For %d of %d lights the measurements across the field (sharpness in the corners, star shape) are missing – they come from an older version. “Analyze again” measures them.") % (no_tiles, len(rows)))
         elif no_night:
-            diag_note = ("%d von %d Lights haben keine Nacht (Aufnahmezeit oder Standort fehlt im Header). Unter "
-                         "Einstellungen einen Ersatz-Standort eintragen und „Neu analysieren“." % (no_night, len(rows)))
+            diag_note = (tr("%d of %d lights have no night (capture time or location missing in the header). Enter a fallback location in the settings and “Analyze again”.") % (no_night, len(rows)))
         else:
-            diag_note = "Zu wenige verwendete Lights für Rig-Hinweise."
+            diag_note = tr("Too few lights used for rig notes.")
     first = db.one("SELECT f.meta_json FROM files f JOIN project_files pf ON pf.file_id = f.id WHERE pf.project_id = ? "
                    "AND f.type = 'light' AND f.meta_json IS NOT NULL AND f.missing_since IS NULL ORDER BY f.date_obs "
                    "LIMIT 1", (pid,))
@@ -124,8 +122,7 @@ def concrete_tips(rows, ntab, filters) -> list[str]:
     tips = []
     sug = [r for r in rows if r.get("status") == "suggest"]
     if sug:
-        tips.append("%d Frames sind zum Aussortieren vorgeschlagen (Wolken, Dämmerung oder Unschärfe) – im Reiter Frames "
-                    "nach Status gruppieren und prüfen." % len(sug))
+        tips.append(tr("%d frames are suggested for dropping (clouds, twilight or blur) – group by state in the Frames tab and check them.") % len(sug))
     eff = {}
     for f in filters:
         nf = [n for n in ntab if n["filter"] == f and n.get("n_used")]
@@ -135,15 +132,13 @@ def concrete_tips(rows, ntab, filters) -> list[str]:
             med = sorted(fw)[len(fw) // 2]
             for n in nf:
                 if n.get("fwhm_as") and n["fwhm_as"] > med * 1.3 and n["used_h"] < 0.34 * sum(x["used_h"] for x in nf):
-                    tips.append("%s, Nacht %s: Sterne deutlich unschärfer (FWHM %s″ statt %s″ im Mittel). Diese Nacht "
-                                "im Reiter Frames aussortieren macht den Stack schärfer und kostet %s h."
+                    tips.append(tr("%s, night %s: stars clearly softer (FWHM %s″ instead of %s″ on average). Dropping this night in the Frames tab makes the stack sharper and costs %s h.")
                                 % (f, _day(n["night"]), _de(n["fwhm_as"]), _de(med), _de(n["used_h"])))
     if len(eff) >= 2:
         hi = max(eff, key=eff.get)
         for f, e in eff.items():
             if f != hi and eff[hi] > 0 and e < 0.4 * eff[hi]:
-                tips.append("%s hat %s h Belichtung, %s %s h. Für ein ausgewogenes Bild fehlen %s etwa %s h dunkle "
-                            "Belichtung." % (f, _de(e), hi, _de(eff[hi]), f, _de(max(0.5, 0.6 * eff[hi] - e))))
+                tips.append(tr("%s has %s h exposure, %s %s h. For a balanced image %s lacks about %s h of dark exposure.") % (f, _de(e), hi, _de(eff[hi]), f, _de(max(0.5, 0.6 * eff[hi] - e))))
     return tips
 
 
@@ -167,15 +162,15 @@ def _night_status(n: dict) -> dict:
     """Bewertung einer Nacht in Klartext: was, warum, was tun."""
     used = n["n_used"]
     if not used:
-        why, todo = "Alle Frames dieser Nacht sind aussortiert.", "Nichts zu tun – die Nacht fließt nicht ein."
+        why, todo = tr("All frames of this night are dropped."), tr("Nothing to do – the night is not included.")
     elif n["grade"] == "A":
-        why, todo = "Viel effektives Signal je Stunde – gehört zu den besten Nächten.", "Nichts zu tun."
+        why, todo = tr("Lots of effective signal per hour – one of the best nights."), tr("Nothing to do.")
     elif n["grade"] == "B":
-        why = "Mittleres Signal je Stunde" + (" – Mond am Himmel" if n["moon"] else "") + "."
-        todo = "Bleibt drin; die Gewichtung gibt ihr weniger Einfluss."
+        why = tr("Medium signal per hour") + (tr(" – moon in the sky") if n["moon"] else "") + "."
+        todo = tr("Stays in; the weighting gives it less influence.")
     else:
-        why = "Wenig Signal je Stunde" + (" – Mond am Himmel" if n["moon"] else " – Dunst, Wolken oder heller Himmel") + "."
-        todo = "Bleibt drin, zählt aber kaum. Im Frames-Tab nach dieser Nacht filtern und prüfen."
+        why = tr("Little signal per hour") + (tr(" – moon in the sky") if n["moon"] else tr(" – haze, clouds or bright sky")) + "."
+        todo = tr("Stays in but hardly counts. Filter by this night in the Frames tab and check.")
     return dict(why=why, todo=todo)
 
 
@@ -209,7 +204,7 @@ def report_html(db: dbm.Database, pid: int, ws) -> str:
                              override=None, img=img, flags=[f[1] for f in r.get("flags") or []]))
     data = dict(meta=d["meta"], filters=d["filters"], kpi=d["kpi"], nights=d["nights"], checks=[], rec=d["rec"],
                 plan=None, sky=d["sky"], diag=d["diag"], frames=frames)
-    return rb._render(data, d["meta"].get("target") or "Projekt")
+    return rb._render(data, d["meta"].get("target") or tr("Project"))
 
 
 def forget(pid: int | None = None) -> None:

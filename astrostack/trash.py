@@ -12,6 +12,7 @@ import os
 import shutil
 import sys
 import urllib.parse
+from .i18n import tr
 
 DRIVE_FIXED = 3
 
@@ -54,7 +55,7 @@ def _win_recycle(path: str) -> None:
                          fFlags=FOF_SILENT | FOF_NOCONFIRMATION | FOF_ALLOWUNDO | FOF_NOERRORUI)
     rc = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
     if rc or op.fAnyOperationsAborted:
-        raise OSError("Papierkorb hat die Datei nicht angenommen (Fehler %s)" % rc)
+        raise OSError(tr("The recycle bin did not accept the file (error %s)") % rc)
 
 
 def _fd_trash(path: str) -> None:
@@ -77,10 +78,10 @@ def _fd_trash(path: str) -> None:
 def remove(path: str, permanent: bool) -> str:
     """Datei löschen. → ``trash`` oder ``permanent``. Wirft OSError mit dem Grund."""
     if not os.path.isfile(path):
-        raise FileNotFoundError("Datei nicht gefunden")
+        raise FileNotFoundError(tr("File not found"))
     if not permanent:
         if not can_trash(path):
-            raise OSError("kein Papierkorb an diesem Ort")
+            raise OSError(tr("no recycle bin in this place"))
         if sys.platform == "win32":
             _win_recycle(path)
         else:

@@ -17,12 +17,7 @@ from .. import __version__, logbook, mcp
 ToolError = mcp.ToolError
 MAX_WAIT = mcp.MAX_WAIT
 
-INSTRUCTIONS = """b2stacker sichtet Astro-Rohdaten (FITS/XISF), bewertet jeden Frame und stackt mit PixInsight (WBPP).
-Alles Automatische (neue Dateien finden, Header lesen, vermessen, bewerten, Plan) läuft von selbst im Hintergrund;
-nur Stacken braucht einen Auftrag. Typischer Ablauf: status → list_projects → project (Läufe, Hinweise, Stacks)
-→ frames (Problemfälle) → set_frames / change_plan → stack → job (mit wait_s warten). Neue Daten: create_project
-oder add_folders. Verlauf in Klartext: history. Stacks mit Qualitätswerten: stacks. Originaldateien werden nie
-verändert, verschoben oder gelöscht. Frage den Menschen vor dem Stacken, wenn der Plan unklar ist."""
+INSTRUCTIONS = "b2stacker reviews astro raw data (FITS/XISF), rates every frame and stacks with PixInsight (WBPP).\nEverything automatic (finding new files, reading headers, measuring, rating, plan) runs by itself in the background;\nonly stacking needs a task. Typical flow: status → list_projects → project (runs, notes, stacks)\n→ frames (problem cases) → set_frames / change_plan → stack → job (wait with wait_s). New data: create_project\nor add_folders. History in plain language: history. Stacks with quality values: stacks. Original files are never\nchanged, moved or deleted. Ask the human before stacking if the plan is unclear. Texts follow the user's UI language."
 
 
 def _task(t: dict | None) -> dict | None:
@@ -67,7 +62,7 @@ class CoreTools:
 
     def _pid(self, name) -> int:
         if not isinstance(name, (str, int)) or not str(name).strip():
-            raise ToolError("Projekt fehlt (siehe list_projects).")
+            raise ToolError("Project missing (see list_projects).")
         return self.c._pid(name)
 
     # -------- lesen
@@ -104,7 +99,7 @@ class CoreTools:
         typ = a.get("type") or "light"
         status = a.get("status")
         if status not in (None, "", "use", "skip", "delete"):
-            raise ToolError("status: use, skip oder leer")
+            raise ToolError("status: use, skip or empty")
         lim = max(1, min(int(a.get("limit") or 100), 500))
         r = self.c.frames(pid, type_=typ, status=status or None, offset=int(a.get("offset") or 0), limit=lim)
         rows = r["frames"]
@@ -137,17 +132,17 @@ class CoreTools:
             snap = c.tasks.snapshot()
             cand = snap["running"] or snap["queued"] or snap["finished"]
             if not cand:
-                return dict(job=None, note="Noch kein Auftrag seit dem Programmstart.")
+                return dict(job=None, note="No task since the program started.")
             tid = cand[0]["id"]
         t = c.tasks.get(tid)
         if t is None:
-            raise ToolError("Auftrag nicht gefunden: %s" % tid)
+            raise ToolError("Task not found: %s" % tid)
         end = time.monotonic() + max(0.0, min(float(a.get("wait_s") or 0), MAX_WAIT))
         while t.state in ("queued", "running") and time.monotonic() < end:
             time.sleep(0.2)
         out = _task(t.as_dict())
         if t.state in ("queued", "running"):
-            out["hint"] = "Läuft noch – job erneut mit wait_s aufrufen."
+            out["hint"] = "Still running – call job again with wait_s."
         elif t.result is not None:
             out["result"] = mcp._trim(t.result, max_list=15, max_str=600)
         return out
@@ -156,30 +151,30 @@ class CoreTools:
     def create_project(self, a):
         name = (a.get("name") or a.get("title") or "").strip()
         r = self.c.create_project(name, a.get("folders") or [], a.get("description") or "")
-        return dict(id=r["id"], job=_task(r["task"]), next="job mit wait_s aufrufen, danach project.")
+        return dict(id=r["id"], job=_task(r["task"]), next="call job with wait_s, then project.")
 
     def add_folders(self, a):
         pid = self._pid(a.get("project"))
         folders = a.get("folders") or []
         if not folders:
-            raise ToolError("folders: mindestens ein Ordner")
+            raise ToolError("folders: at least one folder")
         r = self.c.add_folders(pid, folders)
         return dict(id=pid, job=_task(r["task"]))
 
     def analyze(self, a):
         pid = self._pid(a.get("project"))
-        return dict(id=pid, job=_task(self.c.refresh(pid, reason="per Claude").as_dict()), next="job mit wait_s.")
+        return dict(id=pid, job=_task(self.c.refresh(pid, reason="per Claude").as_dict()), next="job with wait_s.")
 
     def set_frames(self, a):
         pid = self._pid(a.get("project"))
         decision = {"in": "use", "out": "skip"}.get(a.get("decision"), a.get("decision"))
         if decision not in ("use", "skip", "auto"):
-            raise ToolError("decision muss use (in), skip (out) oder auto sein")
+            raise ToolError("decision must be use (in), skip (out) or auto")
         want = a.get("frames") or []
         if isinstance(want, (str, int)):
             want = [want]
         if not want:
-            raise ToolError("frames: mindestens eine Frame-ID, ein Pfad oder ein eindeutiger Dateiname")
+            raise ToolError("frames: at least one frame ID, path or unique file name")
         db = self.c.db
         rows = db.query("SELECT f.id, f.path FROM files f JOIN project_files pf ON pf.file_id = f.id "
                         "WHERE pf.project_id = ?", (pid,))
@@ -197,9 +192,9 @@ class CoreTools:
             if len(hit) == 1:
                 ids.append(hit[0])
             else:
-                unknown.append(str(w) + (" (mehrdeutig)" if hit else ""))
+                unknown.append(str(w) + (" (ambiguous)" if hit else ""))
         if unknown:
-            raise ToolError("Nicht gefunden: %s – IDs oder Pfade aus frames verwenden. Nichts geändert."
+            raise ToolError("Not found: %s – use IDs or paths from frames. Nothing changed."
                             % ", ".join(unknown))
         r = self.c.decide(pid, ids, decision, a.get("reason") or "per Claude")
         return dict(project=pid, changed=r["changed"], decision=decision, plan_ready=r["plan_ready"])
@@ -208,7 +203,7 @@ class CoreTools:
         pid = self._pid(a.get("project"))
         opts, runs = a.get("options"), a.get("runs")
         if opts is not None and not isinstance(opts, dict) or runs is not None and not isinstance(runs, dict):
-            raise ToolError("options und runs müssen Objekte sein")
+            raise ToolError("options and runs must be objects")
         if opts or runs or a.get("reset"):
             plan = self.c.edit_plan(pid, opts or None, runs or None, bool(a.get("reset")))
         else:
@@ -221,22 +216,22 @@ class CoreTools:
         pid = self._pid(a.get("project"))
         runs = a.get("runs") or None
         t = self.c.stack(pid, runs, origin="mcp")
-        return dict(project=pid, job=_task(t), next="job mit wait_s aufrufen; Stacken dauert Minuten bis Stunden.")
+        return dict(project=pid, job=_task(t), next="call job with wait_s; stacking takes minutes to hours.")
 
     def cancel_job(self, a):
         tid = a.get("id")
         if not tid:
-            raise ToolError("id fehlt (siehe status/job)")
+            raise ToolError("id missing (see status/job)")
         t = self.c.tasks.cancel(tid)
         if t is None:
-            raise ToolError("Auftrag nicht gefunden: %s" % tid)
+            raise ToolError("Task not found: %s" % tid)
         return dict(ok=True, id=tid, state=t.state)
 
     def stack_note(self, a):
         pid = self._pid(a.get("project"))
         sid = a.get("stack_id")
         if not isinstance(sid, int):
-            raise ToolError("stack_id: Zahl aus stacks")
+            raise ToolError("stack_id: number from stacks")
         self.c.note(pid, sid, str(a.get("text") or ""))
         return dict(ok=True, stack_id=sid)
 
@@ -253,7 +248,7 @@ class CoreTools:
         pid = self._pid(a.get("project"))
         paths = a.get("paths")
         if not isinstance(paths, list) or not paths:
-            raise ToolError("paths: Liste von Ordnern oder Dateien")
+            raise ToolError("paths: list of folders or files")
         return self.c.import_stacks(pid, [str(x) for x in paths])
 
     def compare_stacks(self, a):
@@ -263,7 +258,7 @@ class CoreTools:
 
     def selftest(self, a):
         t = self.c.selftest(a.get("folder") or "", origin="mcp")
-        return dict(job=_task(t), next="job mit wait_s aufrufen (einige Minuten); Ergebnis: Schritte mit ok/Detail.")
+        return dict(job=_task(t), next="call job with wait_s (a few minutes); result: steps with ok/detail.")
 
     def open_in_pixinsight(self, a):
         pid = self._pid(a.get("project"))
@@ -276,9 +271,9 @@ class CoreTools:
         ch = a.get("changes")
         if ch:
             if not isinstance(ch, dict):
-                raise ToolError("changes muss ein Objekt sein, z. B. {\"analysis_workers\": 4}")
+                raise ToolError("changes must be an object, e.g. {\"analysis_workers\": 4}")
             if self.server is None:
-                raise ToolError("Einstellungen ändern geht nur im laufenden Programm.")
+                raise ToolError("Settings can only be changed in the running program.")
             r = web.save_settings(self.server, ch)
             return dict(settings=r["settings"], restart_needed=r["restart_needed"] or None)
         s = Settings.load()
@@ -299,89 +294,67 @@ class CoreTools:
     def run_pixinsight_script(self, a):
         args = a.get("args") or []
         if not isinstance(args, list):
-            raise ToolError("args muss eine Liste sein")
+            raise ToolError("args must be a list")
         t = self.c.run_script(a.get("script") or "", [str(x) for x in args], a.get("timeout_min"), origin="mcp")
-        return dict(job=_task(t), next="job mit wait_s aufrufen; Ergebnis enthält exit_code, output_tail, logfile.")
+        return dict(job=_task(t), next="call job with wait_s; the result contains exit_code, output_tail, logfile.")
 
 
-S_PROJECT = {"type": ["string", "integer"], "description": "Projekt: ID, Name oder Objekt (siehe list_projects)"}
+S_PROJECT = {"type": ["string", "integer"], "description": "Project: ID, name or object (see list_projects)"}
 RO, RW = mcp.RO, mcp.RW
 
 TOOLS = [
-    ("status", "Zustand: Version, Arbeitsverzeichnis, PixInsight gefunden?, laufende/wartende/letzte Aufträge.",
+    ("status", "State: version, working directory, PixInsight found?, running/waiting/latest tasks.",
      {}, [], RO),
-    ("list_projects", "Alle Projekte mit Belichtungsstunden je Filter, Lights, letztem Stack, neuen Frames seit dem "
-     "letzten Stack, Quelle offline, arbeitet gerade.", {}, [], RO),
-    ("project", "Überblick über ein Projekt: Quellordner, Zählung, Entscheidungen, Plan (Läufe je Filter mit Flats, "
-     "Einstellungen, warum aus), Hinweise, Platzbedarf, letzte Stacks mit Qualität, laufende Aufträge.",
+    ("list_projects", "All projects with exposure hours per filter, lights, latest stack, new frames since the latest stack, source offline, currently working.", {}, [], RO),
+    ("project", "Overview of a project: source folders, counts, decisions, plan (runs per filter with flats, settings, why off), notes, space needed, latest stacks with quality, running tasks.",
      {"name": S_PROJECT}, ["name"], RO),
-    ("frames", "Frames mit Status (use/skip), Grund und Messwerten (FWHM px, Exzentrizität, Sterne, Hintergrund, "
-     "Rauschen). Gefiltert und seitenweise.",
+    ("frames", "Frames with state (use/skip), reason and measurements (FWHM px, eccentricity, stars, background, noise). Filtered and paged.",
      {"project": S_PROJECT, "type": {"type": "string", "enum": ["light", "flat", "bias", "dark", "darkflat", "all"]},
       "status": {"type": "string", "enum": ["use", "skip"]},
-      "sort": {"type": "string", "enum": ["fwhm", "ecc", "noise", "bg", "stars"], "description": "schlechteste zuerst"},
+      "sort": {"type": "string", "enum": ["fwhm", "ecc", "noise", "bg", "stars"], "description": "worst first"},
       "limit": {"type": "integer", "minimum": 1, "maximum": 500}, "offset": {"type": "integer", "minimum": 0}},
      ["project"], RO),
-    ("stacks", "Alle Stacks eines Projekts, neueste zuerst: Lauf, Lights, Stunden, Größe, Notiz, Dateien und "
-     "Qualität (FWHM, Rauschen, Sterne, Exzentrizität, Verlauf).", {"project": S_PROJECT}, ["project"], RO),
-    ("compare_stacks", "Zwei Stacks vergleichen: Qualitätswerte nebeneinander, welcher jeweils besser ist, Versatz.",
+    ("stacks", "All stacks of a project, newest first: run, lights, hours, size, note, files and quality (FWHM, noise, stars, eccentricity, gradient).", {"project": S_PROJECT}, ["project"], RO),
+    ("compare_stacks", "Compare two stacks: quality values side by side, which one is better for each, offset.",
      {"project": S_PROJECT, "a": {"type": "integer"}, "b": {"type": "integer"}}, ["project", "a", "b"], RO),
-    ("history", "Verlauf in Klartext (neueste zuerst, zusammengefasst): neue Lights je Filter und Nacht, Stacks, "
-     "Entscheidungen, Planänderungen. Ohne project: alle Projekte.",
+    ("history", "History in plain language (newest first, summarised): new lights per filter and night, stacks, decisions, plan changes. Without project: all projects.",
      {"project": S_PROJECT, "limit": {"type": "integer", "minimum": 1, "maximum": 200}}, [], RO),
-    ("logs", "Wie history (Verlauf in Klartext).",
+    ("logs", "Same as history (history in plain language).",
      {"project": S_PROJECT, "limit": {"type": "integer", "minimum": 1, "maximum": 200}}, [], RO),
-    ("job", "Status eines Auftrags (Prüfen, Stacken, Skript): Schritt, Fortschritt, Restzeit, Fehler, Ergebnis. "
-     "Ohne id: der laufende bzw. letzte. Mit wait_s bis zu 120 s auf das Ende warten.",
+    ("job", "State of a task (check, stack, script): step, progress, remaining time, error, result. Without id: the running or latest one. With wait_s wait up to 120 s for the end.",
      {"id": {"type": "string"}, "wait_s": {"type": "number", "minimum": 0, "maximum": MAX_WAIT}}, [], RO),
-    ("create_project", "Neues Projekt mit Quellordnern anlegen; das Einlesen und Vermessen startet automatisch.",
+    ("create_project", "Create a new project with source folders; reading and measuring start automatically.",
      {"name": {"type": "string"}, "folders": {"type": "array", "items": {"type": "string"}},
       "description": {"type": "string"}}, ["name"], RW),
-    ("add_folders", "Quellordner zu einem Projekt hinzufügen (neue Nächte, Flats); wird automatisch eingelesen.",
+    ("add_folders", "Add source folders to a project (new nights, flats); they are read automatically.",
      {"project": S_PROJECT, "folders": {"type": "array", "items": {"type": "string"}}}, ["project", "folders"], RW),
-    ("analyze", "Projekt jetzt auf neue oder geänderte Dateien prüfen (sonst automatisch). Unveränderte Frames werden "
-     "nicht neu gelesen; Entscheidungen bleiben.", {"project": S_PROJECT}, ["project"], RW),
-    ("set_frames", "Frames verwenden (use), weglassen (skip) oder der Automatik überlassen (auto). IDs, Pfade oder "
-     "eindeutige Dateinamen aus frames. Plan wird sofort neu berechnet; umkehrbar.",
+    ("analyze", "Check a project for new or changed files now (otherwise automatic). Unchanged frames are not read again; decisions stay.", {"project": S_PROJECT}, ["project"], RW),
+    ("set_frames", "Use frames (use), leave them out (skip) or leave them to the automatic (auto). IDs, paths or unique file names from frames. The plan is recalculated at once; reversible.",
      {"project": S_PROJECT, "frames": {"type": "array", "items": {"type": ["string", "integer"]}},
       "decision": {"type": "string", "enum": ["use", "skip", "auto", "in", "out"]}, "reason": {"type": "string"}},
      ["project", "frames", "decision"], RW),
-    ("change_plan", "Stacking-Plan ändern (ohne Angaben: nur anzeigen). options gelten für alle Läufe, runs je Lauf-ID: "
-     "{enabled, rejection, weighting, local_normalization, drizzle, autocrop, large_scale_rejection, "
-     "distortion_correction, cosmetic_correction, fast_integration}; null = zurück auf Automatik. reset: alles zurück.",
+    ("change_plan", "Change the stacking plan (without arguments: only show it). options apply to all runs, runs per run ID: {enabled, rejection, weighting, local_normalization, drizzle, autocrop, large_scale_rejection, distortion_correction, cosmetic_correction, fast_integration}; null = back to automatic. reset: everything back.",
      {"project": S_PROJECT, "options": {"type": "object"}, "runs": {"type": "object"}, "reset": {"type": "boolean"}},
      ["project"], RW),
-    ("stack", "Stacken mit PixInsight einreihen (alle eingeschalteten Läufe oder nur runs = Lauf-IDs). Fortschritt "
-     "mit job.", {"project": S_PROJECT, "runs": {"type": "array", "items": {"type": "string"}}}, ["project"], RW),
-    ("cancel_job", "Laufenden oder wartenden Auftrag abbrechen (PixInsight wird beendet).",
+    ("stack", "Queue stacking with PixInsight (all enabled runs or only runs = run IDs). Progress with job.", {"project": S_PROJECT, "runs": {"type": "array", "items": {"type": "string"}}}, ["project"], RW),
+    ("cancel_job", "Cancel a running or waiting task (PixInsight is closed).",
      {"id": {"type": "string"}}, ["id"], RW),
-    ("stack_note", "Notiz zu einem Stack setzen (erscheint in der Liste und im Vergleich).",
+    ("stack_note", "Set a note on a stack (shown in the list and in the comparison).",
      {"project": S_PROJECT, "stack_id": {"type": "integer"}, "text": {"type": "string"}},
      ["project", "stack_id", "text"], RW),
-    ("selftest", "Selbsttest mit echtem PixInsight: legt im Ordner folder (Standard: Arbeitsverzeichnis; für einen "
-     "NAS-Test einen Ordner auf dem NAS) einen kleinen Testdatensatz an, liest ihn ein und stackt zweimal (zweites "
-     "Mal mit gespeicherten Mastern). Dauert einige Minuten; Fortschritt mit job.",
+    ("selftest", "Self-test with real PixInsight: creates a small test data set in folder (default: working directory; for a NAS test a folder on the NAS), reads it and stacks twice (the second time with stored masters). Takes a few minutes; progress with job.",
      {"folder": {"type": "string"}}, [], RW),
-    ("open_in_pixinsight", "Ergebnis eines Stacks (Standard: neuester) in PixInsight öffnen.",
+    ("open_in_pixinsight", "Open the result of a stack (default: newest) in PixInsight.",
      {"project": S_PROJECT, "stack_id": {"type": "integer"}}, ["project"], RW),
-    ("settings", "Einstellungen anzeigen oder mit changes ändern (z. B. {\"analysis_workers\": 4, "
-     "\"pixinsight\": \"C:/…/PixInsight.exe\"}). Der MCP-Schlüssel ist nicht änderbar.",
+    ("settings", "Show settings or change them with changes (e.g. {\"analysis_workers\": 4, \"pixinsight\": \"C:/…/PixInsight.exe\"}). The MCP key cannot be changed.",
      {"changes": {"type": "object"}}, [], RW),
-    ("insights", "Nachtübersicht und Rig-Hinweise eines Projekts: je Nacht und Filter Stunden (gesamt/verwendet/"
-     "effektiv), FWHM, Mond, Objekthöhe, Note A/B/C mit Begründung und Empfehlung; dazu Prüfungen zu Schärfe, "
-     "Nachführung, Fokus, Dithering, Kühlung, Taupunkt, Offset und Belichtung.", {"project": S_PROJECT}, ["project"], RO),
-    ("import_stacks", "Vorhandene Stacks übernehmen: Ordner eines 0.10-Projekts (stacks.json), WBPP-Ausgabeordner "
-     "(masterLight-Dateien) oder einzelne XISF/FITS/TIFF. Dateien bleiben, wo sie sind; Vorschau und Qualität "
-     "werden danach berechnet.", {"project": S_PROJECT, "paths": {"type": "array", "items": {"type": "string"}}},
+    ("insights", "Night overview and rig notes of a project: per night and filter hours (total/used/effective), FWHM, moon, object altitude, grade A/B/C with reasoning and recommendation; plus checks of sharpness, tracking, focus, dithering, cooling, dew point, offset and exposure.", {"project": S_PROJECT}, ["project"], RO),
+    ("import_stacks", "Import existing stacks: folder of a 0.10 project (stacks.json), WBPP output folder (masterLight files) or single XISF/FITS/TIFF. Files stay where they are; preview and quality are calculated afterwards.", {"project": S_PROJECT, "paths": {"type": "array", "items": {"type": "string"}}},
      ["project", "paths"], RW),
-    ("calibration_library", "Kalibrier-Bibliothek: gespeicherte Master-Bias/-Darks/-Flats aller Projekte mit "
-     "Eckdaten (Frames, Filter, Belichtung, Gain, Temperatur, Nächte) und wo sie verwendet wurden. Ein Master wird "
-     "automatisch wiederverwendet, wenn ein Stack genau dieselben Kalibrier-Rohframes braucht.", {}, [], RO),
-    ("run_pixinsight_script", "Eigenes PixInsight-Skript (.js/.scp) aus dem Arbeitsverzeichnis im Automatik-Modus "
-     "ausführen – für Diagnose. Läuft als Auftrag in der Spur des Stackens (nie parallel), Ausgabe im Ergebnis. "
-     ".js braucht „#engine v8“ als erste Zeile.",
-     {"script": {"type": "string", "description": "Pfad, absolut oder relativ zum Arbeitsverzeichnis"},
-      "args": {"type": "array", "items": {"type": "string"}, "description": "ohne Komma"},
+    ("calibration_library", "Calibration library: stored master bias/darks/flats of all projects with key data (frames, filter, exposure, gain, temperature, nights) and where they were used. A master is reused automatically when a stack needs exactly the same raw calibration frames.", {}, [], RO),
+    ("run_pixinsight_script", "Run your own PixInsight script (.js/.scp) from the working directory in automation mode – for diagnosis. Runs as a task in the stacking lane (never in parallel), output in the result. .js needs “#engine v8” as its first line.",
+     {"script": {"type": "string", "description": "Path, absolute or relative to the working directory"},
+      "args": {"type": "array", "items": {"type": "string"}, "description": "without commas"},
       "timeout_min": {"type": "number", "minimum": 1, "maximum": 360}}, ["script"], RW),
 ]
 

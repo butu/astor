@@ -5,6 +5,7 @@ import json
 import os
 import sys
 from dataclasses import asdict, dataclass, field
+from .i18n import tr
 
 
 def _default_dir() -> str:
@@ -67,10 +68,10 @@ class Settings:
                 with open(p, encoding="utf-8-sig") as fh:
                     data = json.load(fh)
                 if not isinstance(data, dict):
-                    raise ValueError("kein JSON-Objekt")
+                    raise ValueError("not a JSON object")
             except (OSError, ValueError) as e:
                 data = {}
-                problems.append("Einstellungsdatei unlesbar (%s)" % e)
+                problems.append(tr("Settings file unreadable (%s)") % e)
                 _quarantine(p)
             defaults = cls()
             for k, v in data.items():
@@ -82,7 +83,7 @@ class Settings:
                 elif _type_ok(want, v, k):
                     setattr(s, k, float(v) if isinstance(want, float) or k in _OPTIONAL else v)
                 else:
-                    problems.append("%s=%r ungültig, Standard %r verwendet" % (k, v, want))
+                    problems.append(tr("%s=%r invalid, default %r used") % (k, v, want))
         if not s.workdir:
             s.workdir = os.path.join(os.path.expanduser("~"), "AstroStack")
         for msg in problems:

@@ -18,6 +18,7 @@ import os
 import numpy as np
 
 from . import db as dbm
+from .i18n import tr
 
 IMAGE_EXT = (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".psd", ".xisf", ".fit", ".fits", ".fts")
 SKIP_DIRS = {"protokoll", "masters", "logs", ".git", "__pycache__"}
@@ -94,7 +95,7 @@ def add(db: dbm.Database, ws, pid: int, paths: list[str], origin: str = "ui") ->
     """Dateien und/oder ganze Ordner zur Galerie hinzufügen (die Dateien bleiben, wo sie sind)."""
     proj = db.one("SELECT folder FROM projects WHERE id = ?", (pid,))
     if not proj:
-        raise GalleryError("Projekt nicht gefunden.")
+        raise GalleryError(tr("Project not found."))
     pdir = ws.project_dir(proj["folder"])
     files, missing, unsupported = [], [], []
     for raw in paths or []:
@@ -110,8 +111,8 @@ def add(db: dbm.Database, ws, pid: int, paths: list[str], origin: str = "ui") ->
         if len(files) >= MAX_FILES:
             break
     if not files and (missing or unsupported):
-        raise GalleryError(("Nicht gefunden: " + ", ".join(missing)) if missing else
-                           "Kein unterstütztes Bild (JPEG, PNG, TIFF, PSD, XISF, FITS): " + ", ".join(unsupported))
+        raise GalleryError((tr("Not found: ") + ", ".join(missing)) if missing else
+                           tr("Not a supported image (JPEG, PNG, TIFF, PSD, XISF, FITS): ") + ", ".join(unsupported))
     res = dict(new=0, back=0, known=0, missing=missing, unsupported=unsupported)
     with db.transaction():
         for f in files:
@@ -194,7 +195,7 @@ def hide(db: dbm.Database, pid: int, aid: int) -> None:
     with db.transaction():
         cur = db.execute("UPDATE assets SET hidden = 1 WHERE id = ? AND project_id = ? AND owned = 0", (aid, pid))
         if not cur.rowcount:
-            raise GalleryError("Bild nicht in der Galerie.")
+            raise GalleryError(tr("Image not in the gallery."))
         db.execute("UPDATE projects SET cover_asset_id = NULL WHERE id = ? AND cover_asset_id = ?", (pid, aid))
 
 
@@ -202,7 +203,7 @@ def set_cover(db: dbm.Database, pid: int, aid: int | None) -> None:
     with db.transaction():
         if aid is not None and not db.value("SELECT 1 FROM assets WHERE id = ? AND project_id = ? AND hidden = 0",
                                             (aid, pid)):
-            raise GalleryError("Bild gehört nicht zu diesem Projekt.")
+            raise GalleryError(tr("Image does not belong to this project."))
         db.execute("UPDATE projects SET cover_asset_id = ? WHERE id = ?", (aid, pid))
         db.event("cover_set", pid, json.dumps(dict(asset=aid)))
 
@@ -275,7 +276,7 @@ def thumb(db: dbm.Database, ws, aid: int, width: int = THUMB_W) -> tuple[str, st
     from .previews import _atomic_write
     row = db.one("SELECT id, path, size, mtime_ns, missing_since, owned, stack_id FROM assets WHERE id = ?", (aid,))
     if row is None:
-        raise FileNotFoundError("Bild nicht gefunden.")
+        raise FileNotFoundError(tr("Image not found."))
     if row["owned"] and row["stack_id"]:                   # Stack-Master: die Stack-Vorschau nehmen
         from . import stackview
         q = json.loads(db.value("SELECT quality_json FROM stacks WHERE id = ?", (row["stack_id"],)) or "null")
@@ -287,7 +288,7 @@ def thumb(db: dbm.Database, ws, aid: int, width: int = THUMB_W) -> tuple[str, st
     if os.path.isfile(out):
         return out, version
     if row["missing_since"] or not os.path.isfile(row["path"]):
-        raise FileNotFoundError("Datei fehlt: " + row["path"])
+        raise FileNotFoundError(tr("File missing: ") + row["path"])
     try:
         st = os.stat(row["path"])
         if (st.st_size, st.st_mtime_ns) != (row["size"], row["mtime_ns"]):     # geändert → neue Version
@@ -313,8 +314,8 @@ def relocate(db: dbm.Database, pid: int, old_dir: str, new_dir: str) -> None:
 
 # ------------------------------------------------------------------ Bild-Infos für die Großansicht
 
-INFO_VERSION = 1
-_EXIF = {306: "Datum", 305: "Software", 271: "Hersteller", 272: "Kamera", 315: "Autor", 270: "Beschreibung",
+INFO_VERSION = 2                       # 2: labels in the UI language
+_EXIF = {306: "Date", 305: "Software", 271: "Make", 272: "Camera", 315: "Author", 270: "Description",
          33432: "Copyright"}
 
 
@@ -343,7 +344,7 @@ def _load_any(path: str) -> tuple[np.ndarray, dict, dict]:
             fmt["mode"] = im.mode
             try:
                 ex = im.getexif()
-                hdr = {_EXIF[k]: str(v)[:200] for k, v in ex.items() if k in _EXIF}
+                hdr = {tr(_EXIF[k]): str(v)[:200] for k, v in ex.items() if k in _EXIF}
             except Exception:  # noqa: BLE001
                 hdr = {}
             if im.mode not in ("RGB", "L", "F", "I") and not im.mode.startswith("I;"):
@@ -386,7 +387,7 @@ def info(db: dbm.Database, ws, aid: int, pixscale: float | None = None) -> dict:
     FWHM, Rundheit, Rauschen, Hintergrund). Ergebnis wird je Dateiversion zwischengespeichert."""
     row = db.one("SELECT id, path, size, mtime_ns, missing_since FROM assets WHERE id = ?", (aid,))
     if row is None:
-        raise FileNotFoundError("Bild nicht gefunden.")
+        raise FileNotFoundError(tr("Image not found."))
     version = thumb_version(row)
     cache = os.path.join(ws.previews, "assets", "%d-%s-info%d.json" % (aid, version, INFO_VERSION))
     try:
@@ -395,7 +396,7 @@ def info(db: dbm.Database, ws, aid: int, pixscale: float | None = None) -> dict:
     except (OSError, ValueError):
         pass
     if row["missing_since"] or not os.path.isfile(row["path"]):
-        raise FileNotFoundError("Datei fehlt: " + row["path"])
+        raise FileNotFoundError(tr("File missing: ") + row["path"])
     a, hdr, fmt = _load_any(row["path"])
     k, h, w = a.shape
     out = dict(width=int(w), height=int(h), channels=int(k), megapixel=round(w * h / 1e6, 1), **fmt,

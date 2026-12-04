@@ -16,6 +16,7 @@ import os
 import re
 
 from . import db as dbm
+from .i18n import tr
 
 IMG_EXT = (".xisf", ".fits", ".fit", ".fts", ".tif", ".tiff")
 MAX_DEPTH = 3
@@ -146,12 +147,12 @@ def fill_missing(db: dbm.Database, pid: int) -> int:
 def set_exposure(db: dbm.Database, pid: int, sid: int, hours: float | None) -> None:
     """Gesamtbelichtung eines übernommenen Stacks von Hand (Stunden; ``None`` = unbekannt)."""
     if hours is not None and not (0 < float(hours) < 10000):
-        raise ValueError("Belichtung: Stunden größer als 0")
+        raise ValueError(tr("Exposure: hours greater than 0"))
     r = db.one("SELECT settings_json FROM stacks WHERE id = ? AND project_id = ?", (sid, pid))
     if not r:
-        raise ValueError("Stack nicht gefunden")
+        raise ValueError(tr("Stack not found"))
     if not json.loads(r["settings_json"] or "{}").get("imported"):
-        raise ValueError("Nur bei übernommenen Stacks – die Belichtung eigener Stacks kennt b2stacker genau.")
+        raise ValueError(tr("Only for imported stacks – b2stacker knows the exposure of its own stacks exactly."))
     with db.transaction():
         db.execute("UPDATE stacks SET exposure_s = ? WHERE id = ?", (None if hours is None else float(hours) * 3600, sid))
 
@@ -215,17 +216,17 @@ def import_stacks(db: dbm.Database, pid: int, paths: list[str]) -> dict:
     for c in cands:
         path = c["path"]
         if os.path.normcase(path) in known:
-            skipped.append(dict(path=path, why="schon übernommen"))
+            skipped.append(dict(path=path, why=tr("already imported")))
             continue
         if not os.path.isfile(path):
-            skipped.append(dict(path=path, why="Datei fehlt"))
+            skipped.append(dict(path=path, why=tr("File missing")))
             continue
         d = describe(path)
         label = c.get("label") or d["label"]
         created = c.get("created_at") or d["created_at"]
         exp = (c["hours"] * 3600) if c.get("hours") else d["exposure_s"]
         frames = c.get("frames") or d["frames"]
-        name = "%s %s (übernommen)" % (created[:10], label)
+        name = tr("%s %s (imported)") % (created[:10], label)
         now = dbm.now()
         with db.transaction():
             cur = db.execute(

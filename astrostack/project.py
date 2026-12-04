@@ -9,6 +9,7 @@ import time
 
 from . import discover, selection
 from .settings import Settings
+from .i18n import tr
 
 
 _STATE_LOCK = threading.RLock()   # sources.json/overrides.json read-modify-write between UI threads and analyses
@@ -19,7 +20,7 @@ MAX_NAME = 100          # Ordnername; lange Pfade sind für PixInsight ohnehin e
 
 
 def safe_name(target: str) -> str:
-    n = re.sub(r"[^\w\- ]+", "_", target or "").strip()[:MAX_NAME].strip() or "unbenannt"
+    n = re.sub(r"[^\w\- ]+", "_", target or "").strip()[:MAX_NAME].strip() or tr("unnamed")
     if n.lower() in _WIN_RESERVED:          # Windows-Gerätenamen sind als Ordner unmöglich
         n = "_" + n
     return n
@@ -212,13 +213,13 @@ def create_project(settings: Settings, title: str, roots: list[str] | None = Non
     import datetime
     title = (title or "").strip()
     if not title:                             # Name ist optional: "Neues Projekt", "Neues Projekt 2", …
-        title, n = "Neues Projekt", 1
+        title, n = tr("New project"), 1
         while os.path.exists(project_dir(settings, title)):
             n += 1
-            title = "Neues Projekt %d" % n
+            title = tr("New project %d") % n
     pdir = project_dir(settings, title)
     if os.path.exists(pdir):
-        raise ValueError("Ein Projekt mit diesem Namen existiert schon: " + title)
+        raise ValueError(tr("A project with this name already exists: ") + title)
     roots = _canon_roots([r.strip().strip('"') for r in roots or [] if r and r.strip()])
     os.makedirs(pdir)
     now = datetime.datetime.now().isoformat(timespec="seconds")
@@ -372,7 +373,7 @@ IMAGE_EXT = (".fits", ".fit", ".fts", ".xisf")
 
 
 METRIC_KEYS = ("nstars", "ecc", "fwhm", "hfr_name", "bg", "noise", "snr_proxy")
-MEASURE_FAILED = "nicht vermessen – Messung fehlgeschlagen oder Datei nicht lesbar (Analyse-Protokoll prüfen)"
+MEASURE_FAILED = "not measured – measurement failed or file not readable (check the analysis log)"
 
 
 def _measure_errors(pdir: str) -> dict:
@@ -391,14 +392,15 @@ def _measure_errors(pdir: str) -> dict:
 
 def _measure_text(kind: str | None, reason: str | None) -> str:
     """Distinguish unreadable inputs, concurrent changes and measurement failures."""
-    why = reason or "Grund unbekannt"
+    why = reason or tr("reason unknown")
     if kind == "stat":
-        return "Datei nicht lesbar – " + why
+        return tr("File not readable – ") + why
     if kind == "changed":
-        return "während der Messung geändert – " + why
+        return tr("changed during measurement – ") + why
     if kind == "measure":
-        return "nicht vermessen – " + why
-    return MEASURE_FAILED
+        return tr("not measured – ") + why
+    from .i18n import tr
+    return tr(MEASURE_FAILED)
 
 
 def frames(pdir: str) -> list[dict]:
@@ -429,7 +431,7 @@ def frames(pdir: str) -> list[dict]:
         is_light = r.get("type") == "light"
         kind, reason = errs.get(p, (None, None))
         if r.get("type") == "unknown":                          # Unreadable headers cannot enter a plan.
-            measure_error, kind = "Datei nicht lesbar – " + (r.get("error") or "Grund unbekannt"), "header"
+            measure_error, kind = tr("File not readable – ") + (r.get("error") or tr("reason unknown")), "header"
         elif is_light and mrow is None:
             measure_error = _measure_text(kind, reason)
         else:
@@ -463,7 +465,7 @@ def frames(pdir: str) -> list[dict]:
         out.append(dict(r, selected=selected, selection_source=source, auto_status=auto, status=status,
                         flags=flags, stale=bool(source == "override" and stale_all), measure_error=measure_error,
                         measure_kind=kind, assigned_runs=selected_runs, disabled_run=disabled,
-                        reason=("Lauf %s ist deaktiviert" % selected_runs[0].get("name")) if disabled else None,
+                        reason=(tr("Run %s is disabled") % selected_runs[0].get("name")) if disabled else None,
                         attention=status if status in ("error", "suggest", "warn") else None, metrics=metrics))
     return out
 

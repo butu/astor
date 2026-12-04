@@ -9,6 +9,7 @@ import datetime
 import hashlib
 import json
 import os
+from .i18n import tr
 
 IMAGE_EXT = (".psd", ".tif", ".tiff", ".jpg", ".jpeg")
 STACK_EXT = (".xisf", ".fit", ".fits", ".fts")
@@ -182,9 +183,9 @@ def link(pdir: str, path: str) -> dict:
     """Store the reference only; the existing image stays in its original location."""
     p = (path or "").strip().strip('"')
     if not p or not os.path.isfile(p):
-        raise ValueError("Datei nicht gefunden: " + p)
+        raise ValueError(tr("File not found: ") + p)
     if not p.lower().endswith(IMAGE_EXT + STACK_EXT):
-        raise ValueError("Nicht unterstütztes Format (erlaubt: PSD, TIFF, JPEG, XISF, FITS).")
+        raise ValueError(tr("Unsupported format (allowed: PSD, TIFF, JPEG, XISF, FITS)."))
     stored = [_stored(pdir, x) for x in _linked_paths(pdir)]
     if _stored(pdir, p) not in stored:
         stored.append(_stored(pdir, p))
@@ -215,7 +216,7 @@ def resolve(pdir: str, asset_id: str) -> dict:
     """Restrict image delivery to linked or snapshot project assets."""
     a = _find(pdir, asset_id)
     if a is None:
-        raise FileNotFoundError("Asset nicht registriert")
+        raise FileNotFoundError(tr("Asset not registered"))
     return a
 
 
@@ -231,13 +232,13 @@ def cached_preview(pdir: str, asset_id: str) -> tuple[str | None, str | None]:
     """Return an already rendered preview or a clear message; never touch the original."""
     a = _find(pdir, asset_id)
     if a is None:
-        return None, "Asset nicht registriert"
+        return None, tr("Asset not registered")
     out = _preview_path(pdir, asset_id)
     if os.path.isfile(out):
         return out, None
     if a.get("exists") is False:
-        return None, "Original nicht erreichbar (offline)" if a.get("offline") else "Datei fehlt"
-    return None, "Vorschau nicht vorbereitet – Asset erneut verknüpfen oder Vorschauen vorbereiten."
+        return None, tr("Original not reachable (offline)") if a.get("offline") else tr("File missing")
+    return None, tr("Preview not prepared – link the asset again or prepare previews.")
 
 
 def preview(pdir: str, asset_id: str) -> tuple[str | None, str | None]:
@@ -245,12 +246,12 @@ def preview(pdir: str, asset_id: str) -> tuple[str | None, str | None]:
     a = resolve(pdir, asset_id)
     src = _source_path(pdir, a)
     if not os.path.isfile(src):
-        return None, "Datei fehlt"
+        return None, tr("File missing")
     out = _preview_path(pdir, asset_id)
     try:
         _render(src, out, os.path.dirname(out))
     except Exception as e:  # noqa: BLE001 - keep unsupported image formats visible to the user
-        return None, "Vorschau nicht möglich (%s): %s" % (type(e).__name__, e)
+        return None, tr("Preview not possible (%s): %s") % (type(e).__name__, e)
     _render_entry(pdir, a, out=out)
     entries = _snapshot_entries(pdir)
     entries[a["id"]] = a

@@ -84,12 +84,12 @@ def _install_hooks():
     old = sys.excepthook
 
     def hook(t, v, tb):
-        error("unbehandelter Fehler", exc=(t, v, tb))
+        error("unhandled error", exc=(t, v, tb))
         old(t, v, tb)
     sys.excepthook = hook
 
     def thook(args):
-        error("unbehandelter Fehler im Thread %s" % (args.thread.name if args.thread else "?"),
+        error("unhandled error in thread %s" % (args.thread.name if args.thread else "?"),
               exc=(args.exc_type, args.exc_value, args.exc_traceback))
     threading.excepthook = thook
 

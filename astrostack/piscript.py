@@ -19,6 +19,7 @@ import time
 
 from . import system
 from .engines.pixinsight import StackError, build_command
+from .i18n import tr
 
 EXTENSIONS = (".js", ".scp")
 DEFAULT_TIMEOUT_S = 30 * 60
@@ -42,21 +43,20 @@ def check(script: str, workdir: str, args: list[str] | None = None) -> tuple[str
     """Skript und Argumente prüfen. → (absoluter Pfad, Argumente, Hinweise)"""
     script = (script or "").strip().strip('"')
     if not script:
-        raise ScriptError("Kein Skript angegeben.")
+        raise ScriptError(tr("No script given."))
     if not os.path.isabs(script):
         script = os.path.join(workdir, script)
     script = os.path.abspath(script)
     if not _inside(script, workdir):
-        raise ScriptError("Das Skript muss im Arbeitsverzeichnis liegen (%s): %s" % (workdir, script))
+        raise ScriptError(tr("The script must be in the working directory (%s): %s") % (workdir, script))
     if os.path.splitext(script)[1].lower() not in EXTENSIONS:
-        raise ScriptError("Nur PixInsight-Skripte (%s) können ausgeführt werden: %s" % (", ".join(EXTENSIONS), script))
+        raise ScriptError(tr("Only PixInsight scripts (%s) can be run: %s") % (", ".join(EXTENSIONS), script))
     if not os.path.isfile(script):
-        raise ScriptError("Skript nicht gefunden: " + script)
+        raise ScriptError(tr("Script not found: ") + script)
     args = [str(a) for a in (args or [])]
     for a in args:
         if "," in a or '"' in a:
-            raise ScriptError("Argumente dürfen kein Komma und kein Anführungszeichen enthalten "
-                              "(PixInsight trennt am Komma): " + a)
+            raise ScriptError(tr("Arguments must not contain commas or quotation marks (PixInsight splits at commas): ") + a)
     notes = []
     if script.lower().endswith(".js"):
         try:
@@ -65,8 +65,7 @@ def check(script: str, workdir: str, args: list[str] | None = None) -> tuple[str
         except OSError:
             first = ""
         if first != "#engine v8":
-            notes.append("Erste Zeile ist nicht „#engine v8“ – PixInsight 1.9.6 führt das Skript dann "
-                         "vermutlich nicht aus.")
+            notes.append(tr("The first line is not “#engine v8” – PixInsight 1.9.6 then probably does not run the script."))
     return script, args, notes
 
 
@@ -74,7 +73,7 @@ def run(exe: str, script: str, args: list[str], workdir: str, log=print, cancel:
         timeout_s: float = DEFAULT_TIMEOUT_S, popen=None) -> dict:
     """PixInsight mit dem Skript starten und auf das Ende warten. → Ergebnis mit Exit-Code und Ausgabe."""
     if not exe or not os.path.isfile(exe):
-        raise ScriptError("PixInsight nicht gefunden: %s" % (exe or "–"))
+        raise ScriptError(tr("PixInsight not found: %s") % (exe or "–"))
     timeout_s = max(10.0, min(float(timeout_s or DEFAULT_TIMEOUT_S), MAX_TIMEOUT_S))
     try:
         cmd = build_command(exe, script, args)
@@ -84,8 +83,8 @@ def run(exe: str, script: str, args: list[str], workdir: str, log=print, cancel:
     os.makedirs(logdir, exist_ok=True)
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     logfile = os.path.join(logdir, "%s_%s.log" % (stamp, os.path.splitext(os.path.basename(script))[0]))
-    log("Starte PixInsight: %s" % os.path.basename(script))
-    log("Kommandozeile: %s" % cmd)
+    log("Starting PixInsight: %s" % os.path.basename(script))
+    log("Command line: %s" % cmd)
 
     popen = popen or _popen
     kw = dict(stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd=system.pixinsight_cwd(exe))
@@ -124,14 +123,14 @@ def run(exe: str, script: str, args: list[str], workdir: str, log=print, cancel:
         elif time.time() - t0 > timeout_s:
             state = "timeout"
         if state != "done":
-            log("PixInsight wird beendet (%s)." % ("abgebrochen" if state == "cancelled" else "Zeitlimit erreicht"))
+            log("PixInsight is being closed (%s)." % (tr("cancelled") if state == "cancelled" else "time limit reached"))
             _kill(proc)
             break
         time.sleep(0.2)
     proc.wait()
     th.join(5)
     code = proc.returncode
-    log("PixInsight beendet nach %.1f s, Code %s." % (time.time() - t0, code))
+    log("PixInsight finished after %.1f s, code %s." % (time.time() - t0, code))
     return dict(script=script, args=args, exit_code=code, state=state, duration_s=round(time.time() - t0, 1),
                 output_lines=lines_total, output_tail=tail[-60:], logfile=logfile, command=cmd)
 

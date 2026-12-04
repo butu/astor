@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 
 import numpy as np
+from .i18n import tr
 
 TEST_DIR = "b2stacker-selbsttest, mit Komma"
 NIGHTS = (("2026-01-10", 273.5), ("2026-01-17", 93.4))
@@ -42,7 +43,7 @@ def _stars(seed, shape=(800, 1200), n=260, fwhm=3.2, bg=1100):
 
 
 BASE = {"EXPOSURE": 120.0, "EXPTIME": 120.0, "GAIN": 120, "OFFSET": 30, "BAYERPAT": "RGGB", "XBINNING": 1,
-        "INSTRUME": "b2stacker Selbsttest", "CCD-TEMP": -10.0, "SET-TEMP": -10.0, "FOCALLEN": 800.0, "XPIXSZ": 3.76,
+        "INSTRUME": "b2stacker self-test", "CCD-TEMP": -10.0, "SET-TEMP": -10.0, "FOCALLEN": 800.0, "XPIXSZ": 3.76,
         "SITELAT": 48.86, "SITELONG": 15.01, "SWCREATE": "N.I.N.A. 3.2.0.9001 (x64)"}
 
 
@@ -50,13 +51,13 @@ def make_dataset(folder: str, log=print) -> str:
     """Lights (2 Nächte, Kamera gedreht), Flats je Stellung, Bias, Darks – alles unter einem Ordner mit Komma."""
     root = os.path.join(folder, TEST_DIR)
     if os.path.isdir(root) and os.listdir(root):
-        log("Testdaten vorhanden: %s" % root)
+        log("Test data present: %s" % root)
         return root
-    log("Lege Testdaten an: %s" % root)
+    log("Creating test data: %s" % root)
     k = 0
     for night, rot in NIGHTS:
         for i in range(4):
-            h = dict(BASE, IMAGETYP="LIGHT", OBJECT="Selbsttest", FILTER="RGB", ROTATOR=rot, RA=150.0, DEC=30.0,
+            h = dict(BASE, IMAGETYP="LIGHT", OBJECT=tr("Self-test"), FILTER="RGB", ROTATOR=rot, RA=150.0, DEC=30.0,
                      **{"DATE-OBS": "%sT20:%02d:00" % (night, 5 * i), "DATE-LOC": "%sT21:%02d:00" % (night, 5 * i)})
             _fits(os.path.join(root, "Lights", night, "Light_Selbsttest_120s_%04d.fits" % k), h, _stars(k))
             k += 1

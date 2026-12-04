@@ -13,6 +13,7 @@ worden war. Deshalb gilt hier:
   bevor gerechnet wird; das nachgebaute PixInsight der Tests prüft genauso streng.
 """
 from __future__ import annotations
+from .i18n import tr
 
 B, I, F, S = "bool", "int", "float", "str"
 
@@ -67,7 +68,7 @@ class WbppParamError(ValueError):
 
     def __init__(self, problems: list[str]):
         self.problems = problems
-        super().__init__("Einstellungen passen nicht zu WBPP: " + "; ".join(problems))
+        super().__init__(tr("Settings do not fit WBPP: ") + "; ".join(problems))
 
 
 def _cast(name: str, value, spec: tuple):
@@ -81,32 +82,32 @@ def _cast(name: str, value, spec: tuple):
         t = str(value).strip().lower()
         if t in ("true", "ja", "1", "an", "on", "yes"):
             return True, None
-        if t in ("false", "nein", "0", "aus", "off", "no"):
+        if t in ("false", "nein", "0", "off", "off", "no"):
             return False, None
-        raise ValueError("%s braucht ja/nein, nicht %r" % (name, value))
+        raise ValueError(tr("%s needs yes/no, not %r") % (name, value))
     if kind == S:
         if isinstance(value, str):
             return value, None
-        raise ValueError("%s braucht einen Text, nicht %r" % (name, value))
+        raise ValueError(tr("%s needs a text, not %r") % (name, value))
     if isinstance(value, bool):
-        raise ValueError("%s braucht eine Zahl, nicht %r" % (name, value))
+        raise ValueError(tr("%s needs a number, not %r") % (name, value))
     if isinstance(value, (int, float)):
         num = float(value)
     else:
         try:
             num = float(str(value).strip().replace(",", "."))
         except ValueError:
-            raise ValueError("%s braucht eine Zahl, nicht %r" % (name, value)) from None
+            raise ValueError(tr("%s needs a number, not %r") % (name, value)) from None
     if num != num:
-        raise ValueError("%s ist keine Zahl" % name)
+        raise ValueError(tr("%s is not a number") % name)
     if kind == I:
         if num != int(num):
-            raise ValueError("%s braucht eine ganze Zahl, nicht %r" % (name, value))
+            raise ValueError(tr("%s needs a whole number, not %r") % (name, value))
         num = int(num)
     note = None
     if lo is not None and num < lo or hi is not None and num > hi:
         c = min(hi, max(lo, num))
-        note = "%s=%s liegt außerhalb %s–%s → %s" % (name, value, lo, hi, c)
+        note = tr("%s=%s is outside %s–%s → %s") % (name, value, lo, hi, c)
         num = c
     return (int(num) if kind == I else float(num)), note
 
@@ -117,7 +118,7 @@ def normalize(params: dict) -> tuple[dict, list[str]]:
     for k, v in (params or {}).items():
         spec = SCHEMA.get(k)
         if spec is None:
-            problems.append("unbekannte Einstellung „%s“" % k)
+            problems.append(tr("unknown setting “%s”") % k)
             continue
         try:
             out[k], note = _cast(k, v, spec)
@@ -139,7 +140,7 @@ def normalize_job(job: dict) -> list[str]:
     for k, arr in (job.get("indexed") or {}).items():
         spec = INDEXED.get(k)
         if spec is None:
-            problems.append("unbekannte Einstellung „%s[]“" % k)
+            problems.append(tr("unknown setting “%s[]”") % k)
             continue
         vals = []
         for i, v in enumerate(arr):
@@ -159,7 +160,7 @@ def normalize_job(job: dict) -> list[str]:
         for k, v in job["drizzle"].items():
             spec = DRIZZLE.get(k)
             if spec is None:
-                problems.append("unbekannte Drizzle-Einstellung „%s“" % k)
+                problems.append(tr("unknown drizzle setting “%s”") % k)
                 continue
             try:
                 d[k], note = _cast("drizzle." + k, v, spec)
@@ -181,7 +182,7 @@ def star_values(values: dict) -> dict:
     out, problems = {}, []
     for k, v in (values or {}).items():
         if k not in STAR_DETECTION:
-            problems.append("unbekannter Wert der Sternerkennung „%s“" % k)
+            problems.append(tr("unknown star detection value “%s”") % k)
             continue
         if v in (None, ""):
             out[k] = None                       # zurück auf Automatik

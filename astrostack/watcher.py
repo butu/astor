@@ -21,6 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 
 from . import gallery
+from .i18n import tr
 
 DEFAULT_INTERVAL = 45.0
 PROBE_TIMEOUT = 2.0          # so lange darf ein Quellordner für die erste Antwort brauchen
@@ -166,7 +167,7 @@ class Watcher:
                     src_changed = True                 # war offline, ist wieder da
                     self._seen[("src", pid, f["path"])] = sig
             if src_changed:
-                core.refresh(pid, reason="neue oder geänderte Dateien")
+                core.refresh(pid, reason=tr("new or changed files"))
                 done.append(("refresh", pid))
             # Projektordner (Galerie)
             pdir = core.ws.project_dir(p["folder"])

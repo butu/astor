@@ -21,6 +21,7 @@ from . import db as dbm
 from . import handover
 from .flow.plan import load_plan
 from .workspace import Workspace, folder_name
+from .i18n import tr
 
 
 def stack_name(run: dict, day: datetime.date | None = None) -> str:
@@ -34,7 +35,7 @@ def display_name(run: dict, day: datetime.date | None = None) -> str:
     """Name in der Stack-Liste: wie der Ergebnisordner, bei Auswahl der besten Frames mit Zusatz – unterscheidbar."""
     name = stack_name(run, day)
     top = run.get("top_percent") or 100
-    return name + (" · beste %g %%" % top if top < 100 else "")
+    return name + (tr(" · best %g %%") % top if top < 100 else "")
 
 
 def _unique_dir(parent: str, name: str) -> str:
@@ -109,26 +110,26 @@ def explain_failure(res: dict, out_dir: str) -> str:
         [c["text"] for c in found if c.get("level") != "error"]
     not_added = res.get("notAdded") or []
     if not_added:
-        parts.append("WBPP hat %d Datei%s nicht angenommen (z. B. %s: %s)." % (
+        parts.append(tr("WBPP did not accept %d file%s (e.g. %s: %s).") % (
             len(not_added), "" if len(not_added) == 1 else "en", os.path.basename(not_added[0].get("path") or ""),
             (not_added[0].get("message") or "").strip()[:160]))
     groups = res.get("groups") or []
     if groups and not any(g.get("mode") == "post" for g in groups):
-        parts.append("WBPP hat keine Light-Gruppe zum Integrieren gebildet.")
+        parts.append(tr("WBPP formed no light group to integrate."))
     parts += causes
     err = (res.get("error") or "").strip()
     if err and err not in parts:
-        parts.append(("Fehler in PixInsight: " + err) if res.get("phase") == "run" else err)
+        parts.append((tr("Error in PixInsight: ") + err) if res.get("phase") == "run" else err)
     if res.get("exit_code") not in (0, None) and not parts:
-        parts.append("PixInsight wurde mit Code %s beendet." % res.get("exit_code"))
+        parts.append(tr("PixInsight exited with code %s.") % res.get("exit_code"))
     if not parts:
-        parts.append("WBPP lief durch, hat aber kein Light-Master geschrieben – Details im WBPP-Protokoll.")
+        parts.append(tr("WBPP finished but wrote no light master – details in the WBPP log."))
     return " ".join(parts)
 
 
 def _keep_diagnostics(pdir: str, name: str, out_dir: str, temp: str) -> str:
     """Protokolle eines fehlgeschlagenen Laufs aufheben (temp/ wird gleich geleert). → Ordnername im Projekt"""
-    folder = _unique_dir(pdir, name + " – fehlgeschlagen")
+    folder = _unique_dir(pdir, name + tr(" – failed"))
     dst = os.path.join(pdir, folder, "protokoll")
     os.makedirs(dst, exist_ok=True)
     logs = os.path.join(out_dir, "logs")
@@ -146,11 +147,11 @@ def stack_project(db: dbm.Database, ws: Workspace, pid: int, pixinsight: str, ru
     """Alle aktiven (oder die gewählten) Läufe des gespeicherten Plans stacken. → Ergebnis je Lauf"""
     plan = load_plan(db, pid)
     if not plan:
-        raise ValueError("Für dieses Projekt gibt es noch keinen Plan.")
+        raise ValueError(tr("This project has no plan yet."))
     proj = db.one("SELECT name, folder FROM projects WHERE id = ?", (pid,))
     runs = [r for r in plan["runs"] if (r["id"] in run_ids if run_ids else r["enabled"])]
     if not runs:
-        raise ValueError("Kein Lauf zum Stacken ausgewählt.")
+        raise ValueError(tr("No run chosen for stacking."))
     pdir = ws.project_dir(proj["folder"])
     os.makedirs(pdir, exist_ok=True)
     results, align_master = [], None
@@ -158,7 +159,7 @@ def stack_project(db: dbm.Database, ws: Workspace, pid: int, pixinsight: str, ru
         if cancel is not None and cancel.is_set():
             break
         if progress:
-            progress(step="Stacken: %s (%d von %d)" % (run["name"], i + 1, len(runs)), done=0, total=0,
+            progress(step=tr("Stacking: %s (%d of %d)") % (run["name"], i + 1, len(runs)), done=0, total=0,
                      detail=dict(run=run["name"], run_index=i + 1, runs=len(runs), ops=[], current="",
                                  lights=run["lights"], logdir=os.path.join(ws.temp, "wbpp", "logs")))
         ws.clear_temp()
@@ -186,7 +187,7 @@ def stack_project(db: dbm.Database, ws: Workspace, pid: int, pixinsight: str, ru
             res = dict(ok=False, error="%s: %s" % (type(e).__name__, e), masters=[])
         masters = _light_master(res.get("masters") or [])
         if res.get("cancelled"):
-            status, error = "cancelled", "abgebrochen"
+            status, error = "cancelled", tr("cancelled")
         elif res.get("ok") and masters:
             status, error = "done", None
         else:
@@ -244,7 +245,7 @@ def delete_stack(db: dbm.Database, ws: Workspace, pid: int, sid: int) -> list[st
     """Stack löschen: nur von b2stacker erzeugte Dateien; fremde Dateien im Stack-Ordner bleiben. → gelöscht"""
     row = db.one("SELECT folder, name, settings_json FROM stacks WHERE id = ? AND project_id = ?", (sid, pid))
     if not row:
-        raise ValueError("Stack nicht gefunden.")
+        raise ValueError(tr("Stack not found."))
     folder = db.value("SELECT folder FROM projects WHERE id = ?", (pid,))
     removed, locked = [], []
     for a in db.query("SELECT id, path FROM assets WHERE stack_id = ? AND owned = 1", (sid,)):
@@ -259,8 +260,7 @@ def delete_stack(db: dbm.Database, ws: Workspace, pid: int, sid: int) -> list[st
         with db.transaction():                               # was schon weg ist, vergessen; der Stack bleibt
             db.execute("DELETE FROM assets WHERE stack_id = ? AND owned = 1 AND id NOT IN (%s)"
                        % ",".join("?" * len(locked)), (sid, *[a["id"] for a in locked]))
-        raise ValueError("Die Datei ist gerade geöffnet und kann nicht gelöscht werden – bitte schließen und erneut "
-                         "versuchen: %s" % locked[0]["path"])
+        raise ValueError(tr("The file is open and cannot be deleted – please close it and try again: %s") % locked[0]["path"])
     imported = bool(json.loads(row["settings_json"] or "{}").get("imported"))
     if row["folder"] and not imported:                       # übernommene Stacks: fremder Ordner, nie anfassen
         sdir = os.path.join(ws.project_dir(folder), row["folder"])
@@ -285,4 +285,4 @@ def set_note(db: dbm.Database, pid: int, sid: int, text: str) -> None:
     with db.transaction():
         cur = db.execute("UPDATE stacks SET note = ? WHERE id = ? AND project_id = ?", (text or "", sid, pid))
         if not cur.rowcount:
-            raise ValueError("Stack nicht gefunden.")
+            raise ValueError(tr("Stack not found."))

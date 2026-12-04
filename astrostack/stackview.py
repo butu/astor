@@ -23,6 +23,7 @@ from scipy import ndimage as ndi
 
 from . import db as dbm
 from . import stackqa
+from .i18n import tr
 
 QUALITY_VERSION = 1          # erhöhen, wenn sich die Messung ändert → ältere Stacks werden neu gemessen
 SMALL_W = 1200               # Breite der linearen Kopie (Vergleich, Vorschau)
@@ -33,12 +34,12 @@ COMPARE_DIR = "compare"
 
 # Kennzahl → (Beschriftung, Einheit, besser: "low" | "high" | None)
 METRICS = [
-    ("fwhm", "Schärfe (FWHM)", "", "low"),
-    ("noise", "Rauschen", "ADU", "low"),
-    ("stars", "Sterne", "", "high"),
-    ("ecc", "Sternform (Exzentrizität)", "", "low"),
-    ("gradient_pct", "Verlauf", "%", "low"),
-    ("snr_bg", "Hintergrund / Rauschen", "", "high"),
+    ("fwhm", "Sharpness (FWHM)", "", "low"),
+    ("noise", "Noise", "ADU", "low"),
+    ("stars", "Stars", "", "high"),
+    ("ecc", "Star shape (eccentricity)", "", "low"),
+    ("gradient_pct", "Gradient", "%", "low"),
+    ("snr_bg", "Background / noise", "", "high"),
 ]
 
 
@@ -137,9 +138,9 @@ def measure(db: dbm.Database, ws, sid: int) -> dict:
     q: dict = dict(version=QUALITY_VERSION, measured_at=dbm.now())
     try:
         if not path:
-            raise StackViewError("Kein Light-Master zu diesem Stack gespeichert.")
+            raise StackViewError(tr("No light master stored for this stack."))
         if not os.path.isfile(path):
-            raise StackViewError("Datei fehlt: " + path)
+            raise StackViewError(tr("File missing: ") + path)
         img = stackqa.load_master(path)
         img = np.nan_to_num(img, nan=0.0, posinf=1.0, neginf=0.0)
         k = stackqa.kpis(img, _pixscale(db, sid))
@@ -161,7 +162,7 @@ def measure(db: dbm.Database, ws, sid: int) -> dict:
     except StackViewError as e:
         q["error"] = str(e)
     except Exception as e:  # noqa: BLE001 – unlesbares Master (z. B. komprimiertes XISF) blockiert nichts
-        q["error"] = "Master unlesbar (%s: %s)" % (type(e).__name__, e)
+        q["error"] = tr("Master unreadable (%s: %s)") % (type(e).__name__, e)
     with db.transaction():
         db.execute("UPDATE stacks SET quality_json = ? WHERE id = ?", (json.dumps(q), sid))
     return q
@@ -292,7 +293,7 @@ def match_linear(b: np.ndarray, a: np.ndarray) -> np.ndarray:
 def _load_small(ws, quality: dict) -> np.ndarray:
     p = os.path.join(stacks_dir(ws), (quality or {}).get("preview", "") + ".npy")
     if not quality or not quality.get("preview") or not os.path.isfile(p):
-        raise StackViewError("Für diesen Stack gibt es noch keine Vorschau (wird gerade berechnet).")
+        raise StackViewError(tr("There is no preview for this stack yet (being calculated)."))
     return np.load(p, allow_pickle=False).astype(np.float32)
 
 
@@ -300,7 +301,7 @@ def compare(db: dbm.Database, ws, pid: int, a: int, b: int) -> dict:
     """Zwei Stacks vergleichen: Werte nebeneinander (besser/schlechter) und zwei ausgerichtete Vorschauen."""
     rows = {r["id"]: r for r in db.query("SELECT * FROM stacks WHERE project_id = ? AND id IN (?, ?)", (pid, a, b))}
     if a == b or a not in rows or b not in rows:
-        raise StackViewError("Bitte zwei verschiedene Stacks dieses Projekts wählen.")
+        raise StackViewError(tr("Please choose two different stacks of this project."))
     qa, qb = (json.loads(rows[x]["quality_json"] or "null") or {} for x in (a, b))
     metrics = []
     for key, label, unit, better in METRICS:
@@ -314,7 +315,7 @@ def compare(db: dbm.Database, ws, pid: int, a: int, b: int) -> dict:
             rel = abs(va - vb) / max(abs(va), abs(vb), 1e-9)
             if rel >= 0.02:                                   # unter 2 % gilt als gleich
                 win = ("a" if va < vb else "b") if better == "low" else ("a" if va > vb else "b")
-        metrics.append(dict(key=key, label=label, unit=unit, a=va, b=vb, better=win, rule=better))
+        metrics.append(dict(key=key, label=tr(label), unit=unit, a=va, b=vb, better=win, rule=better))
     out = dict(a=_stack_brief(rows[a], qa), b=_stack_brief(rows[b], qb), metrics=metrics, images=None, align=None)
     try:
         out.update(_render_pair(ws, a, b, qa, qb))

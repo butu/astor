@@ -19,6 +19,7 @@ import numpy as np
 from .. import previews
 from ..flow.measure import THUMBS
 from ..stackqa import stretch
+from ..i18n import tr
 
 RENDER_VERSION = 1            # erhöhen, wenn sich die gerenderten Pixel ändern
 THUMB_WIDTH = 320
@@ -37,7 +38,7 @@ def _known_file(db, fid: int):
                  "LEFT JOIN frame_metrics m ON m.file_id = f.id "
                  "WHERE f.id = ? AND EXISTS (SELECT 1 FROM project_files pf WHERE pf.file_id = f.id)", (fid,))
     if row is None:
-        raise MediaError("Datei nicht gefunden.")
+        raise MediaError(tr("File not found."))
     return row
 
 
@@ -45,9 +46,9 @@ def _render_thumb(npy: str, width: int) -> bytes:
     try:
         a = np.load(npy, allow_pickle=False)
     except (OSError, ValueError) as e:
-        raise MediaError("Thumbnail unlesbar: %s" % e, 422) from None
+        raise MediaError(tr("Thumbnail unreadable: %s") % e, 422) from None
     if a.ndim != 2 or a.size == 0 or a.dtype.kind not in "fiu":
-        raise MediaError("Thumbnail unlesbar (Form %s)." % (a.shape,), 422)
+        raise MediaError(tr("Thumbnail unreadable (shape %s).") % (a.shape,), 422)
     # float16-Thumbnails laufen bei gesättigten Sternen über (65535 → inf)
     a = np.nan_to_num(a.astype(np.float32), nan=0.0, posinf=65535.0, neginf=0.0)
     if float(a.max()) > 1.0:
@@ -68,10 +69,10 @@ def thumb(ws, db, fid: int) -> tuple[str, str]:
     row = _known_file(db, fid)
     name = row["thumb"]
     if not name or os.path.basename(name) != name:
-        raise MediaError("Für diesen Frame gibt es noch kein Thumbnail (Vermessung läuft oder steht aus).")
+        raise MediaError(tr("There is no thumbnail for this frame yet (measuring is running or pending)."))
     npy = os.path.join(ws.previews, THUMBS, name)
     if not os.path.isfile(npy):
-        raise MediaError("Thumbnail fehlt – wird bei der nächsten Prüfung neu erstellt.")
+        raise MediaError(tr("Thumbnail missing – it is recreated at the next check."))
     version = thumb_version(name)
     out = os.path.join(ws.previews, "thumbs-jpg", version + ".jpg")
     if not os.path.isfile(out):
@@ -88,11 +89,11 @@ def preview(ws, db, fid: int) -> tuple[str, str]:
         if os.path.isfile(pj):
             return pj, os.path.splitext(os.path.basename(pj))[0]
     if row["missing_since"] or not os.path.isfile(row["path"]):
-        raise MediaError("Originaldatei nicht erreichbar: %s" % row["path"])
+        raise MediaError(tr("Original file not reachable: %s") % row["path"])
     try:
         out = previews.frame_preview(row["path"], os.path.join(ws.previews, "frames"))
     except (OSError, ValueError, RuntimeError) as e:
-        raise MediaError("Vorschau nicht möglich: %s" % e, 422) from None
+        raise MediaError(tr("Preview not possible: %s") % e, 422) from None
     return out, os.path.splitext(os.path.basename(out))[0]
 
 
@@ -100,12 +101,12 @@ def full(ws, db, fid: int) -> tuple[str, str]:
     """Volle Auflösung (für starkes Hineinzoomen), einmal gerendert und zwischengespeichert. → (Pfad, Version)"""
     row = _known_file(db, fid)
     if row["missing_since"] or not os.path.isfile(row["path"]):
-        raise MediaError("Originaldatei nicht erreichbar: %s" % row["path"])
+        raise MediaError(tr("Original file not reachable: %s") % row["path"])
     w = db.value("SELECT width FROM files WHERE id = ?", (fid,)) or 8000
     try:
         out = previews.frame_preview(row["path"], os.path.join(ws.previews, "frames-full"), width=int(w))
     except (OSError, ValueError, RuntimeError) as e:
-        raise MediaError("Volle Auflösung nicht möglich: %s" % e, 422) from None
+        raise MediaError(tr("Full resolution not possible: %s") % e, 422) from None
     return out, os.path.splitext(os.path.basename(out))[0]
 
 
@@ -123,9 +124,9 @@ def stars(ws, db, fid: int) -> dict:
         except (OSError, ValueError):
             pass
     if row["missing_since"] or not os.path.isfile(row["path"]):
-        raise MediaError("Originaldatei nicht erreichbar: %s" % row["path"])
+        raise MediaError(tr("Original file not reachable: %s") % row["path"])
     bayer = db.value("SELECT bayer FROM files WHERE id = ?", (fid,))
     try:
         return starmap.frame_stars(row["path"], os.path.join(ws.previews, "stars"), bayer)
     except (OSError, ValueError, RuntimeError) as e:
-        raise MediaError("Sterne nicht erkennbar: %s" % e, 422) from None
+        raise MediaError(tr("Stars not detectable: %s") % e, 422) from None

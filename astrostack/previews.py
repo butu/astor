@@ -20,6 +20,7 @@ from scipy import ndimage as ndi
 
 from . import catalog, fitsmeta, imageio
 from .stackqa import stretch
+from .i18n import tr
 
 # Rendering is RAM/CPU heavy; cache hits never take a slot.
 _RENDER_SLOTS = threading.BoundedSemaphore(2)
@@ -219,7 +220,7 @@ def frame_preview(path: str, cache_dir: str, width: int = 1800) -> str:
         raw = imageio.load(path)
         data, _, _ = _render_jpeg(raw, meta.bayer, width)
         if catalog.file_sig(path) != sig0:
-            raise RuntimeError("Rohbild während des Renderns geändert: %s" % os.path.basename(path))
+            raise RuntimeError(tr("Raw image changed while rendering: %s") % os.path.basename(path))
         _atomic_write(out, data)
     return out
 
@@ -454,7 +455,7 @@ def _record_from_raw(path: str, bayer, raw, sha: str, sig: str, root: str) -> di
             except Exception as e:  # noqa: BLE001 – one broken variant must not stop the analysis
                 errors[variant] = str(e)
         if catalog.file_sig(path) != sig:
-            raise _SourceChanged("Rohbild während der Vorschau-Erzeugung geändert")
+            raise _SourceChanged(tr("Raw image changed while the preview was created"))
         key = _render_key(sha, bayer)
         variants = {}
         for variant, (data, w, h) in rendered.items():
@@ -494,7 +495,7 @@ def cached_media(path: str, analysis_dir: str, variant: str = "screen",
                  preview_cache_dir: str | None = None) -> dict | None:
     """Manifest lookup only: no stat, realpath or render of the original file."""
     if variant not in VARIANTS:
-        raise ValueError("unbekannte Vorschau-Variante: %s" % variant)
+        raise ValueError("unknown preview variant: %s" % variant)
     rec = _lookup(_read_manifest(analysis_dir), path)
     return _media_from_record(rec, cache_root(preview_cache_dir), variant)
 
@@ -510,18 +511,18 @@ def full_prepare(path: str, analysis_dir: str, preview_cache_dir: str | None = N
     try:
         sig = catalog.file_sig(path)
     except OSError as e:
-        raise PreviewError("Original nicht verfügbar: %s" % os.path.basename(path)) from e
+        raise PreviewError(tr("Original not available: %s") % os.path.basename(path)) from e
     try:
         raw = imageio.load(path)
     except Exception as e:  # noqa: BLE001
-        raise PreviewError("Original nicht lesbar: %s (%s)" % (os.path.basename(path), e)) from e
+        raise PreviewError(tr("Original not readable: %s (%s)") % (os.path.basename(path), e)) from e
     if rec and rec.get("file_sig") == sig and rec.get("sha256"):
         sha = rec["sha256"]
     else:
         try:
             sha = catalog.sha256_file(path)
         except OSError as e:
-            raise PreviewError("Original nicht verfügbar: %s" % os.path.basename(path)) from e
+            raise PreviewError(tr("Original not available: %s") % os.path.basename(path)) from e
     bayer = rec.get("bayer") if rec and rec.get("file_sig") == sig else None
     if bayer is None:
         try:
@@ -532,7 +533,7 @@ def full_prepare(path: str, analysis_dir: str, preview_cache_dir: str | None = N
     with _RENDER_SLOTS:
         data, w, h = _render_full_jpeg(raw, bayer)
         if catalog.file_sig(path) != sig:
-            raise PreviewError("Rohbild während der Vorschau-Erzeugung geändert: %s" % os.path.basename(path))
+            raise PreviewError(tr("Raw image changed while the preview was created: %s") % os.path.basename(path))
         rel = _variant_rel(key, "full")
         _atomic_write(os.path.join(root, rel), data)
     mode = "cfa-bilinear-native" if raw.ndim == 2 and bayer and bayer.upper() in imageio._OFFSETS else "native"

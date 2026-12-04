@@ -19,6 +19,7 @@ import time
 import urllib.request
 
 from . import __version__, logbook
+from .i18n import tr
 
 REPO = "butu/b2stacker"
 API = "https://api.github.com/repos/%s/releases/latest" % REPO
@@ -192,10 +193,10 @@ def _download(url: str, dst: str, size: int | None, progress) -> None:
     with open(tmp, "rb") as fh:
         if fh.read(2) != b"MZ":
             os.remove(tmp)
-            raise RuntimeError("Download ist keine Windows-Programmdatei.")
+            raise RuntimeError(tr("The download is not a Windows program file."))
     if size and got != size:
         os.remove(tmp)
-        raise RuntimeError("Download unvollständig (%d von %d Bytes)." % (got, size))
+        raise RuntimeError(tr("Download incomplete (%d of %d bytes).") % (got, size))
     os.replace(tmp, dst)
 
 
@@ -203,19 +204,19 @@ def start_install(quit_fn, busy_fn=lambda: None, downloader=_download) -> dict:
     """Neue Version laden und Austausch anstoßen. quit_fn() beendet b2stacker danach."""
     exe = exe_path()
     if not exe:
-        raise RuntimeError("Aus dem Quellcode gestartet – bitte mit „git pull“ aktualisieren.")
+        raise RuntimeError(tr("Started from source code – please update with “git pull”."))
     if busy_fn():
-        raise RuntimeError("Es läuft gerade ein Auftrag. Bitte warten, bis er fertig ist.")
+        raise RuntimeError(tr("A task is running. Please wait until it has finished."))
     info = check()
     if not info.get("newer") or not info.get("url"):
-        raise RuntimeError("Keine neuere Version gefunden.")
+        raise RuntimeError(tr("No newer version found."))
     if sys.platform == "win32":                 # immer an den festen Ort (installiert oder nicht)
         from . import install as inst
         exe = inst.install_exe()
         os.makedirs(os.path.dirname(exe), exist_ok=True)
     folder = os.path.dirname(exe)
     if not os.access(folder, os.W_OK):
-        raise RuntimeError("Keine Schreibrechte in %s – b2stacker.exe bitte in einen eigenen Ordner legen." % folder)
+        raise RuntimeError(tr("No write permission in %s – please put b2stacker.exe into a folder of its own.") % folder)
     with _LOCK:
         if _STATE["dl"] and _STATE["dl"].get("state") in ("download", "restart"):
             return dict(_STATE["dl"])
@@ -250,7 +251,7 @@ def start_install(quit_fn, busy_fn=lambda: None, downloader=_download) -> dict:
         except Exception as e:  # noqa: BLE001
             with _LOCK:
                 _STATE["dl"].update(state="error", error=str(e)[:300])
-            logbook.error("Update fehlgeschlagen")
+            logbook.error("Update failed")
             try:
                 os.remove(new)
             except OSError:

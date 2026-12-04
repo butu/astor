@@ -10,6 +10,7 @@ import json
 
 from .. import db as dbm
 from ..report import assess as legacy_assess
+from ..i18n import tr
 
 ASSESS_VERSION = 1
 
@@ -39,7 +40,7 @@ def _rows(db: dbm.Database, pid: int) -> tuple[list[dict], list]:
 def assess_project(db: dbm.Database, pid: int, progress=None) -> dict:
     """Lights bewerten und automatische Entscheidungen speichern. → Zähler und Nacht-Tabelle"""
     if progress:
-        progress(step="Frames bewerten")
+        progress(step=tr("Rate frames"))
     rows, unusable = _rows(db, pid)
     filters, ntab = legacy_assess.assess(rows) if rows else ([], [])
     manual = {int(r[0]) for r in db.query(
@@ -54,7 +55,7 @@ def assess_project(db: dbm.Database, pid: int, progress=None) -> dict:
             warns = [t for k, t in r["flags"] if k == "warn"]
             if r["status"] in ("rejected", "suggest"):
                 status = "skip"
-                reason = "; ".join(rejects) or "liegt in einem Ordner für aussortierte Frames"
+                reason = "; ".join(rejects) or tr("lies in a folder for dropped frames")
                 res["skip"] += 1
             else:
                 status, reason = "use", "; ".join(warns)
@@ -64,8 +65,8 @@ def assess_project(db: dbm.Database, pid: int, progress=None) -> dict:
         for r in unusable:
             if int(r["id"]) in manual:
                 continue
-            reason = r["header_error"] or "noch nicht vermessen"
-            _put(db, pid, int(r["id"]), "skip", "nicht verwendbar: " + reason, now)
+            reason = r["header_error"] or tr("not measured yet")
+            _put(db, pid, int(r["id"]), "skip", tr("not usable: ") + reason, now)
     res["nights"] = [dict(n, alt=list(n["alt"])) for n in ntab]
     res["filters"] = filters
     return res
@@ -84,7 +85,7 @@ def decide(db: dbm.Database, pid: int, file_ids: list[int], decision: str, reaso
     """Manuelle Entscheidung: ``use``, ``skip``, ``delete`` (zum Löschen vormerken – löscht nichts) oder ``auto``
     (zurück zur Automatik). → Anzahl geänderter"""
     if decision not in ("use", "skip", "delete", "auto"):
-        raise ValueError("Entscheidung muss use, skip, delete oder auto sein")
+        raise ValueError(tr("Decision must be use, skip, delete or auto"))
     n = 0
     now = dbm.now()
     with db.transaction():
@@ -95,8 +96,8 @@ def decide(db: dbm.Database, pid: int, file_ids: list[int], decision: str, reaso
                 cur = db.execute("DELETE FROM file_status WHERE project_id = ? AND file_id = ? AND origin = 'manual'",
                                  (pid, fid))
             else:
-                text = reason or {"use": "manuell verwendet", "skip": "manuell aussortiert",
-                                  "delete": "zum Löschen vorgemerkt"}[decision]
+                text = reason or {"use": tr("used manually"), "skip": tr("dropped manually"),
+                                  "delete": tr("marked for deletion")}[decision]
                 cur = db.execute(
                     "INSERT INTO file_status (project_id, file_id, status, origin, reason, decided_at) "
                     "VALUES (?, ?, ?, 'manual', ?, ?) ON CONFLICT (project_id, file_id) DO UPDATE SET "

@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 
 from .. import hotpix, logbook, stackqa, staging, steps, system, wbpplog
 from ..fitsmeta import BIAS, DARK, FLAT
+from ..i18n import tr
 
 IMAGE_EXT = (".fits", ".fit", ".fts", ".xisf")
 STAGES = [("calibrated", "calibrate"), ("cosmetized", "cosmetic"), ("debayered", "debayer"),
@@ -30,11 +31,11 @@ STAGES = [("calibrated", "calibrate"), ("cosmetized", "cosmetic"), ("debayered",
 MAX_CMDLINE = 30000
 
 CRASH_CODES = {
-    0xC000041D: "unbehandelte Ausnahme – meist zu wenig Arbeitsspeicher",
-    0xC00000FD: "Stapelüberlauf – meist zu wenig Arbeitsspeicher",
-    0xC0000017: "kein Arbeitsspeicher mehr",
-    0xC0000005: "Speicherzugriffsfehler",
-    0xC0000409: "Programmabbruch",
+    0xC000041D: "unhandled exception – usually too little memory",
+    0xC00000FD: "stack overflow – usually too little memory",
+    0xC0000017: "out of memory",
+    0xC0000005: "access violation",
+    0xC0000409: "program abort",
 }
 
 WBPP_DEFAULTS = {
@@ -72,12 +73,12 @@ def check_wbpp_params(p: dict) -> tuple[dict, list[str]]:
         try:
             v = typ(float(out[k]))
         except (TypeError, ValueError):
-            notes.append("WBPP-Parameter %s=%r ungültig – weggelassen" % (k, out[k]))
+            notes.append(tr("WBPP parameter %s=%r invalid – left out") % (k, out[k]))
             out.pop(k)
             continue
         c = min(hi, max(lo, v))
         if c != v:
-            notes.append("WBPP-Parameter %s=%s außerhalb %s–%s → %s" % (k, out[k], lo, hi, c))
+            notes.append(tr("WBPP parameter %s=%s outside %s–%s → %s") % (k, out[k], lo, hi, c))
         out[k] = ("%g" % c) if typ is float else str(c)
     return out, notes
 
@@ -131,11 +132,11 @@ def pi_path(p: str) -> str:
 def check_item(item: str):
     key, _, val = item.partition("=")
     if "," in item:
-        raise StackError("Pfad enthält ein Komma – das erlaubt PixInsight im Automationsmodus nicht: " + val)
+        raise StackError(tr("Path contains a comma – PixInsight does not allow that in automation mode: ") + val)
     if "=" in val:
-        raise StackError("Pfad enthält ein Gleichheitszeichen – das erlaubt WBPP nicht: " + val)
+        raise StackError(tr("Path contains an equals sign – WBPP does not allow that: ") + val)
     if '"' in item:
-        raise StackError("Pfad enthält Anführungszeichen: " + val)
+        raise StackError(tr("Path contains quotation marks: ") + val)
 
 
 def build_command(exe: str, script: str, items: list[str]) -> str:
@@ -267,8 +268,8 @@ def estimate_max_path(outdir: str, lights: list[str]) -> int:
 def crash_text(code: int) -> str:
     c = code & 0xFFFFFFFF
     if c in CRASH_CODES:
-        return "PixInsight ist abgestürzt (0x%08X: %s)." % (c, CRASH_CODES[c])
-    return "PixInsight beendet mit Code %d." % code
+        return tr("PixInsight crashed (0x%08X: %s).") % (c, tr(CRASH_CODES[c]))
+    return tr("PixInsight exited with code %d.") % code
 
 
 def safe_file(name: str) -> str:
@@ -415,27 +416,26 @@ def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, canc
     os.makedirs(outdir, exist_ok=True)
     n = len(run["lights"])
     if run.get("_retry") or run.get("_lock_retry"):
-        log("=== Lauf %s wird wiederholt: %d Lights ===" % (name, n))
+        log("=== Repeating run %s: %d lights ===" % (name, n))
     else:
-        log("=== Lauf %s: %d Lights ===" % (name, n))
+        log("=== Run %s: %d lights ===" % (name, n))
     missing = [p for p in run["lights"] if not os.path.exists(p)]
     if missing:
-        raise StackError("%d Lights fehlen, z. B. %s" % (len(missing), missing[0]))
+        raise StackError(tr("%d lights missing, e.g. %s") % (len(missing), missing[0]))
     # Platz + RAM + andere PixInsight-Instanzen
     free = system.free_disk_gb(outdir)
     need = run.get("gb") or 0
     if free is not None and free < need:
-        raise StackError("Zu wenig Platz im Arbeitsverzeichnis: %.0f GB nötig, %.0f GB frei." % (need, free))
+        raise StackError(tr("Not enough space in the working directory: %.0f GB needed, %.0f GB free.") % (need, free))
     others = system.pixinsight_processes()
     if others:
-        raise StackError("PixInsight läuft bereits (%d Instanz(en), %s MB). Bitte schließen – zwei Instanzen "
-                         "teilen sich den Arbeitsspeicher und stürzen ab." % (
+        raise StackError(tr("PixInsight is already running (%d instance(s), %s MB). Please close it – two instances share the memory and crash.") % (
                              len(others), "/".join("%.0f" % (o["mem_mb"] or 0) for o in others)))
     fr, tot = system.ram_gb()
     want = min(run.get("ram_gb") or settings.min_free_ram_gb, settings.min_free_ram_gb)
     if fr is not None and fr < want:
-        raise StackError("Nur %.1f GB Arbeitsspeicher frei (mindestens %.0f GB nötig). Andere Programme schließen." % (fr, want))
-    log("  Platz: %s GB frei / ~%.0f GB nötig · RAM: %s GB frei" % (
+        raise StackError(tr("Only %.1f GB of memory free (at least %.0f GB needed). Close other programs.") % (fr, want))
+    log("  Space: %s GB free / ~%.0f GB needed · RAM: %s GB free" % (
         "%.0f" % free if free is not None else "?", need, "%.1f" % fr if fr is not None else "?"))
     # Referenz
     ref = None
@@ -447,11 +447,11 @@ def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, canc
             from .. import project as _project
             ref = _project.latest_output(plan["workdir"], src)
         if not ref:
-            log("  Referenz-Master %s nicht vorhanden – WBPP wählt selbst." % src)
+            log("  Reference master %s not available – WBPP chooses itself." % src)
     elif r.startswith("file:"):
         ref = r[5:]
         if not os.path.exists(ref):
-            raise StackError("Referenzbild nicht gefunden: " + ref)
+            raise StackError(tr("Reference image not found: ") + ref)
     # Kalibrierung (Header-Typ ggf. korrigieren)
     cache = os.path.join(settings.workdir, "cache", "calib_fixed")
     calib = dict(bias=fix_calibration(run.get("bias", []), BIAS, cache),
@@ -459,7 +459,7 @@ def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, canc
                  darkflats=fix_calibration(run.get("darkflats", []), DARK, cache),
                  flats=fix_calibration(run.get("flats", []), FLAT, cache))
     if not calib["flats"]:
-        log("  WARNUNG: keine Flats – Vignettierung und Staub bleiben im Bild.")
+        log("  WARNING: no flats – vignetting and dust stay in the image.")
     run = _cosmetic(plan, run, settings, jobdir, calib, st, log, save, cancel)
     script = settings.wbpp_script
     _preflight_calibration(run, calib, log)
@@ -471,10 +471,10 @@ def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, canc
                           MAX_CMDLINE, log=log,
                           cmd_len=lambda L: len(",".join(wbpp_items(plan, dict(run, lights=L.lights), outdir, L.reference, L.calib))))
     if lay.grouping:
-        log("  Kamera-Stellung wechselt zwischen den Nächten → %d Gruppen mit eigenen Flats:" % len(lay.groups))
+        log("  Camera orientation changes between nights → %d groups with their own flats:" % len(lay.groups))
         for g in lay.groups:
-            log("    Gruppe %s: Nächte %s · %d Lights · Flats %s (%d)" % (g.key, ", ".join(g.nights), len(g.lights),
-                                                                       g.flat_set or "keine", len(g.flats)))
+            log("    Group %s: nights %s · %d lights · flats %s (%d)" % (g.key, ", ".join(g.nights), len(g.lights),
+                                                                       g.flat_set or "none", len(g.flats)))
         run = dict(run, wbpp=dict(run.get("wbpp") or {}, groupingKeywordsEnabled="true", keywords="%s pre" % GROUP_KEYWORD))
         logbook.event("flat_groups", run=name, groups=[dict(key=g.key, nights=g.nights, lights=len(g.lights),
                                                              flats=len(g.flats), flat_set=g.flat_set) for g in lay.groups])
@@ -483,31 +483,29 @@ def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, canc
     log("  " + lay.summary())
     logbook.event("staging", run=name, grouping=lay.grouping, lights=len(lay.lights), **lay.stats)
     if len(lay.lights) != n:                       # Invariante: genau die gewählten Lights
-        raise StackError("Interner Fehler: %d Lights bereitgestellt, %d gewählt." % (len(lay.lights), n))
+        raise StackError(tr("Internal error: %d lights staged, %d chosen.") % (len(lay.lights), n))
     run = dict(run, lights=lay.lights)
     calib, ref = lay.calib, lay.reference
     fixes = []
     items = wbpp_items(plan, run, outdir, ref, calib, notes=fixes)
     for f in fixes:
-        log("  Hinweis: " + f)
+        log("  Note: " + f)
     sd = run.get("star_detection") or {}
     if sd.get("params"):
-        log("  Sternerkennung angepasst (%s): %s" % (sd.get("why", ""), ", ".join(
+        log("  Star detection adjusted (%s): %s" % (sd.get("why", ""), ", ".join(
             "%s=%s" % kv for kv in sd["params"].items())))
     max_path = estimate_max_path(outdir, run["lights"])
     if staging.long_paths_enabled() is False and max_path:
         if max_path > 256:
-            raise StackError("Die Zwischendateien von PixInsight würden Pfade mit ca. %d Zeichen bekommen – Windows erlaubt "
-                             "ohne „lange Pfade“ nur 256. Abhilfe: ein kürzeres Arbeitsverzeichnis wählen (z. B. D:\\b2) "
-                             "oder lange Pfade in Windows aktivieren (einmalig, Administrator: LongPathsEnabled = 1)."
+            raise StackError(tr("PixInsight's intermediate files would get paths of about %d characters – without “long paths” Windows only allows 256. Remedy: choose a shorter working directory (e.g. D:\\b2) or enable long paths in Windows (once, as administrator: LongPathsEnabled = 1).")
                              % max_path)
         if max_path > 236:
-            log("  WARNUNG: längster Zwischenpfad ca. %d von 256 Zeichen – knapp. Kürzeres Arbeitsverzeichnis empfohlen."
+            log("  WARNING: longest intermediate path about %d of 256 characters – tight. A shorter working directory is recommended."
                 % max_path)
     runner = runner_factory()
     t_attempt = time.time()
     cmd = runner.start(script, items)
-    log("  PixInsight gestartet")
+    log("  PixInsight started")
     open(os.path.join(outdir, "command.txt"), "w", encoding="utf-8").write(cmd)
     t0 = time.time()
     timing = steps.load_timing(settings.workdir)
@@ -534,7 +532,7 @@ def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, canc
                 h = wbpplog.hint_text(line, max_path)
                 if h not in st.hints and not line.rstrip().endswith("Problems found before the execution:"):
                     st.hints.append(h)
-                log("    PI (Hinweis): " + line)
+                log("    PI (note): " + line)
             else:
                 log("    PI: " + line)
     while True:
@@ -553,15 +551,15 @@ def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, canc
         st.done, st.total = d, total
         st.eta_s = _eta(st, n, timing)
         st.stage = steps.BY_KEY[key]["title"]
-        st.message = "%s · Lauf läuft seit %s" % (st.stage, _elapsed(time.time() - t0))
+        st.message = "%s · run running since %s" % (st.stage, _elapsed(time.time() - t0))
         save()                                  # alle 3 s: Fortschritt + Restzeit aktuell halten
         last = (key, d)
         if code is not None:
             break
         if cancel.wait(3):
             runner.kill()
-            raise Cancelled("abgebrochen")
-    st.message = "PixInsight beendet – werte Ergebnis aus …"
+            raise Cancelled(tr("cancelled"))
+    st.message = "PixInsight finished – evaluating the result …"
     st.logdir = os.path.join(outdir, "logs")
     save()
     read_lines(final=True)                      # letzte Zeilen nach dem Ende
@@ -574,24 +572,23 @@ def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, canc
         causes = wbpplog.diagnose(outdir)
         st.causes = causes
         errs = [c["text"] for c in causes if c["level"] == "error"]
-        why = errs[0] if errs else (crash_text(code) if code else "PixInsight lief durch, hat aber keinen Master erzeugt.")
+        why = errs[0] if errs else (crash_text(code) if code else tr("PixInsight finished but created no master."))
         logbook.event("stack_diagnosis", run=name, causes=causes)
-        raise StackError("Stacking fehlgeschlagen beim %s: %s" % (steps.BY_KEY.get(st.step, {}).get("title", "Stacken"), why))
+        raise StackError(tr("Stacking failed at %s: %s") % (steps.BY_KEY.get(st.step, {}).get("title", tr("Stacking")), why))
     log("  Master: %s (%s)" % (os.path.basename(master), _elapsed(time.time() - t0)))
     notes = list(orig_run.get("_notes") or [])
     if run.get("_cc_pixinsight"):
         cc = cc_check(outdir)
         logbook.event("cosmetic", run=name, engine="pixinsight", **{k: v for k, v in cc.items() if k != "log"})
         if cc["ok"]:
-            log("  Hotpixel-Korrektur (PixInsight CosmeticCorrection) ausgeführt")
+            log("  Hot pixel correction (PixInsight CosmeticCorrection) done")
         else:
-            log("  WARNUNG: PixInsight hat die Hotpixel-Korrektur nicht ausgeführt (%s) – Stack wird mit "
-                "b2stacker-eigener Hotpixel-Entfernung neu gerechnet." % (
-                    "Parameter nicht übernommen" if cc["applied"] else "Pipeline-Script nicht aktiv"))
-            mark_pi_cosmetic_broken(settings, "Parameter nicht übernommen" if cc["applied"] else "Pipeline-Script nicht aktiv")
+            log("  WARNING: PixInsight did not run the hot pixel correction (%s) – the stack is recalculated with b2stacker's own hot pixel removal." % (
+                    "parameters not applied" if cc["applied"] else "pipeline script not active"))
+            mark_pi_cosmetic_broken(settings, "parameters not applied" if cc["applied"] else "pipeline script not active")
             _discard(master)
             return _one_run(plan, dict(orig_run, _force_cosmetic=True,
-                                       _notes=notes + ["PixInsight-Hotpixel-Korrektur nicht verfügbar – b2stacker-Ersatz verwendet."]),
+                                       _notes=notes + [tr("PixInsight hot pixel correction not available – b2stacker's replacement used.")]),
                             settings, jobdir, masters, finaldir, st, log, save, cancel, runner_factory)
     retry = _check_registration(orig_run, outdir, master, notes, log)
     if retry is not None:
@@ -608,27 +605,26 @@ def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, canc
     save()
     for o in outputs:
         k = o["kpi"]
-        log("  Qualität %s: Rauschen %.2f ADU · FWHM %s · %d Sterne · Exz. %s · Verlauf %.1f %%" % (
+        log("  Quality %s: noise %.2f ADU · FWHM %s · %d stars · ecc. %s · gradient %.1f %%" % (
             o["name"], k["noise"], ('%.2f"' % k["fwhm_as"]) if k.get("fwhm_as") else ("%.2f px" % k["fwhm_px"] if k.get("fwhm_px") else "–"),
             k["stars"], k["ecc"] if k["ecc"] is not None else "–", k["gradient_pct"]))
     st.steps_done.append("quality")
     bad = fwhm_implausible(run.get("star_stats") or orig_run.get("star_stats"), outputs)
     if bad:
-        log("  WARNUNG: " + bad)
+        log("  WARNING: " + bad)
         for o in outputs:
             _discard_file(o["file"])
         _discard(master)
         if not orig_run.get("_lock_retry"):
-            log("  → Neuer Versuch: Hotpixel werden entfernt und die Sternerkennung filtert stärker.")
+            log("  → New attempt: hot pixels are removed and star detection filters more strongly.")
             wb = dict(orig_run.get("wbpp") or {}, hotPixelFilterRadius="2", noiseReductionFilterRadius="2")
             wb.pop("usePipelineBuilderScript", None)
             wb.pop("pipelineBuilderScriptFile", None)
             return _one_run(plan, dict(orig_run, _lock_retry=True, _force_cosmetic=True, wbpp=wb,
-                                       _notes=notes + ["Erster Versuch unplausibel (%s) – neu gerechnet." % bad]),
+                                       _notes=notes + [tr("First attempt implausible (%s) – recalculated.") % bad]),
                             settings, jobdir, masters, finaldir, st, log, save, cancel, runner_factory)
         st.failed_step = "register"
-        raise StackError("Der Stack ist unbrauchbar: %s Vermutlich hat PixInsight an Hotpixeln (Sensor) statt an den "
-                         "Sternen ausgerichtet. Abhilfe: passende Darks wählen, beim Aufnehmen dithern." % bad)
+        raise StackError(tr("The stack is unusable: %s PixInsight probably aligned on hot pixels (sensor) instead of the stars. Remedy: choose matching darks, dither while capturing.") % bad)
     finals = [o["file"] for o in outputs]
     st.finals += finals
     logbook.event("stack_run", project=os.path.basename(plan["workdir"]), run=name, lights=n, hours=run.get("hours"),
@@ -651,7 +647,7 @@ def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, canc
                     shutil.rmtree(full, ignore_errors=True)
         shutil.rmtree(os.path.join(jobdir, "_lights", safe_file(name)), ignore_errors=True)
         shutil.rmtree(os.path.join(jobdir, "_cosmetic", safe_file(name)), ignore_errors=True)
-        log("  Zwischendateien gelöscht")
+        log("  Intermediate files deleted")
     remove_link_tree(os.path.join(jobdir, "_grp", safe_file(name)))
     save()
     return master
@@ -698,7 +694,7 @@ def _preflight_calibration(run: dict, calib: dict, log) -> None:
     """Vor PixInsight prüfen: Roh-Kalibrierbilder unter 3 Stück kann WBPP nicht integrieren (Bericht 0.8 §8)."""
     from .. import fitsmeta
     if not run.get("lights"):
-        raise StackError("Lauf „%s“ hat keine Lights – unter Frames welche aufnehmen oder den Lauf ausschalten."
+        raise StackError(tr("Run “%s” has no lights – include some under Frames or switch the run off.")
                          % run.get("name"))
     sets = [(k, v) for k, v in calib.items() if v]
     for g in run.get("flat_groups") or []:
@@ -714,9 +710,7 @@ def _preflight_calibration(run: dict, calib: dict, log) -> None:
         raw = len(paths) - masters
         if masters == 0 and 0 < raw < MIN_RAW_CALIB:
             name = CALIB_NAMES.get(kind, kind)
-            raise StackError("Nur %d %s-Bild%s – PixInsight braucht mindestens %d Rohbilder, um daraus einen Master zu "
-                             "machen. Ist „%s“ vielleicht schon ein fertiger Master (z. B. aus Astro Pixel Processor)? "
-                             "Unter Stacken → Kalibrierung den Satz ändern oder weitere Bilder hinzufügen." % (
+            raise StackError(tr("Only %d %s image%s – PixInsight needs at least %d raw images to make a master from them. Is “%s” perhaps already a finished master (e.g. from Astro Pixel Processor)? Change the set under Stacking → Calibration or add more images.") % (
                                  raw, name, "" if raw == 1 else "er", MIN_RAW_CALIB, os.path.basename(paths[0])))
 
 
@@ -760,12 +754,12 @@ def _cosmetic(plan, run, settings, jobdir, calib, st, log, save, cancel) -> dict
     if not run.get("_force_cosmetic") and (calib.get("darks") or plan.get("options", {}).get("hot_pixels", True) is False):
         return run
     if not run.get("_force_cosmetic") and pi_cosmetic_broken(settings):
-        log("  Hotpixel-Korrektur in PixInsight hat bei dieser Installation schon versagt → b2stacker-eigene Korrektur")
+        log("  Hot pixel correction in PixInsight already failed on this installation → b2stacker's own correction")
         run = dict(run, _force_cosmetic=True)
     if not run.get("_force_cosmetic"):
         script = cc_builder_script(settings.workdir)
         st.run_steps = steps.stack_steps(run["mode"], run.get("is_osc", True), cosmetic="after")
-        log("  Keine Darks → PixInsight entfernt Hotpixel (CosmeticCorrection, Auto Detect) nach dem Kalibrieren")
+        log("  No darks → PixInsight removes hot pixels (CosmeticCorrection, Auto Detect) after calibration")
         wb = dict(run.get("wbpp") or {}, usePipelineBuilderScript="true", pipelineBuilderScriptFile=pi_path(script))
         wb.setdefault("hotPixelFilterRadius", "2")      # zusätzliche Sicherheit bei der Sternerkennung
         return dict(run, wbpp=wb, _cc_pixinsight=True)
@@ -776,7 +770,7 @@ def _cosmetic(plan, run, settings, jobdir, calib, st, log, save, cancel) -> dict
     _finish_step(st, settings.workdir, len(run["lights"]))
     _set_step(st, "cosmetic", 0, len(fits_l))
     save()
-    log("  Hotpixel werden vor dem Stacken von b2stacker entfernt (%d Lights) …" % len(fits_l))
+    log("  b2stacker removes hot pixels before stacking (%d lights) …" % len(fits_l))
     cache = os.path.join(jobdir, "_cosmetic", safe_file(run["name"]))
     last = [0.0]
 
@@ -791,10 +785,10 @@ def _cosmetic(plan, run, settings, jobdir, calib, st, log, save, cancel) -> dict
                                          workers=max(1, min(4, (os.cpu_count() or 2) // 2)), log=log,
                                          progress=prog, cancel=cancel)
     if cancel.is_set():
-        raise Cancelled("abgebrochen")
+        raise Cancelled(tr("cancelled"))
     if stats:
         px = [s["pixels"] for s in stats]
-        log("  Hotpixel ersetzt: im Mittel %d pro Bild (%d–%d)" % (sum(px) / len(px), min(px), max(px)))
+        log("  Hot pixels replaced: on average %d per image (%d–%d)" % (sum(px) / len(px), min(px), max(px)))
         logbook.event("cosmetic", run=run["name"], frames=len(stats), mean_pixels=round(sum(px) / len(px)),
                       min_pixels=min(px), max_pixels=max(px))
     _finish_step(st, settings.workdir, len(fits_l))
@@ -812,7 +806,7 @@ def _check_registration(run: dict, outdir: str, master: str, notes: list, log) -
     try:
         chk = wbpplog.check_registration(outdir, wbpplog.light_info(run["lights"]))
     except Exception as e:  # noqa: BLE001 – Prüfung darf das Ergebnis nicht gefährden
-        log("  Hinweis: Registrierung nicht geprüft (%s)" % e)
+        log("  Note: registration not checked (%s)" % e)
         return None
     bad = chk["bad"]
     lock = [b for b in bad if b.get("lock")]
@@ -823,38 +817,35 @@ def _check_registration(run: dict, outdir: str, master: str, notes: list, log) -
                             rotation=b.get("rotation")) for b in bad])
     if not bad:
         if chk["frames"]:
-            log("  Registrierung geprüft: alle %d Frames plausibel" % chk["frames"])
+            log("  Registration checked: all %d frames plausible" % chk["frames"])
         return None
     if lock:
-        log("  WARNUNG: %d Bilder aus anderen Nächten/von der anderen Meridianseite liegen „perfekt“ (0,0 px) auf der "
-            "Referenz – PixInsight hat sie an Hotpixeln (Sensor) statt an den Sternen ausgerichtet." % len(lock))
+        log("  WARNING: %d images from other nights/the other pier side lie “perfectly” (0.0 px) on the reference – PixInsight aligned them on hot pixels (sensor) instead of the stars." % len(lock))
         _discard(master)
         if not run.get("_lock_retry"):
-            log("  → Neuer Versuch: Hotpixel werden entfernt und die Sternerkennung filtert stärker.")
+            log("  → New attempt: hot pixels are removed and star detection filters more strongly.")
             wb = dict(run.get("wbpp") or {}, hotPixelFilterRadius="2", noiseReductionFilterRadius="2")
             wb.pop("usePipelineBuilderScript", None)
             wb.pop("pipelineBuilderScriptFile", None)
             return dict(run, _lock_retry=True, _force_cosmetic=True, wbpp=wb,
-                        _notes=notes + ["Erster Versuch an Hotpixeln ausgerichtet – mit Hotpixel-Entfernung neu gerechnet."])
-        raise StackError("PixInsight hat die Bilder auch im zweiten Versuch an Sensor-Mustern statt an den Sternen "
-                         "ausgerichtet (%d Bilder). Der Stack wäre unbrauchbar (Geistersterne). Abhilfe: passende Darks "
-                         "aufnehmen und im Plan wählen, beim Aufnehmen dithern. Details: %s" % (len(lock), chk.get("log")))
+                        _notes=notes + [tr("First attempt aligned on hot pixels – recalculated with hot pixel removal.")])
+        raise StackError(tr("Also in the second attempt PixInsight aligned the images on sensor patterns instead of the stars (%d images). The stack would be unusable (ghost stars). Remedy: capture matching darks and choose them in the plan, dither while capturing. Details: %s") % (len(lock), chk.get("log")))
     for b in bad:
-        log("  WARNUNG: %s falsch registriert (%s)" % (os.path.basename(b["file"]), ", ".join(b["why"])))
+        log("  WARNING: %s registered wrongly (%s)" % (os.path.basename(b["file"]), ", ".join(b["why"])))
     drop = wbpplog.map_to_lights(bad, run["lights"])
     keep = [p for p in run["lights"] if p not in drop]
     if run.get("_retry") or not drop or len(keep) < 3:
-        notes.append("%d Frame(s) möglicherweise falsch registriert – Stack auf Geistersterne prüfen: %s" % (
+        notes.append(tr("%d frame(s) possibly registered wrongly – check the stack for ghost stars: %s") % (
             len(bad), ", ".join(os.path.basename(b["file"]) for b in bad)))
         return None
-    log("  → Diese %d Frame(s) würden Geistersterne erzeugen. Stack wird ohne sie neu gerechnet." % len(drop))
+    log("  → These %d frame(s) would create ghost stars. The stack is recalculated without them." % len(drop))
     _discard(master)
     old_n = len(run["lights"])
     dropped = set(drop)
     fg = []
     for g in run.get("flat_groups") or []:
         fg.append(dict(g, lights=[p for p in g.get("lights", []) if p not in dropped]))
-    notes = notes + ["%d Frame(s) ausgelassen, weil PixInsight sie falsch registriert hat: %s" % (
+    notes = notes + [tr("%d frame(s) left out because PixInsight registered them wrongly: %s") % (
         len(drop), ", ".join(os.path.basename(p) for p in drop))]
     return dict(run, lights=keep, lightCount=len(keep), flat_groups=fg or run.get("flat_groups"),
                 hours=round((run.get("hours") or 0) * len(keep) / old_n, 2) if run.get("hours") else run.get("hours"),
@@ -888,7 +879,7 @@ def fwhm_implausible(stats: dict | None, outputs: list) -> str | None:
         f = (o.get("kpi") or {}).get("fwhm_px")
         if f and f < 0.5 * ref:
             de = lambda x: ("%.1f" % x).replace(".", ",")          # noqa: E731
-            return "Sterne im Stack %s px statt %s px wie in den Einzelbildern (%s)." % (de(f), de(ref), o.get("name", ""))
+            return tr("Stars in the stack %s px instead of %s px as in the single frames (%s).") % (de(f), de(ref), o.get("name", ""))
     return None
 
 
@@ -903,12 +894,12 @@ def _isolate_attempt(outdir: str, log) -> None:
     dst = "%s.versuch-%d" % (outdir, k)
     try:
         os.replace(outdir, dst)
-        log("  Vorheriger Versuch nach %s verschoben" % os.path.basename(dst))
+        log("  Previous attempt moved to %s" % os.path.basename(dst))
     except OSError as e:                         # z. B. Datei noch gesperrt – dann wenigstens den Master verwerfen
         for m in glob.glob(os.path.join(outdir, "master", "masterLight*.xisf")):
             _discard(m)
             break
-        log("  Hinweis: vorheriger Versuch nicht verschoben (%s) – alte Masters verworfen" % e)
+        log("  Note: previous attempt not moved (%s) – old masters discarded" % e)
 
 
 def _set_step(st: Status, key: str, done: int, total: int):

@@ -54,7 +54,7 @@ def test_fixed_url_autostart_only_when_asked(monkeypatch):
     started = []
     monkeypatch.setattr(appclient, "start", lambda *a, **k: started.append(1) or "http://127.0.0.1:9/")
     monkeypatch.delenv("B2_AUTOSTART", raising=False)
-    with pytest.raises(appclient.AppError, match="läuft nicht unter"):
+    with pytest.raises(appclient.AppError, match="not running at"):
         appclient.Client().base()
     assert not started
     monkeypatch.setenv("B2_AUTOSTART", "1")

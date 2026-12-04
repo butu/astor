@@ -15,6 +15,7 @@ from scipy import ndimage as ndi
 
 from . import catalog, imageio
 from . import fitsmeta as fm
+from .i18n import tr
 
 warnings.filterwarnings("ignore")
 
@@ -83,9 +84,9 @@ def _stars(L, bg, noise, maxn=1500):
         sxx = (c * (xx - cx) ** 2).sum() / s
         syy = (c * (yy - cy) ** 2).sum() / s
         sxy = (c * (xx - cx) * (yy - cy)).sum() / s
-        tr = sxx + syy
+        trace = sxx + syy
         det = np.sqrt(max(((sxx - syy) / 2) ** 2 + sxy ** 2, 0))
-        l1, l2 = tr / 2 + det, tr / 2 - det
+        l1, l2 = trace / 2 + det, trace / 2 - det
         if l2 <= 0.1:
             continue
         out.append((y, x, 2.3548 * np.sqrt((l1 + l2) / 2), np.sqrt(1 - l2 / l1), 0.5 * np.arctan2(2 * sxy, sxx - syy)))
@@ -134,18 +135,17 @@ def _measure_raw(meta, raw) -> tuple[dict, np.ndarray]:
     if raw.ndim == 3 and raw.shape[0] == 1:
         raw = raw[0]
     if raw.ndim == 3:   # Farbbild/mehrere Ebenen: kein Rohbild – kann nicht mit Rohbildern kalibriert und gestackt werden
-        raise fm.FrameUnusable("Datei enthält %d Bildebenen (bereits debayert oder bearbeitet?) – gestackt werden nur "
-                               "Rohbilder direkt aus der Kamera" % raw.shape[0])
+        raise fm.FrameUnusable(tr("File contains %d image planes (already debayered or processed?) – only raw images straight from the camera are stacked") % raw.shape[0])
     if raw.ndim != 2 or min(raw.shape) < 16:
-        raise fm.FrameUnusable("Bild zu klein oder kein Einzelbild (%s Pixel) – kein Rohbild?" % "×".join(map(str, raw.shape)))
+        raise fm.FrameUnusable(tr("Image too small or not a single image (%s pixels) – not a raw image?") % "×".join(map(str, raw.shape)))
     sample = raw[::7, ::7]
     if not np.isfinite(sample).any():
-        raise fm.FrameUnusable("Bild enthält keine gültigen Pixelwerte (nur NaN/unendlich)")
+        raise fm.FrameUnusable(tr("Image contains no valid pixel values (only NaN/infinity)"))
     if not np.isfinite(sample).all():
         raw = np.nan_to_num(raw, nan=float(np.nanmedian(sample)), posinf=65535.0, neginf=0.0)
     lo, hi = float(sample.min()), float(sample.max())
     if lo == hi and (lo <= 0 or lo >= 65000):     # schwarzer/weißer Frame (USB-Aussetzer, Kamera-Fehler)
-        raise fm.FrameUnusable("Bild ist leer (alle Pixel haben den Wert %g) – Kamera- oder Übertragungsfehler?" % lo)
+        raise fm.FrameUnusable(tr("Image is empty (all pixels have the value %g) – camera or transfer error?") % lo)
     p001 = float(np.percentile(raw[::7, ::7], 0.01))
     sat = float((raw[::4, ::4] >= 65000).mean())
     ch = imageio.split_cfa(raw, meta.bayer)

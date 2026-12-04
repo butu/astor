@@ -18,6 +18,7 @@ from .. import system
 from ..fmt import dm
 from ..plan import light_stats, star_detection
 from .calib import match_project
+from ..i18n import tr
 
 PLAN_VERSION = 1
 MIN_LIGHTS = 3                 # darunter entfernt keine Rejection Satelliten und Hotpixel
@@ -42,10 +43,10 @@ def _med(vals):
 def rejection_for(n: int) -> tuple[str, str]:
     """Pixel-Rejection passend zur Frameanzahl (wie WBPP 3.1.1 automatisch, aber ausdrücklich gesetzt)."""
     if n <= 6:
-        return "percentile", "%d Frames: Percentile Clipping (für sehr wenige Frames)" % n
+        return "percentile", tr("%d frames: Percentile Clipping (for very few frames)") % n
     if n <= 14:
         return "winsorized", "%d Frames: Winsorized Sigma Clipping" % n
-    return "esd", "%d Frames: Generalized ESD (am genauesten bei vielen Frames)" % n
+    return "esd", tr("%d frames: Generalized ESD (most accurate with many frames)") % n
 
 
 def _lights(db: dbm.Database, ids: list[int]) -> list[dict]:
@@ -99,24 +100,24 @@ def _apply_calib_edits(run: dict, ed: dict, lights: list[dict], lib: dict | None
         if not choice:
             continue
         if choice == "none":
-            n["flats"] = dict(file_ids=[], night=None, reason="von Hand: ohne Flats", quality=None, manual=True,
+            n["flats"] = dict(file_ids=[], night=None, reason=tr("by hand: without flats"), quality=None, manual=True,
                               hints=[])
         elif choice in opts:
             o = opts[choice]
             n["flats"] = dict(file_ids=o["ids"], night=o["night"], manual=True, frames=o["n"],
                               quality=dict(verdict="manual", findings=o.get("findings") or []),
                               hints=[dict(h, level="info") for h in o.get("findings") or []],
-                              reason="von Hand: Flats vom %s (%s, %d Frames)" % (dm(o["night"]), o["filter"] or "–", o["n"]))
+                              reason=tr("by hand: flats from %s (%s, %d frames)") % (dm(o["night"]), o["filter"] or "–", o["n"]))
         elif choice in lib:
             m = lib[choice]
             n["flats"] = dict(file_ids=[], night=m["night"], manual=True, master_path=m["path"], master_id=m["id"],
                               quality=dict(verdict="manual", findings=[]), hints=[],
-                              reason="von Hand: %s" % m["label"])
+                              reason=tr("by hand: %s") % m["label"])
     for kind in ("bias", "darks"):
         if ed.get(kind) == "none":
-            run[kind] = dict(file_ids=[], reason="von Hand: ohne %s" % ("Bias" if kind == "bias" else "Darks"))
-    run["problems"] = [p for p in run["problems"] if not p.startswith("Nacht ")] + [
-        "Nacht %s: %s" % (dm(n["night"]), n["flats"]["reason"]) for n in run["nights"]
+            run[kind] = dict(file_ids=[], reason=tr("by hand: without %s") % ("Bias" if kind == "bias" else "Darks"))
+    run["problems"] = [p for p in run["problems"] if not p.startswith(tr("Night "))] + [
+        tr("Night %s: %s") % (dm(n["night"]), n["flats"]["reason"]) for n in run["nights"]
         if not n["flats"]["file_ids"] and not n["flats"].get("manual")]
 
 
@@ -131,11 +132,11 @@ def best_reference(lights: list[dict]) -> tuple[int | None, str]:
     """Referenzbild: unter den 25 % mit den meisten Sternen der schärfste Frame."""
     cand = [x for x in lights if x["nstars"] and x["fwhm"]]
     if not cand:
-        return None, "keine Messwerte – WBPP wählt selbst"
+        return None, tr("no measurements – WBPP chooses itself")
     cand.sort(key=lambda x: -x["nstars"])
     top = cand[:max(1, len(cand) // 4)]
     best = min(top, key=lambda x: x["fwhm"])
-    return best["id"], "schärfster Frame unter denen mit den meisten Sternen (%d Sterne, FWHM %.2f px)" % (
+    return best["id"], tr("sharpest frame among those with the most stars (%d stars, FWHM %.2f px)") % (
         best["nstars"], best["fwhm"])
 
 
@@ -164,7 +165,7 @@ def build_plan(db: dbm.Database, pid: int, workdir: str, edits: dict | None = No
             lib = library_flat_masters(db, run)
         except Exception:  # noqa: BLE001 – Zusatzangebot, darf den Plan nicht verhindern
             import logging
-            logging.getLogger(__name__).exception("Master-Flats aus der Bibliothek")
+            logging.getLogger(__name__).exception("Master flats from the library")
             lib = {}
         _apply_calib_edits(run, run_edit, lights, lib)
         is_osc = bool(run.get("bayer"))
@@ -181,41 +182,38 @@ def build_plan(db: dbm.Database, pid: int, workdir: str, edits: dict | None = No
         ref_id, ref_why = best_reference(lights)
         auto_ref = ref_id
         if run_edit.get("reference") and run_edit["reference"] in keep:
-            ref_id, ref_why = run_edit["reference"], "von Hand gewählt"
+            ref_id, ref_why = run_edit["reference"], tr("chosen by hand")
         has_darks = bool(run["darks"]["file_ids"])
         fwhm_med = stats["fwhm_med"] if stats else None
         stars_med = stats["nstars_med"] if stats else None
         hot_med = _med([x["hot"] for x in lights])
         rej, rej_why = rejection_for(n)
         s = []                                   # (Schlüssel, Wert, Grund)
-        s.append(("fast_integration", False, "Volle Integration in bester Qualität. WBPP würde Gruppen ab 200 "
-                  "Lights sonst still auf Fast Integration umschalten."))
+        s.append(("fast_integration", False, tr("Full integration in best quality. Otherwise WBPP would silently switch groups of 200 lights or more to fast integration.")))
         s.append(("rejection", rej, rej_why))
-        s.append(("large_scale_rejection", True, "Entfernt Satelliten- und Flugzeugspuren."))
-        s.append(("weighting", "psf_signal", "PSF Signal Weight: Frames mit mehr Signal und schärferen Sternen "
-                  "zählen mehr; Mondnächte werden so automatisch schwächer gewichtet."))
+        s.append(("large_scale_rejection", True, tr("Removes satellite and aircraft trails.")))
+        s.append(("weighting", "psf_signal", tr("PSF Signal Weight: frames with more signal and sharper stars count more; moonlit nights are weighted lower automatically.")))
         ln = len(nights) > 1
-        s.append(("local_normalization", ln, ("%d Nächte mit unterschiedlichem Hintergrund." % len(nights)) if ln
-                  else "Nur eine Nacht – kein Ausgleich nötig."))
+        s.append(("local_normalization", ln, (tr("%d nights with different backgrounds.") % len(nights)) if ln
+                  else tr("Only one night – no balancing needed.")))
         dc = stars_med is None or stars_med >= FEW_STARS
         s.append(("distortion_correction", dc,
-                  "Großes Bildfeld: Sterne am Rand leicht verzerrt." if dc else
-                  "Nur ca. %d Sterne je Frame – zu wenige Stützpunkte für eine Verzerrungskorrektur." % stars_med))
+                  tr("Large field of view: stars slightly distorted at the edge.") if dc else
+                  tr("Only about %d stars per frame – too few anchor points for a distortion correction.") % stars_med))
         cc = (not has_darks) and (hot_med is None or hot_med >= HOT_PIXELS_CC)
         s.append(("cosmetic_correction", cc,
-                  "Keine Darks: Hotpixel werden automatisch erkannt und entfernt (sonst richtet PixInsight "
-                  "an Hotpixeln statt an Sternen aus)." if cc else
-                  ("Darks vorhanden – sie entfernen die Hotpixel." if has_darks else
-                   "Kaum Hotpixel (%d je Frame)." % (hot_med or 0))))
+                  tr("No darks: hot pixels are detected and removed automatically (otherwise PixInsight aligns on hot pixels instead of stars).") if cc else
+                  (tr("Darks available – they remove the hot pixels.") if has_darks else
+                   tr("Hardly any hot pixels (%d per frame).") % (hot_med or 0))))
         driz = bool(fwhm_med and fwhm_med <= DRIZZLE_MAX_SAMPLING)
-        s.append(("drizzle", driz, ("FWHM %.1f px: unterabgetastet, Drizzle 2× holt Details heraus." % fwhm_med)
-                  if driz else ("FWHM %.1f px: ausreichend abgetastet, Drizzle bringt nichts." % fwhm_med)
-                  if fwhm_med else "Keine FWHM-Daten."))
-        s.append(("autocrop", False, "Masters bleiben gleich groß und deckungsgleich; Zuschneiden in der Bearbeitung."))
+        s.append(("drizzle", driz, (tr("FWHM %.1f px: undersampled, drizzle 2× recovers detail.") % fwhm_med)
+                  if driz else (tr("FWHM %.1f px: sampled well enough, drizzle brings nothing.") % fwhm_med)
+                  if fwhm_med else tr("No FWHM data.")))
+        s.append(("autocrop", False, tr("Masters keep the same size and stay aligned; crop during processing.")))
         sd = star_detection(stats)
         s.append(("star_detection", sd["params"] if sd else {},
-                  ("Sternerkennung angepasst: " + sd["why"] + ".") if sd else
-                  "Voreinstellungen von PixInsight passen zu den gemessenen Sternen."))
+                  (tr("Star detection adjusted: ") + sd["why"] + ".") if sd else
+                  tr("PixInsight's defaults fit the measured stars.")))
         settings = []
         for key, value, why in s:
             user = run_edit.get(key, opt_edit.get(key))
@@ -234,11 +232,11 @@ def build_plan(db: dbm.Database, pid: int, workdir: str, edits: dict | None = No
         ram = system.estimate_ram_gb(n, w, h, 3 if mode == "debayer" else 1)
         no_flats = run["nights"] and not any(x["flats"]["file_ids"] or x["flats"].get("manual") for x in run["nights"])
         # einzelne Nächte ohne Flats: Hinweis; gar keine Flats: Lauf bleibt aus, bis man ihn bewusst einschaltet
-        blocking = [p for p in run["problems"] if not p.startswith("Nacht ") or no_flats]
+        blocking = [p for p in run["problems"] if not p.startswith(tr("Night ")) or no_flats]
         enabled = run_edit.get("enabled", n >= MIN_LIGHTS and not blocking)
         why_off = None
         if n < MIN_LIGHTS:
-            why_off = "Nur %d Light%s – mindestens %d nötig." % (n, "" if n == 1 else "s", MIN_LIGHTS)
+            why_off = tr("Only %d light%s – at least %d needed.") % (n, "" if n == 1 else "s", MIN_LIGHTS)
         elif blocking:
             why_off = "; ".join(blocking)
         if enabled:
@@ -280,7 +278,7 @@ def build_plan(db: dbm.Database, pid: int, workdir: str, edits: dict | None = No
             annotate_flat_masters(db, pid, r)
     except Exception:  # noqa: BLE001 – Zusatzinfo, darf den Plan nicht verhindern
         import logging
-        logging.getLogger(__name__).exception("Master-Vorschau")
+        logging.getLogger(__name__).exception("Master preview")
     names = [r["name"] for r in runs]
     for r in runs:                                              # gleicher Filter, andere Einstellungen
         if names.count(r["name"]) > 1:
@@ -289,8 +287,7 @@ def build_plan(db: dbm.Database, pid: int, workdir: str, edits: dict | None = No
     for r in runs:
         r["align_to"] = None if (first is None or r is first) else first["id"]
     if first and len([r for r in runs if r["enabled"]]) > 1:
-        notes.append("Alle Läufe werden auf das Master von %s ausgerichtet – die Ergebnisse liegen pixelgenau "
-                     "übereinander." % first["name"])
+        notes.append(tr("All runs are aligned to the master of %s – the results lie on top of each other to the pixel.") % first["name"])
     free_disk = system.free_disk_gb(workdir)
     try:
         import shutil
@@ -310,7 +307,7 @@ def build_plan(db: dbm.Database, pid: int, workdir: str, edits: dict | None = No
 def update_plan(db: dbm.Database, pid: int, workdir: str, progress=None) -> dict:
     """Plan neu berechnen (mit den gespeicherten Änderungen) und speichern."""
     if progress:
-        progress(step="Plan aktualisieren")
+        progress(step=tr("Update plan"))
     edits = load_edits(db, pid)
     plan = build_plan(db, pid, workdir, edits)
     with db.transaction():
@@ -334,7 +331,7 @@ def _star_edit(old: dict | None, new: dict) -> dict:
     """Von Hand eingegebene Sternerkennungs-Werte prüfen und als Zahlen speichern (leer = zurück auf Automatik)."""
     from ..wbppschema import star_values
     if not isinstance(new, dict):
-        raise ValueError("star_detection: Werte als Objekt erwartet")
+        raise ValueError(tr("star_detection: values expected as an object"))
     out = dict(old or {})
     for k, v in star_values(new).items():
         if v is None:
@@ -359,7 +356,7 @@ def edit_plan(db: dbm.Database, pid: int, workdir: str, options: dict | None = N
         for k, v in items:
             if scope == "options":
                 if k not in known:
-                    raise ValueError("unbekannte Einstellung: %s" % k)
+                    raise ValueError(tr("unknown setting: %s") % k)
                 if k == "star_detection" and v is not None:
                     v = _star_edit(target.get(k), v)
                 if v is None:
@@ -370,12 +367,12 @@ def edit_plan(db: dbm.Database, pid: int, workdir: str, options: dict | None = N
                 run = target.setdefault(k, {})
                 for kk, vv in (v or {}).items():
                     if kk not in known:
-                        raise ValueError("unbekannte Einstellung: %s" % kk)
+                        raise ValueError(tr("unknown setting: %s") % kk)
                     if kk == "star_detection" and vv is not None:
                         vv = _star_edit(run.get(kk), vv)
                     if kk == "flat_ok" and vv is not None and not (
                             isinstance(vv, dict) and all(isinstance(x, str) for x in vv.values())):
-                        raise ValueError("flat_ok: {Nacht: Kennung} erwartet")
+                        raise ValueError(tr("flat_ok: expected {night: key}"))
                     if vv is None:
                         run.pop(kk, None)
                     else:

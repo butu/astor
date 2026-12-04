@@ -36,6 +36,7 @@ from ..core import Core
 from ..settings import Settings
 from ..tasks import sse_format
 from . import media
+from ..i18n import tr
 
 HERE = os.path.dirname(__file__)
 PORT = int(os.environ.get("B2_PORT") or 8775)   # neben der alten App (8765); B2_PORT: Dev-Instanz (dev/start-dev.ps1)
@@ -133,7 +134,7 @@ class WebServer(ThreadingHTTPServer):
         try:
             ls = lan.LanServer(self, port, Handler)
         except OSError as e:
-            self.lan_error = "Port %d ist belegt oder gesperrt (%s)" % (port, e)
+            self.lan_error = tr("Port %d is in use or blocked (%s)") % (port, e)
             logbook.event("lan_failed", port=port, error=str(e))
             return False
         self.lan_server, self.lan_error = ls, None
@@ -191,7 +192,7 @@ def create(port: int = PORT, settings: Settings | None = None, core: Core | None
     if srv is None:
         if own:
             core.close()
-        raise RuntimeError("Kein freier Port ab %d" % port)
+        raise RuntimeError(tr("No free port from %d") % port)
     if refresh:
         startup_chores()
         core.refresh_all()
@@ -237,15 +238,15 @@ def save_settings(srv: WebServer, data: dict) -> dict:
         s = Settings.load()
         for k, v in data.items():
             if k == "mcp_token":
-                raise ValueError("Der MCP-Schlüssel wird nicht über die Einstellungen gesetzt.")
+                raise ValueError(tr("The MCP key is not set through the settings."))
             if not hasattr(s, k):
-                raise ValueError("unbekannte Einstellung: " + k)
+                raise ValueError(tr("unknown setting: ") + k)
             if k == "language" and (v or "") not in ("", "en", "de"):
                 raise ValueError("unknown language: %s" % v)
             v = _site_value(k, v) if k in ("site_lat", "site_lon", "site_elev") else _setting_value(k, getattr(s, k), v)
             setattr(s, k, v)
         if (s.site_lat is None) != (s.site_lon is None):
-            raise ValueError("Für den Ersatz-Standort Breiten- und Längengrad angeben (oder beide leer lassen)")
+            raise ValueError(tr("For the fallback location enter latitude and longitude (or leave both empty)"))
         if s.workdir:
             os.makedirs(s.workdir, exist_ok=True)
         s.save()
@@ -302,7 +303,7 @@ def fix_firewall(srv: WebServer) -> dict:
     from .. import updater
     exe = updater.exe_path()
     if not exe:
-        raise ValueError("Nur in der installierten b2stacker.exe möglich.")
+        raise ValueError(tr("Only possible in the installed b2stacker.exe."))
     port = srv.lan_server.server_address[1] if srv.lan_server is not None else Settings.load().lan_port
     lan.firewall_fix(exe, port)
     logbook.event("lan_firewall_fixed", port=port)
@@ -357,7 +358,7 @@ def restore_backup(srv: WebServer, name: str) -> dict:
     offene Live-Verbindungen enden und die Oberfläche lädt neu (``reset``)."""
     from .. import core as core_mod
     if not isinstance(name, str) or not name:
-        raise ValueError("Bitte eine Sicherung wählen.")
+        raise ValueError(tr("Please choose a backup."))
     with srv.swap_lock:
         old = srv.core
         old.find_backup(name)                     # unbekannt → 400, bevor irgendetwas angehalten wird
@@ -435,7 +436,7 @@ def _int(q: dict, key: str, default: int | None) -> int | None:
     try:
         return int(raw)
     except ValueError:
-        raise ValueError("%s: „%s“ ist keine ganze Zahl" % (key, raw)) from None
+        raise ValueError(tr("%s: “%s” is not a whole number") % (key, raw)) from None
 
 
 def _str(q: dict, key: str, default: str | None = None) -> str | None:
@@ -450,14 +451,14 @@ def _list(b: dict, key: str, required: bool = True) -> list | None:
     if isinstance(v, str):
         v = [v]
     if not isinstance(v, list):
-        raise ValueError("%s: Liste erwartet" % key)
+        raise ValueError(tr("%s: list expected") % key)
     return v
 
 
 def _paths(b: dict, key: str, required: bool = True) -> list[str]:
     v = _list(b, key, required) or []
     if not all(isinstance(x, str) for x in v):
-        raise ValueError("%s: nur Ordnerpfade (Text) erlaubt" % key)
+        raise ValueError(tr("%s: only folder paths (text) allowed") % key)
     return v
 
 
@@ -465,7 +466,7 @@ def _ids(b: dict, key: str) -> list[int]:
     out = []
     for x in _list(b, key):
         if isinstance(x, bool) or not isinstance(x, (int, str)) or not str(x).strip().isdigit():
-            raise ValueError("%s: nur Datei-IDs (Zahlen) erlaubt" % key)
+            raise ValueError(tr("%s: only file IDs (numbers) allowed") % key)
         out.append(int(x))
     return out
 
@@ -473,7 +474,7 @@ def _ids(b: dict, key: str) -> list[int]:
 def _dict(b: dict, key: str) -> dict | None:
     v = b.get(key)
     if v is not None and not isinstance(v, dict):
-        raise ValueError("%s: Objekt erwartet" % key)
+        raise ValueError(tr("%s: object expected") % key)
     return v
 
 
@@ -482,7 +483,7 @@ def _text(b: dict, key: str) -> str:
     if v is None:
         return ""
     if not isinstance(v, str):
-        raise ValueError("%s: Text erwartet" % key)
+        raise ValueError(tr("%s: text expected") % key)
     return v
 
 
@@ -532,7 +533,7 @@ class Handler(BaseHTTPRequestHandler):
             with open(path, "rb") as fh:
                 body = fh.read()
         except OSError:
-            return self._error(404, "Bild nicht gefunden.")
+            return self._error(404, tr("Image not found."))
         self._send(200, body, "image/jpeg", cache=cache, headers={"ETag": etag})
 
     def _host_ok(self) -> bool:
@@ -547,18 +548,18 @@ class Handler(BaseHTTPRequestHandler):
         try:
             n = int(self.headers.get("Content-Length") or 0)
         except ValueError:
-            raise ValueError("Ungültige Länge der Anfrage") from None
+            raise ValueError(tr("Invalid request length")) from None
         if n > MAX_BODY:
-            raise ValueError("Anfrage zu groß")
+            raise ValueError(tr("Request too large"))
         raw = self.rfile.read(n) if n > 0 else b""
         if not raw.strip():
             return {}
         try:
             b = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
-            raise ValueError("Ungültiges JSON in der Anfrage") from None
+            raise ValueError(tr("Invalid JSON in the request")) from None
         if not isinstance(b, dict):
-            raise ValueError("Anfrage muss ein JSON-Objekt sein")
+            raise ValueError(tr("Request must be a JSON object"))
         return b
 
     def _parts(self):
@@ -568,11 +569,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def _guarded(self, fn, *args):
         if self.server.restoring and not (self.command == "POST" and self.path.startswith("/api/backups/restore")):
-            return self._error(503, "Die Datenbank wird gerade wiederhergestellt – bitte einen Moment warten.")
+            return self._error(503, tr("The database is being restored – please wait a moment."))
         try:
             return fn(*args)
         except NotFound as e:
-            return self._error(404, str(e) or "nicht gefunden")
+            return self._error(404, str(e) or tr("not found"))
         except media.MediaError as e:
             return self._error(e.status, str(e))
         except ValueError as e:
@@ -581,7 +582,7 @@ class Handler(BaseHTTPRequestHandler):
             return None
         except Exception as e:  # noqa: BLE001 – Klartext an die Oberfläche, Einzelheiten ins Protokoll
             logbook.error("HTTP %s %s" % (self.command, self.path), kind_detail="http_error")
-            return self._error(500, "Interner Fehler (%s: %s) – Einzelheiten im Protokoll." % (type(e).__name__, e))
+            return self._error(500, tr("Internal error (%s: %s) – details in the log.") % (type(e).__name__, e))
 
     # ---------------------------------------------------------------- GET
     @property
@@ -596,11 +597,12 @@ class Handler(BaseHTTPRequestHandler):
     def _remote_denied(self):
         body = ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
                 "<body style='background:#0b0b0c;color:#fff;font:16px system-ui;padding:24px'>"
-                "<h2>b2stacker</h2><p>Dieses Gerät ist noch nicht gekoppelt. Am Computer in b2stacker unter "
-                "Einstellungen → Handy den QR-Code scannen.</p>").encode("utf-8")
+                "<h2>b2stacker</h2><p>%s</p>" % html.escape(tr(
+                    "This device is not paired yet. On the computer, scan the QR code in b2stacker under "
+                    "Settings → Phone."))).encode("utf-8")
         if (self.headers.get("Accept") or "").startswith("text/html") or self.path in ("/", "/index.html"):
             return self._send(401, body, "text/html; charset=utf-8")
-        return self._error(401, "Dieses Gerät ist nicht gekoppelt – QR-Code in den Einstellungen am Computer scannen.")
+        return self._error(401, tr("This device is not paired – scan the QR code in the settings on the computer."))
 
     def _pair(self, q: dict):
         from . import lan
@@ -614,9 +616,10 @@ class Handler(BaseHTTPRequestHandler):
         body = ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
                 "<meta http-equiv=refresh content='1;url=/'>"
                 "<body style='background:#0b0b0c;color:#fff;font:17px system-ui;padding:24px'>"
-                "<h2 style='color:#8ff0a4'>✓ Gekoppelt</h2><p>b2stacker wird geöffnet …</p>"
-                "<p><a href='/' style='color:#8ab4f8'>Weiter zu b2stacker</a></p>"
-                "<script>location.replace('/')</script>").encode("utf-8")
+                "<h2 style='color:#8ff0a4'>✓ %s</h2><p>%s</p>"
+                "<p><a href='/' style='color:#8ab4f8'>%s</a></p>"
+                "<script>location.replace('/')</script>" % (html.escape(tr("Paired")), html.escape(tr("Opening b2stacker …")),
+                                                            html.escape(tr("Continue to b2stacker")))).encode("utf-8")
         self._send(200, body, "text/html; charset=utf-8",
                    headers={"Set-Cookie": lan.cookie(self.server.lan_key)})
 
@@ -629,14 +632,15 @@ class Handler(BaseHTTPRequestHandler):
                 logbook.event("lan_test", client=self.client_address[0])
                 body = ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
                         "<body style='background:#0b0b0c;color:#fff;font:17px system-ui;padding:24px'>"
-                        "<h2 style='color:#8ff0a4'>✓ Verbindung zu b2stacker klappt</h2><p>Dieses Gerät (%s) erreicht "
-                        "den Computer. Jetzt am Computer unter Einstellungen → Handy den QR-Code scannen.</p>"
-                        % html.escape(self.client_address[0])).encode("utf-8")
+                        "<h2 style='color:#8ff0a4'>✓ %s</h2><p>%s</p>"
+                        % (html.escape(tr("Connection to b2stacker works")), html.escape(tr(
+                            "This device (%s) reaches the computer. Now scan the QR code on the computer under "
+                            "Settings → Phone.") % self.client_address[0]))).encode("utf-8")
                 return self._send(200, body, "text/html; charset=utf-8")
             if not self._remote_ok():
                 return self._remote_denied()
         elif not self._host_ok():
-            return self._error(403, "Zugriff nur von diesem Rechner.")
+            return self._error(403, tr("Access only from this computer."))
         if parts == ["mcp"]:                      # MCP über HTTP: nur POST
             return self._send(405, b"", "text/plain", headers={"Allow": "POST"})
         if parts == ["api", "events"]:
@@ -653,7 +657,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, i18n.script().encode("utf-8"), "application/javascript; charset=utf-8",
                               cache="no-cache")
         if parts[0] != "api":
-            raise NotFound("nicht gefunden")
+            raise NotFound(tr("not found"))
         api = parts[1:]
         if api == ["bootstrap"]:
             return self._json(dict(bootstrap(self.server), remote=self.remote))
@@ -747,7 +751,7 @@ class Handler(BaseHTTPRequestHandler):
                 a, b = self._stack(pid, rest[1]), self._stack(pid, rest[2])
                 path, version = self._file(c.compare_image, pid, a, b, rest[3])
                 return self._image(path, version, immutable=_str(q, "v") == version)
-        raise NotFound("nicht gefunden")
+        raise NotFound(tr("not found"))
 
     @staticmethod
     def _file(fn, *args):
@@ -755,9 +759,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             return fn(*args)
         except FileNotFoundError as e:
-            raise NotFound(str(e) or "Bild nicht gefunden.") from None
+            raise NotFound(str(e) or tr("Image not found.")) from None
         except (OSError, ValueError, RuntimeError) as e:
-            raise media.MediaError("Vorschau nicht möglich: %s" % e, 422) from None
+            raise media.MediaError(tr("Preview not possible: %s") % e, 422) from None
 
     def _project(self, key: str) -> int:
         """Projekt per ID oder Name; unbekannt → 404 (statt 400 aus ``Core``)."""
@@ -769,13 +773,13 @@ class Handler(BaseHTTPRequestHandler):
     def _stack(self, pid: int, raw: str) -> int:
         if not raw.isdigit() or self.core.db.value("SELECT COUNT(*) FROM stacks WHERE id = ? AND project_id = ?",
                                                   (int(raw), pid)) == 0:
-            raise NotFound("Stack nicht gefunden.")
+            raise NotFound(tr("Stack not found."))
         return int(raw)
 
     @staticmethod
     def _fid(raw: str) -> int:
         if not raw.isdigit():
-            raise NotFound("Datei nicht gefunden.")
+            raise NotFound(tr("File not found."))
         return int(raw)
 
     # ---------------------------------------------------------------- POST
@@ -789,20 +793,20 @@ class Handler(BaseHTTPRequestHandler):
             if api is None or (api and api[0] in lan.BLOCKED_POST) or \
                     (len(api) >= 3 and api[0] == "projects" and api[2] in lan.BLOCKED_PROJECT_POST) or \
                     (len(api) >= 5 and api[0] == "projects" and api[4] in lan.BLOCKED_STACK_POST):
-                return self._error(403, "Am Handy nicht möglich – bitte am Computer.")
+                return self._error(403, tr("Not possible on the phone – please use the computer."))
         elif not self._host_ok():
-            return self._error(403, "Zugriff nur von diesem Rechner.")
+            return self._error(403, tr("Access only from this computer."))
         if parts == ["mcp"]:
             return self._mcp_post()
         if self.headers.get("X-Astrostack") != "1":
-            return self._error(403, "Anfrage ohne Kennung abgelehnt.")
+            return self._error(403, tr("Request without identification refused."))
         return self._guarded(self._post, parts)
 
     def _post(self, parts: list[str]):
         c = self.core
         b = self._body()
         if not parts or parts[0] != "api":
-            raise NotFound("nicht gefunden")
+            raise NotFound(tr("not found"))
         api = parts[1:]
         if api == ["projects"]:
             return self._json(c.create_project(_text(b, "name"), _paths(b, "folders", required=False),
@@ -889,7 +893,7 @@ class Handler(BaseHTTPRequestHandler):
         if len(api) == 3 and api[0] == "tasks" and api[2] == "cancel":
             t = c.tasks.cancel(api[1])
             if t is None:
-                raise NotFound("Auftrag nicht gefunden.")
+                raise NotFound(tr("Task not found."))
             return self._json(t.as_dict())
         if len(api) >= 3 and api[0] == "projects":
             pid, rest = self._project(api[1]), api[2:]
@@ -909,35 +913,35 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(c.add_folders(pid, _paths(b, "folders")))
             if len(rest) == 3 and rest[0] == "folders" and rest[2] == "remove":
                 if not rest[1].isdigit():
-                    raise ValueError("Ordner-ID muss eine Zahl sein")
+                    raise ValueError(tr("Folder ID must be a number"))
                 c.remove_folder(pid, int(rest[1]))
                 return self._json({"ok": True})
             if rest == ["refresh"]:
-                return self._json(c.refresh(pid, reason="von Hand").as_dict())
+                return self._json(c.refresh(pid, reason=tr("by hand")).as_dict())
             if rest == ["decide"]:
                 return self._json(c.decide(pid, _ids(b, "file_ids"), _text(b, "decision"), _text(b, "reason")))
             if rest == ["ignore-found-stacks"]:
                 paths = b.get("paths")
                 if not isinstance(paths, list) or not all(isinstance(x, str) for x in paths):
-                    raise ValueError("paths: Liste von Pfaden erforderlich")
+                    raise ValueError(tr("paths: list of paths required"))
                 c.ignore_found_stacks(pid, paths)
                 return self._json({"ok": True})
             if rest == ["import-stacks"]:
                 paths = b.get("paths")
                 if not isinstance(paths, list) or not all(isinstance(x, str) for x in paths):
-                    raise ValueError("paths: Liste von Pfaden erforderlich")
+                    raise ValueError(tr("paths: list of paths required"))
                 return self._json(c.import_stacks(pid, paths))
             if rest == ["delete-frames"]:
                 cnt = b.get("confirm_count")
                 if isinstance(cnt, bool) or not isinstance(cnt, int):
-                    raise ValueError("confirm_count: Zahl erforderlich")
+                    raise ValueError(tr("confirm_count: number required"))
                 return self._json(c.delete_frames(pid, _ids(b, "file_ids"), cnt, b.get("allow_permanent") is True))
             if rest == ["plan"]:
                 return self._json(c.edit_plan(pid, _dict(b, "options"), _dict(b, "runs"), bool(b.get("reset"))))
             if rest == ["stack"]:
                 run_ids = _list(b, "run_ids", required=False) or None
                 if run_ids and not all(isinstance(x, str) for x in run_ids):
-                    raise ValueError("run_ids: nur Lauf-Kennungen (Text) erlaubt")
+                    raise ValueError(tr("run_ids: only run keys (text) allowed"))
                 return self._json(c.stack(pid, run_ids))
             if rest == ["gallery"]:
                 return self._json(c.add_images(pid, _paths(b, "paths")))
@@ -947,7 +951,7 @@ class Handler(BaseHTTPRequestHandler):
             if rest == ["cover"]:
                 aid = b.get("asset_id")
                 if aid is not None and (isinstance(aid, bool) or not str(aid).isdigit()):
-                    raise ValueError("asset_id: Zahl oder null")
+                    raise ValueError(tr("asset_id: number or null"))
                 c.set_cover(pid, int(aid) if aid is not None else None)
                 return self._json({"ok": True})
             if len(rest) == 3 and rest[0] == "stacks" and rest[2] == "open-folder":
@@ -964,7 +968,7 @@ class Handler(BaseHTTPRequestHandler):
                     c.note(pid, sid, _text(b, "text"))
                     return self._json({"ok": True})
                 return self._json({"removed": c.delete_stack(pid, sid)})
-        raise NotFound("nicht gefunden")
+        raise NotFound(tr("not found"))
 
     def _mcp_post(self):
         """MCP über HTTP: Origin und Schlüssel prüfen, JSON-RPC verarbeiten (wie die alte App)."""
@@ -973,8 +977,7 @@ class Handler(BaseHTTPRequestHandler):
             if not mcp_http.origin_ok(self.headers):
                 return self._error(403, "forbidden origin")
             if not mcp_http.authorized(self.headers, mcp_http.ensure_token(Settings.load())):
-                return self._send(401, _json_bytes({"error": "Schlüssel fehlt oder ist falsch (Einstellungen → "
-                                                             "KI-Bedienung)"}),
+                return self._send(401, _json_bytes({"error": "Key missing or wrong (Settings → AI control)"}),
                                   "application/json; charset=utf-8", headers={"WWW-Authenticate": 'Bearer realm="b2stacker"'})
             n = int(self.headers.get("Content-Length") or 0)
             code, body = self.server.mcp_handler().handle_body(self.rfile.read(n) if n > 0 else b"")
@@ -985,7 +988,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             return self._json(body, code)
         except Exception as e:  # noqa: BLE001
-            logbook.error("MCP über HTTP", kind_detail="mcp_http")
+            logbook.error("MCP over HTTP", kind_detail="mcp_http")
             return self._json({"jsonrpc": "2.0", "id": None, "error": {"code": -32603, "message": str(e)}}, 500)
 
     # ---------------------------------------------------------------- Server-Sent Events
@@ -1065,7 +1068,7 @@ def already_running(port: int) -> str | None:
 def main(port: int = PORT, open_browser: bool = True) -> None:
     url = already_running(port)
     if url:
-        print("b2stacker (neue Oberfläche) läuft bereits: " + url, flush=True)
+        print("b2stacker is already running: " + url, flush=True)
         if open_browser:
             webbrowser.open(url)
         return
@@ -1075,7 +1078,7 @@ def main(port: int = PORT, open_browser: bool = True) -> None:
                   pixinsight_ok=os.path.exists(s.pixinsight), frozen=bool(getattr(sys, "frozen", False)),
                   python=sys.version.split()[0], platform=sys.platform)
     srv = create(port, s)
-    print("b2stacker (neue Oberfläche) läuft: " + srv.url + "  (Strg+C beendet das Programm)", flush=True)
+    print("b2stacker is running: " + srv.url + "  (Ctrl+C quits the program)", flush=True)
     if open_browser:
         threading.Timer(0.6, lambda: webbrowser.open(srv.url)).start()
     try:

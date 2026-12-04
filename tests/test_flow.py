@@ -197,7 +197,7 @@ def test_assess_marks_rejected_folder_and_keeps_manual(env):
     st = {os.path.basename(r["path"]): (r["status"], r["origin"], r["reason"]) for r in db.query(
         "SELECT f.path, s.status, s.origin, s.reason FROM file_status s JOIN files f ON f.id = s.file_id")}
     assert st["L_9999.fits"][0] == "skip" and "Ordner" in st["L_9999.fits"][2]
-    assert st["L_0003.fits"][0] == "skip" and "Wolken" in st["L_0003.fits"][2]
+    assert st["L_0003.fits"][0] == "skip" and "clouds" in st["L_0003.fits"][2]
     assert st["L_0000.fits"][:2] == ("use", "auto")
     assert res["skip"] == 2 and res["use"] == 3 and res["nights"] and res["filters"] == ["HaO3"]
     fid = db.value("SELECT id FROM files WHERE path LIKE '%L_0003.fits'")

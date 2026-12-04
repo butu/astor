@@ -10,7 +10,6 @@ dann nicht mehr. Zwei Quellen:
 """
 from __future__ import annotations
 
-import os
 
 import numpy as np
 from scipy import ndimage as ndi
@@ -85,65 +84,3 @@ def estimate_rotation(a: np.ndarray, b: np.ndarray, len_tol: float = 0.01) -> tu
     return ang, round(conf, 2)
 
 
-def fold180(a: float) -> float:
-    """Meridian-Flip ignorieren: Winkel auf -90…90° falten."""
-    return (a + 90) % 180 - 90
-
-
-def night_rotations(rows: list[dict], analysis_dir: str, thumb_name) -> dict:
-    """Je Nacht: gemessene Drehung des Sternfelds gegenüber der ersten Nacht (gefaltet auf ±90°)."""
-    by_night: dict[str, list] = {}
-    for r in rows:
-        if r.get("status") in ("rejected",) or not r.get("night"):
-            continue
-        by_night.setdefault(r["night"], []).append(r)
-    if len(by_night) < 2:
-        return {}
-    reps = {}
-    for night, lst in by_night.items():
-        best = max(lst, key=lambda r: r.get("nstars") or 0)
-        p = os.path.join(analysis_dir, "thumbs", thumb_name(best["path"]))
-        if os.path.exists(p):
-            try:
-                reps[night] = stars_from_thumb(np.load(p))
-            except Exception:  # noqa: BLE001
-                pass
-    nights = sorted(reps)
-    if len(nights) < 2:
-        return {}
-    ref = nights[0]
-    out = {ref: dict(angle=0.0, conf=1.0, ref=ref)}
-    for n in nights[1:]:
-        a, c = estimate_rotation(reps[ref], reps[n])
-        out[n] = dict(angle=round(fold180(a), 2) if a is not None else None, conf=c, ref=ref)
-    return out
-
-
-def group_nights(nights: list[str], header_rot: dict, measured: dict, tol: float = ROT_TOL_DEG) -> list[dict]:
-    """Nächte nach Kamera-Stellung gruppieren. header_rot: {nacht: grad|None}; measured: night_rotations()."""
-    use_header = sum(1 for n in nights if header_rot.get(n) is not None) >= max(2, len(nights) // 2 + 1)
-    groups: list[dict] = []
-    for n in sorted(nights):
-        if use_header and header_rot.get(n) is not None:
-            v, src = header_rot[n], "rotator"
-        elif (measured.get(n) or {}).get("angle") is not None and (measured[n].get("conf") or 0) >= 0.3:
-            v, src = measured[n]["angle"], "sky"
-        else:
-            v, src = None, None
-        g = None
-        if v is not None:
-            for gg in groups:
-                if gg["source"] == src and gg["angle"] is not None:
-                    d = abs((v - gg["angle"] + 180) % 360 - 180) if src == "rotator" else abs(fold180(v - gg["angle"]))
-                    if d <= tol:
-                        g = gg
-                        break
-        elif groups:
-            g = groups[-1]           # unbekannt → zur vorherigen Nacht
-        if g is None:
-            g = dict(nights=[], angle=v, source=src)
-            groups.append(g)
-        g["nights"].append(n)
-    for i, g in enumerate(groups, 1):
-        g["key"] = str(i)
-    return groups

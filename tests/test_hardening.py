@@ -7,7 +7,7 @@ import sys
 import numpy as np
 import pytest
 
-from astrostack import analyze, filters, fitsmeta as fm, plan, project
+from astrostack import analyze, filters, fitsmeta as fm, project
 from astrostack.web import desktop
 from astrostack.settings import LOAD_PROBLEMS, Settings
 
@@ -167,31 +167,6 @@ def _metas(paths):
 class _G:
     def __init__(self, filt, frames, settings):
         self.filter, self.frames, self.settings = filt, [None] * frames, settings
-
-
-def test_run_names_stay_unique_for_same_filter_with_other_settings():
-    a = _G("RGB", 50, ("cam", 100.0, 50.0, "hcg", 1, 6000, 4000))
-    b = _G("RGB", 5, ("cam", 0.0, 50.0, "hcg", 1, 6000, 4000))
-    c = _G("RGB", 3, ("cam", 100.0, 50.0, "hcg", 2, 3000, 2000))
-    d = _G("Ha/OIII", 9, ("cam", 100.0, 50.0, "hcg", 1, 6000, 4000))
-    names = [plan._run_name(g, [a, b, c, d]) for g in (a, b, c, d)]
-    assert names == ["RGB", "RGB (Gain 0)", "RGB (Bin 2, 3000×2000)", "Ha_OIII"]
-    assert len(set(names)) == 4
-
-
-@pytest.mark.parametrize("other,label", [
-    (("cam", 100.0, 50.0, "lcg", 1, 6000, 4000), "RGB (LCG)"),
-    (("cam", 100.0, 50.0, "hcg", 1, 6000, 3000), "RGB (6000×3000)"),
-    (("cam", 100.0, 50.0, "hcg", 1, 5000, 4000), "RGB (5000×4000)"),
-    (("cam", 100.0, 30.0, "hcg", 1, 6000, 4000), "RGB (Offset 30)"),
-    (("cam2", 100.0, 50.0, "hcg", 1, 6000, 4000), "RGB (cam2)"),
-    (("cam", 100.0, 50.0, "Extended Fullwell", 1, 6000, 4000), "RGB (Extended Fullwell)"),
-])
-def test_two_groups_same_filter(other, label):
-    a = _G("RGB", 20, ("cam", 100.0, 50.0, "hcg", 1, 6000, 4000))
-    b = _G("RGB", 4, other)
-    assert [plan._run_name(g, [a, b]) for g in (a, b)] == ["RGB", label]
-    assert plan._run_name(a, [a]) == "RGB"
 
 
 # ------------------------------------------------------------------ Einstellungen

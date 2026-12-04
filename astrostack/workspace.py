@@ -17,6 +17,7 @@ import shutil
 import time
 
 from . import db as dbm
+from .i18n import tr
 
 _BAD = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 _RESERVED = {"con", "prn", "aux", "nul", *("com%d" % i for i in range(1, 10)), *("lpt%d" % i for i in range(1, 10))}
@@ -27,7 +28,7 @@ def folder_name(name: str) -> str:
     n = _BAD.sub("_", (name or "").strip())
     n = re.sub(r"\s+", " ", n).strip(" .")[:80].strip(" .")
     if not n:
-        n = "Projekt"
+        n = tr("Project")
     if n.lower().split(".")[0] in _RESERVED:
         n = "_" + n
     return n
@@ -91,8 +92,7 @@ class Workspace:
             except PermissionError as e:
                 last = e
                 time.sleep(wait_s * (i + 1))
-        raise PermissionError("Der Projektordner kann gerade nicht umbenannt werden – vermutlich ist eine Datei darin "
-                              "geöffnet. Bitte schließen und erneut versuchen. (%s)" % last)
+        raise PermissionError(tr("The project folder cannot be renamed right now – a file in it is probably open. Please close it and try again. (%s)") % last)
 
     def clear_temp(self) -> int:
         """Inhalt von temp/ löschen (vor und nach jedem Stack). → Anzahl entfernter Einträge"""

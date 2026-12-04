@@ -493,7 +493,7 @@ def test_frames_to_check_counted_per_night_and_confirmed(page, app):
     co = app.core
     # die Teststerne sind länglich: alle 3 HaO3-Lights sind auffällig, werden aber verwendet
     auto = [f for f in co.frames(pid)["frames"] if f["filter"] == "HaO3" and f["status"] == "use"]
-    assert len(auto) == 3 and all(f["reason"] == "elongierte Sterne" for f in auto)
+    assert len(auto) == 3 and all(f["reason"] == "elongated stars" for f in auto)
     page.goto(app.url + "#/p/%d/overview" % pid)
     row = page.locator(".rstack", has_text="HaO3").locator(".nrow").first
     expect(row).to_contain_text("3 Frames prüfen", timeout=15000)

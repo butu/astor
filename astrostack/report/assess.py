@@ -1,11 +1,10 @@
 """Bewertung der vermessenen Frames: Nacht-Statistik, Frame-Status, Gewichte, Empfehlungen."""
 from __future__ import annotations
 
-import csv
 import os
-import re
 import statistics as st
 from dataclasses import dataclass
+from ..i18n import tr
 
 
 @dataclass
@@ -29,22 +28,6 @@ def fnum(x):
         return float(x)
     except (TypeError, ValueError):
         return None
-
-
-def load_rows(metrics_csv: str) -> list[dict]:
-    rows = list(csv.DictReader(open(metrics_csv, encoding="utf-8")))
-    for r in rows:
-        for k in NUM:
-            r[k] = fnum(r.get(k))
-        r["excluded"] = r.get("excluded") in ("1", "True", "true")
-        name = os.path.basename(r["path"])
-        r["file"] = name
-        m = re.search(r"(\d{3,5})(?=\.[A-Za-z]+$)", name)
-        r["frame"] = m.group(1) if m else os.path.splitext(name)[0][-12:]
-        r["t"] = r.get("date_obs") or ""
-        r["fwhm_as"] = round(r["fwhm"] * r["pixscale"], 2) if (r["fwhm"] and r["pixscale"]) else None
-    rows.sort(key=lambda r: r["t"])
-    return rows
 
 
 def _med(vals):
@@ -89,17 +72,17 @@ def assess(rows: list[dict], th: FrameThresholds | None = None, overrides: dict 
         flags = []
         if r["path"] in dup_of:
             other = os.path.normpath(dup_of[r["path"]]).split(os.sep)
-            flags.append(("reject", "Duplikat: gleicher Inhalt wie …%s%s" % (os.sep, os.sep.join(other[-3:]))))
+            flags.append(("reject", tr("Duplicate: same content as …%s%s") % (os.sep, os.sep.join(other[-3:]))))
         if r["nstars"] is not None and ns["nstars"] and r["nstars"] < th.clouds_star_ratio * ns["nstars"]:
-            flags.append(("reject", "Wolken/Dunst (wenige Sterne)"))
+            flags.append(("reject", "clouds/haze (few stars)"))
         if r["bg"] is not None and ns["bg"] and r["bg"] > th.bg_ratio * ns["bg"]:
-            flags.append(("reject", "Hintergrund erhöht (Dämmerung/Mond/Licht)"))
+            flags.append(("reject", "raised background (twilight/moon/light)"))
         if r["fwhm"] and fmed[r["filter"]] and r["fwhm"] > th.fwhm_ratio * fmed[r["filter"]]:
-            flags.append(("reject", "unscharf (FWHM)"))
+            flags.append(("reject", "blurry (FWHM)"))
         if r["ecc"] and r["ecc"] > th.ecc_max:
-            flags.append(("warn", "elongierte Sterne"))
+            flags.append(("warn", "elongated stars"))
         if r["temp"] is not None and r["settemp"] is not None and abs(r["temp"] - r["settemp"]) > th.temp_tol:
-            flags.append(("warn", "Sensortemperatur weicht ab (%.1f °C)" % r["temp"]))
+            flags.append(("warn", tr("Sensor temperature deviates (%.1f °C)") % r["temp"]))
         r["flags"] = flags
         if r["excluded"]:
             r["status"] = "rejected"
@@ -113,10 +96,10 @@ def assess(rows: list[dict], th: FrameThresholds | None = None, overrides: dict 
         ov = overrides.get(r["path"])
         if ov == "out":
             r["status"] = "rejected"
-            r["flags"] = flags + [("reject", "manuell ausgeschlossen")]
+            r["flags"] = flags + [("reject", tr("excluded manually"))]
         elif ov == "in" and r["status"] in ("rejected", "suggest"):
             r["status"] = "warn" if flags else "ok"
-            r["flags"] = flags + [("warn", "manuell aufgenommen")]
+            r["flags"] = flags + [("warn", tr("included manually"))]
         r["override"] = ov
         nb = noise_best[r["filter"]]
         r["weight"] = min(1.0, (nb / r["noise"]) ** 2) if (r["noise"] and nb) else 0
@@ -142,21 +125,3 @@ def assess(rows: list[dict], th: FrameThresholds | None = None, overrides: dict 
     return filters, ntab
 
 
-def recommendations(rows, ntab, filters) -> list[str]:
-    rec = []
-    sug = [r for r in rows if r["status"] == "suggest"]
-    if sug:
-        rec.append("%d Frames zum Aussortieren vorgeschlagen (Wolken, Dämmerung oder Unschärfe) – in der Galerie prüfen." % len(sug))
-    for f in filters:
-        nf = [n for n in ntab if n["filter"] == f]
-        eff = sum(n["eff_h"] for n in nf)
-        moon = [n for n in nf if n["moon"]]
-        if moon and eff:
-            share = sum(n["eff_h"] for n in moon) / eff
-            rec.append("%s: Mondnächte %s liefern %.0f %% des effektiven Signals bei %.1f h Belichtung – die Gewichtung regelt das." % (
-                f, ", ".join((n["night"] or "?")[5:] for n in moon), share * 100, sum(n["used_h"] for n in moon)))
-        if nf:
-            best = max(nf, key=lambda n: n["quality"])
-            rec.append("%s: beste Nacht %s (%.1f h, FWHM %s\"). Weitere dunkle Nächte bringen am meisten." % (
-                f, best["night"], best["used_h"], best["fwhm_as"]))
-    return rec

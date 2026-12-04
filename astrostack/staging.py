@@ -22,6 +22,7 @@ import shutil
 import sys
 import tempfile
 from dataclasses import dataclass, field
+from .i18n import tr
 
 GROUP_KEYWORD = "ASFLAT"
 UNSAFE = ',"'                 # trennt bzw. beendet das -r="…"-Argument; '=' ist ab WBPP 1.9 im Wert erlaubt
@@ -125,17 +126,17 @@ class Layout:
         s = self.stats
         staged = s["symlink"] + s["hardlink"] + s["copy"] + s["cached"]
         if not staged:
-            return "Alle Dateien gehen direkt an PixInsight (keine Verknüpfung oder Kopie nötig)."
+            return tr("All files go straight to PixInsight (no link or copy needed).")
         parts = []
         if s["symlink"]:
-            parts.append("%d verknüpft" % s["symlink"])
+            parts.append(tr("%d linked") % s["symlink"])
         if s["hardlink"]:
-            parts.append("%d als Hardlink" % s["hardlink"])
+            parts.append(tr("%d as hard link") % s["hardlink"])
         if s["cached"]:
-            parts.append("%d aus dem Kopie-Cache" % s["cached"])
+            parts.append(tr("%d from the copy cache") % s["cached"])
         if s["copy"]:
-            parts.append("%d kopiert (%.1f GB)" % (s["copy"], s["bytes_copied"] / 1024 ** 3))
-        return "Bereitgestellt: %s; %d direkt." % (", ".join(parts), s["direct"])
+            parts.append(tr("%d copied (%.1f GB)") % (s["copy"], s["bytes_copied"] / 1024 ** 3))
+        return tr("Staged: %s; %d direct.") % (", ".join(parts), s["direct"])
 
 
 def plan_groups(run: dict, lights: list) -> list[Group]:
@@ -194,8 +195,7 @@ class Stager:
                 os.unlink(tmp)
             except OSError:
                 pass
-            raise StagingError("Datei konnte nicht kopiert werden: %s (%s). Ist das Netzlaufwerk erreichbar? Notlösung: "
-                               "Daten auf eine lokale Platte kopieren." % (src, e)) from e
+            raise StagingError(tr("File could not be copied: %s (%s). Is the network drive reachable? Workaround: copy the data to a local disk.") % (src, e)) from e
         self.stats["copy"] += 1
         self.stats["bytes_copied"] += st.st_size
         return dst
@@ -258,7 +258,7 @@ def prepare(run: dict, calib: dict, reference: str | None, jobdir: str, cache_ro
     if run.get("flat_groups") and not grouping:
         n = len([g for g in run.get("flat_groups") or [] if g.get("lights")])
         if n > 1:
-            lay.notes.append("Flat-Gruppen: alle gewählten Lights nutzen denselben Flat-Satz – kein Grouping nötig.")
+            lay.notes.append(tr("Flat groups: all chosen lights use the same flat set – no grouping needed."))
     if len(groups) == 1:                              # nur die Flats der verbleibenden Gruppe
         lay.calib["flats"] = list(groups[0].flats)
     if grouping:
@@ -281,18 +281,17 @@ def prepare(run: dict, calib: dict, reference: str | None, jobdir: str, cache_ro
     # Kommandozeile zu lang: Lights in einen Ordner, der genau die Auswahl enthält (→ ein dir=-Argument)
     if cmd_len and cmd_len(lay) > max_cmdline and not grouping:
         lay.lights = stg.place_set(lay.lights, os.path.join(stg.base, "lights_" + _key(lay.lights)))
-        lay.notes.append("Sehr viele Einzeldateien – Lights über einen eigenen Ordner übergeben.")
+        lay.notes.append(tr("Very many single files – lights passed through a folder of their own."))
     staged = stg.stats["symlink"] + stg.stats["hardlink"] + stg.stats["copy"] + stg.stats["cached"]
     total = len(lay.lights) + sum(len(v or []) for v in lay.calib.values()) + (1 if lay.reference else 0)
     stg.stats["direct"] = max(0, total - staged)
     lay.stats = stg.stats
     if stg.stats["copy"] and not stg.allow_symlinks:
-        lay.notes.append("%d Dateien mussten kopiert werden (%.1f GB). Mit dem Windows-Entwicklermodus "
-                         "(Einstellungen → System → Für Entwickler) verknüpft b2stacker stattdessen – ohne Kopie."
+        lay.notes.append(tr("%d files had to be copied (%.1f GB). With Windows developer mode (Settings → System → For developers) b2stacker links them instead – without a copy.")
                          % (stg.stats["copy"], stg.stats["bytes_copied"] / 1024 ** 3))
     for p in lay.lights + [x for v in lay.calib.values() for x in (v or [])]:
         if pi_unsafe(p):                               # letzte Sicherung vor PixInsight
-            raise StagingError("Pfad mit Sonderzeichen konnte nicht ersetzt werden: " + p)
+            raise StagingError(tr("Path with special characters could not be replaced: ") + p)
     return lay
 
 

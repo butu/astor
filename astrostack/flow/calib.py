@@ -21,6 +21,7 @@ from collections import defaultdict
 from .. import calibcheck
 from .. import db as dbm
 from ..fmt import dm
+from ..i18n import tr
 
 FLAT_WARN_DAYS = 14               # bis 14 Tage Abstand nichts; darüber höchstens ein Hinweis, nie ein Fehler
 DARK_EXP_TOL = 1.0
@@ -40,8 +41,8 @@ def _key(r, cols=SETTINGS) -> tuple:
 
 def _same_settings(a, b) -> list[str]:
     """Unterschiede in Klartext (leer = passt). Unbekannte Werte (None) gelten als passend."""
-    names = dict(setup_id="Kamera/Teleskop", gain="Gain", offset="Offset", readout="Auslesemodus",
-                 binning="Binning", width="Bildgröße", height="Bildgröße")
+    names = dict(setup_id=tr("Camera/telescope"), gain="Gain", offset="Offset", readout="Auslesemodus",
+                 binning="Binning", width=tr("Image size"), height=tr("Image size"))
     diff = []
     for c in SETTINGS:
         va, vb = a[c], b[c]
@@ -129,7 +130,7 @@ def match_project(db: dbm.Database, pid: int, th: calibcheck.Thresholds | None =
         run["darks"] = _pick_simple(calib, "dark", ref, frames)
         for n in run["nights"]:
             if not n["flats"]["file_ids"]:
-                run["problems"].append("Nacht %s: %s" % (dm(n["night"]), n["flats"]["reason"]))
+                run["problems"].append(tr("Night %s: %s") % (dm(n["night"]), n["flats"]["reason"]))
         if not run["bias"]["file_ids"] and not run["darks"]["file_ids"]:
             run["problems"].append(run["bias"]["reason"])
         out.append(run)
@@ -139,7 +140,7 @@ def match_project(db: dbm.Database, pid: int, th: calibcheck.Thresholds | None =
 def _pick_flats(flt, settings, night, ref, flats, th) -> dict:
     exact = flats.get((flt, settings, night))
     if exact:
-        return _flat_choice(exact, "Flats derselben Nacht", th)
+        return _flat_choice(exact, tr("flats of the same night"), th)
     cands = []
     nd = _day(night)
     for (f2, s2, n2), frames in flats.items():
@@ -152,14 +153,14 @@ def _pick_flats(flt, settings, night, ref, flats, th) -> dict:
             cands.append((abs((d2 - nd).days), n2, frames))
     if not cands:
         other = [k for k in flats if k[0] != flt]
-        reason = "keine Flats mit Filter %s" % (ref["filter"] or "–")
+        reason = tr("no flats with filter %s") % (ref["filter"] or "–")
         if any(k[0] == flt for k in flats):
-            reason = "Flats mit Filter %s haben andere Kamera-Einstellungen" % (ref["filter"] or "–")
+            reason = tr("flats with filter %s have different camera settings") % (ref["filter"] or "–")
         elif other:
-            reason += " (andere Filter gibt es, passen aber nicht)"
+            reason += tr(" (other filters exist but do not fit)")
         return dict(file_ids=[], night=None, reason=reason, quality=None)
     days, n2, frames = min(cands, key=lambda c: (c[0], c[1]))
-    ch = _flat_choice(frames, "Flats vom %s (%d Tag%s entfernt)" % (dm(n2), days, "" if days == 1 else "e"), th)
+    ch = _flat_choice(frames, tr("flats from %s (%d day%s away)") % (dm(n2), days, "" if days == 1 else "e"), th)
     ch["days"] = days
     # Abstand ist kein Befund (Feedback 0.13.1: „Ruhe, wenn alles passt“, nichts abhaken müssen). Über
     # FLAT_WARN_DAYS steht nur eine leise Zeile in der Kalibrierung, nie eine Warnung oder ein Knopf.
@@ -174,7 +175,7 @@ def _flat_choice(frames, why, th) -> dict:
     hints = [dict(level=f.get("level"), title=f.get("title"), text=f.get("text")) for f in (q or {}).get("findings") or []
              if f.get("level") in ("warning", "critical")]
     if not usable:
-        reason += " – zu wenige (WBPP braucht mindestens %d)" % MIN_FRAMES
+        reason += tr(" – too few (WBPP needs at least %d)") % MIN_FRAMES
     return dict(file_ids=[f["id"] for f in frames] if usable else [], night=frames[0]["night"], reason=reason,
                 quality=q, frames=len(frames), hints=hints)
 
@@ -206,8 +207,8 @@ def _pick_simple(calib, kind, ref, lights) -> dict:
                  (temp is None or r["ccd_temp"] is None or abs(r["ccd_temp"] - temp) <= DARK_TEMP_TOL)]
     if not cands:
         if kind == "dark":
-            return dict(file_ids=[], reason="keine passenden Darks – wird ohne Darks gestackt")
-        return dict(file_ids=[], reason="keine Bias mit passenden Einstellungen")
+            return dict(file_ids=[], reason=tr("no matching darks – stacking without darks"))
+        return dict(file_ids=[], reason=tr("no bias with matching settings"))
     masters = [r for r in cands if r["is_master"]]
     if masters:
         newest = max(masters, key=lambda r: r["date_obs"] or "")
@@ -217,5 +218,5 @@ def _pick_simple(calib, kind, ref, lights) -> dict:
         by_night[r["night"] or ""].append(r)
     night, frames = max(by_night.items(), key=lambda kv: (len(kv[1]) >= MIN_FRAMES, kv[0]))
     if len(frames) < MIN_FRAMES:
-        return dict(file_ids=[], reason="nur %d %s – WBPP braucht mindestens %d" % (len(frames), name, MIN_FRAMES))
-    return dict(file_ids=[r["id"] for r in frames], reason="%s vom %s, %d Frames" % (name, dm(night), len(frames)))
+        return dict(file_ids=[], reason=tr("only %d %s – WBPP needs at least %d") % (len(frames), name, MIN_FRAMES))
+    return dict(file_ids=[r["id"] for r in frames], reason=tr("%s from %s, %d frames") % (name, dm(night), len(frames)))

@@ -18,6 +18,7 @@ import numpy as np
 
 from .. import db as dbm
 from .headers import meta_from_json
+from ..i18n import tr
 
 MEASURE_VERSION = 1           # erhöhen, wenn sich analyze/calibcheck so ändert, dass alte Messwerte falsch sind
 THUMBS = "thumbs"
@@ -189,7 +190,7 @@ def prepare_fast(db: dbm.Database, ws, pid: int, progress=None, cancel=None, wor
     if not todo:
         return res
     if progress:
-        progress(step="Großansicht vorbereiten", done=0, total=len(todo))
+        progress(step=tr("Prepare large view"), done=0, total=len(todo))
     workers = max(1, int(workers))
     ex = ProcessPoolExecutor(max_workers=workers) if workers > 1 else None
     try:
@@ -225,7 +226,7 @@ def measure_files(db: dbm.Database, ws, pid: int, progress=None, cancel=None, wo
     thumbs_dir = os.path.join(ws.previews, THUMBS)
     os.makedirs(thumbs_dir, exist_ok=True)
     if progress:
-        progress(step="Frames vermessen", done=0, total=len(rows))
+        progress(step=tr("Measure frames"), done=0, total=len(rows))
     items = [(int(r["id"]), r["path"], r["type"], r["meta_json"]) for r in rows]
     workers = max(1, int(workers))
     ex = ProcessPoolExecutor(max_workers=workers) if workers > 1 else None
@@ -235,7 +236,7 @@ def measure_files(db: dbm.Database, ws, pid: int, progress=None, cancel=None, wo
             now = dbm.now()
             with db.transaction():
                 if out is None:
-                    db.execute("UPDATE files SET header_error = ? WHERE id = ?", ("Vermessen: " + (err or "Fehler"), fid))
+                    db.execute("UPDATE files SET header_error = ? WHERE id = ?", (tr("Measuring: ") + (err or tr("Error")), fid))
                     res["errors"] += 1
                 else:
                     res["moved"] += _store(db, thumbs_dir, fid, out, now)

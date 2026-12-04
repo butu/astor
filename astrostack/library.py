@@ -11,6 +11,7 @@ import os
 
 from . import db as dbm
 from .workspace import Workspace
+from .i18n import tr
 
 
 class LibraryError(ValueError):
@@ -20,7 +21,7 @@ class LibraryError(ValueError):
 def _norm_folder(path: str) -> str:
     p = (path or "").strip().strip('"')
     if not p:
-        raise LibraryError("Kein Ordner angegeben.")
+        raise LibraryError(tr("No folder given."))
     p = os.path.abspath(os.path.expanduser(p))
     return p.rstrip("\\/") or p
 
@@ -29,9 +30,9 @@ def create_project(db: dbm.Database, ws: Workspace, name: str, description: str 
                    folders: list[str] | None = None) -> int:
     name = (name or "").strip()
     if not name:
-        raise LibraryError("Bitte einen Projektnamen angeben.")
+        raise LibraryError(tr("Please enter a project name."))
     if db.one("SELECT 1 FROM projects WHERE name = ?", (name,)):
-        raise LibraryError("Ein Projekt mit diesem Namen gibt es schon: " + name)
+        raise LibraryError(tr("A project with this name already exists: ") + name)
     taken = {r[0] for r in db.query("SELECT folder FROM projects")}
     folder = ws.unique_folder(name, taken)
     now = dbm.now()
@@ -68,7 +69,7 @@ def remove_folder(db: dbm.Database, pid: int, folder_id: int) -> None:
     """Quellordner entfernen. Seine Dateien gehören dann nicht mehr zum Projekt; die Dateien selbst bleiben."""
     row = db.one("SELECT path FROM source_folders WHERE id = ? AND project_id = ?", (folder_id, pid))
     if not row:
-        raise LibraryError("Ordner gehört nicht zu diesem Projekt.")
+        raise LibraryError(tr("Folder does not belong to this project."))
     with db.transaction():
         db.execute("DELETE FROM project_files WHERE project_id = ? AND source_folder_id = ?", (pid, folder_id))
         db.execute("DELETE FROM source_folders WHERE id = ?", (folder_id,))
@@ -78,7 +79,7 @@ def remove_folder(db: dbm.Database, pid: int, folder_id: int) -> None:
 def get_project(db: dbm.Database, pid: int):
     row = db.one("SELECT * FROM projects WHERE id = ?", (pid,))
     if not row:
-        raise LibraryError("Projekt nicht gefunden: %s" % pid)
+        raise LibraryError(tr("Project not found: %s") % pid)
     return row
 
 
@@ -92,7 +93,7 @@ def find_project(db: dbm.Database, key) -> int:
         rows = db.query(sql, (k,))
         if len(rows) == 1:
             return int(rows[0][0])
-    raise LibraryError("Projekt nicht gefunden: " + k)
+    raise LibraryError(tr("Project not found: ") + k)
 
 
 def rename_project(db: dbm.Database, ws: Workspace, pid: int, new_name: str) -> str:
@@ -100,12 +101,12 @@ def rename_project(db: dbm.Database, ws: Workspace, pid: int, new_name: str) -> 
     p = get_project(db, pid)
     new_name = (new_name or "").strip()
     if not new_name:
-        raise LibraryError("Bitte einen Projektnamen angeben.")
+        raise LibraryError(tr("Please enter a project name."))
     if new_name == p["name"]:
         return p["folder"]
     other = db.one("SELECT id FROM projects WHERE name = ? AND id != ?", (new_name, pid))
     if other:
-        raise LibraryError("Ein Projekt mit diesem Namen gibt es schon: " + new_name)
+        raise LibraryError(tr("A project with this name already exists: ") + new_name)
     taken = {r[0] for r in db.query("SELECT folder FROM projects WHERE id != ?", (pid,))}
     from .workspace import folder_name
     wanted = folder_name(new_name)

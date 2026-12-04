@@ -5,6 +5,7 @@ Ohne Argumente (Doppelklick) startet die Oberfläche.
 import multiprocessing
 import os
 import sys
+from .i18n import tr
 
 
 def _attach_std_streams():
@@ -91,7 +92,7 @@ def _webview2_version():
                     return winreg.QueryValueEx(h, "pv")[0]
             except OSError:
                 continue
-    raise RuntimeError("nicht gefunden – Ersatz: Edge-App-Fenster")
+    raise RuntimeError("not found – fallback: Edge app window")
 
 
 def selftest() -> int:
@@ -106,7 +107,7 @@ def selftest() -> int:
             print("OK    %-28s %s" % (name, r if r is not None else ""))
         except Exception as e:  # noqa: BLE001
             ok = False
-            print("FEHLER %-27s %s: %s" % (name, type(e).__name__, e))
+            print("ERROR  %-27s %s: %s" % (name, type(e).__name__, e))
     base = os.path.dirname(__file__)
     for rel in ("web/static/index.html", "report/template.html", "report/vendor/chart.umd.js",
                 "pjsr/split.js"):
@@ -119,16 +120,16 @@ def selftest() -> int:
         from .analyze import moon_info
         r = moon_info(SimpleNamespace(date_obs="2026-10-12T20:37:00", site_lat=48.86, site_lon=15.02, site_elev=500))
         if r[0] is None:
-            raise RuntimeError("keine Mond-Daten berechnet")
-        return "%s %% beleuchtet, %s°" % r
-    check("Mond (astropy)", moon)
+            raise RuntimeError("no moon data calculated")
+        return "%s %% illuminated, %s°" % r
+    check("Moon (astropy)", moon)
     if sys.platform == "win32":
         check("tkinter", lambda: __import__("tkinter").TkVersion)
-        check("Programmfenster (pywebview)", lambda: __import__("webview").__name__)
-        check("WebView2-Laufzeit", _webview2_version)
+        check("Program window (pywebview)", lambda: __import__("webview").__name__)
+        check("WebView2 runtime", _webview2_version)
     from .settings import Settings
-    check("Einstellungen", lambda: Settings.path())
-    print("SELBSTTEST " + ("OK" if ok else "FEHLGESCHLAGEN"))
+    check(tr("Settings"), lambda: Settings.path())
+    print("SELFTEST " + ("OK" if ok else "FAILED"))
     return 0 if ok else 1
 
 

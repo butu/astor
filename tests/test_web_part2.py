@@ -446,7 +446,7 @@ def test_mcp_tools_on_core(srv2, tmp_path):
     srv, data = srv2
     h = {"Authorization": "Bearer " + TOKEN}
     st, init, _ = call(srv, "POST", "mcp", {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}, headers=h)
-    assert "Hintergrund" in init["result"]["instructions"]
+    assert "background" in init["result"]["instructions"]
     st, tl, _ = call(srv, "POST", "mcp", {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, headers=h)
     names = {t["name"] for t in tl["result"]["tools"]}
     assert {"status", "list_projects", "project", "frames", "set_frames", "change_plan", "analyze", "create_project",
@@ -469,7 +469,7 @@ def test_mcp_tools_on_core(srv2, tmp_path):
     r, _ = mcp_call(srv, "set_frames", {"project": "vdB 131", "frames": [fr["frames"][0]["name"]], "decision": "out"})
     assert r["changed"] == 1 and r["decision"] == "skip"
     r, err = mcp_call(srv, "set_frames", {"project": "vdB 131", "frames": ["gibt-es-nicht.fits"], "decision": "in"})
-    assert err and "Nichts geändert" in r
+    assert err and "Nothing changed" in r
     run_id = p["runs"][0]["id"]
     r, _ = mcp_call(srv, "change_plan", {"project": "vdB 131", "runs": {run_id: {"local_normalization": True}}})
     assert r["changed"] and "local_normalization" in r["runs"][0]["edited"] or r["runs"][1]["edited"]

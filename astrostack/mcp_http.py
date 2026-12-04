@@ -16,6 +16,7 @@ from __future__ import annotations
 import hmac
 import json
 import secrets
+from .i18n import tr
 
 PATH = "/mcp"
 
@@ -62,7 +63,7 @@ def info(base_url: str, token: str) -> dict:
                                                    "headers": header}}}, indent=2),
         claude_code="claude mcp add --transport http b2stacker %s --header \"Authorization: Bearer %s\"" % (url, token),
         generic=json.dumps({"mcpServers": {"b2stacker": {"type": "http", "url": url, "headers": header}}}, indent=2),
-        note="Nur auf diesem Rechner erreichbar. Den Schlüssel wie ein Passwort behandeln.")
+        note=tr("Only reachable on this computer. Treat the key like a password."))
 
 
 class Handler:
@@ -75,12 +76,12 @@ class Handler:
         try:
             msg = json.loads(raw.decode("utf-8", errors="replace") or "null")
         except ValueError:
-            return 400, self.server._err(None, -32700, "Ungültiges JSON")
+            return 400, self.server._err(None, -32700, "Invalid JSON")
         batch = isinstance(msg, list)
         out = []
         for m in (msg if batch else [msg]):
             if not isinstance(m, dict):
-                out.append(self.server._err(None, -32600, "Ungültige Anfrage"))
+                out.append(self.server._err(None, -32600, "Invalid request"))
                 continue
             r = self.one(m)
             if r is not None:
@@ -94,9 +95,9 @@ class Handler:
             p = m.get("params") or {}
             name, args = p.get("name"), p.get("arguments") or {}
             if name not in self.server.known:
-                return self.server._err(m["id"], -32602, "Unbekanntes Werkzeug: %s" % name)
+                return self.server._err(m["id"], -32602, "Unknown tool: %s" % name)
             if not isinstance(args, dict):
-                return self.server._err(m["id"], -32602, "arguments muss ein Objekt sein")
+                return self.server._err(m["id"], -32602, "arguments must be an object")
             return self.server._ok(m["id"], self.server.call_tool(name, args))
         try:
             return self.server.handle(m)

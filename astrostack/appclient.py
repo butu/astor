@@ -99,7 +99,7 @@ def start(window: bool | None = None, timeout: float = START_TIMEOUT) -> str:
         if url:
             return url
         time.sleep(0.4)
-    raise AppError("b2stacker ließ sich nicht starten (nach %d s keine Antwort). Bitte b2stacker von Hand öffnen."
+    raise AppError("b2stacker could not be started (no answer after %d s). Please open b2stacker by hand."
                    % timeout)
 
 
@@ -117,9 +117,9 @@ class Client:
         if not self.url:
             if os.environ.get("B2_APP_URL") and os.environ.get("B2_AUTOSTART") != "1":
                 # feste Adresse: dort läuft nichts – nicht woanders starten (Dev-Instanz: B2_AUTOSTART=1 + B2_PORT)
-                raise AppError("b2stacker läuft nicht unter %s." % os.environ["B2_APP_URL"])
+                raise AppError("b2stacker is not running at %s." % os.environ["B2_APP_URL"])
             if not self.autostart:
-                raise AppError("b2stacker läuft nicht. Bitte b2stacker öffnen.")
+                raise AppError("b2stacker is not running. Please open b2stacker.")
             self.url = start()
             self.started = True
         return self.url
@@ -141,7 +141,7 @@ class Client:
                 msg = "HTTP %d" % e.code
             raise AppError(msg, e.code) from None
         except urllib.error.URLError as e:
-            raise AppError("Keine Verbindung zu b2stacker (%s)" % e.reason) from None
+            raise AppError("No connection to b2stacker (%s)" % e.reason) from None
         return json.loads(raw or b"null")
 
     def get(self, path: str, **query):

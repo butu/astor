@@ -13,12 +13,13 @@ import json
 import os
 
 from . import db as dbm
+from .i18n import tr
 
 GAP_H = {"files_discovered": 12, "frames_decided": 2, "plan_edited": 2, "stack_done": 0.5, "stack_failed": 0.5,
          "stack_cancelled": 0.5, "assets_added": 6, "folder_added": 1, "stack_deleted": 1}
 TYPE_NAMES = {"light": ("Light", "Lights"), "flat": ("Flat", "Flats"), "bias": ("Bias", "Bias"),
-              "dark": ("Dark", "Darks"), "darkflat": ("Darkflat", "Darkflats"), "unknown": ("andere Datei",
-                                                                                            "andere Dateien")}
+              "dark": ("Dark", "Darks"), "darkflat": ("Darkflat", "Darkflats"), "unknown": ("other file",
+                                                                                            "other files")}
 
 
 def hours(h) -> str:
@@ -31,7 +32,7 @@ def hours(h) -> str:
 
 def _n(n: int, kind: str) -> str:
     one, many = TYPE_NAMES.get(kind, (kind, kind))
-    return "%d %s" % (n, one if n == 1 else many)
+    return "%d %s" % (n, tr(one) if n == 1 else tr(many))
 
 
 def _day(s: str | None) -> str:
@@ -69,7 +70,7 @@ def _merge_discovered(datas: list[dict]) -> dict:
 def _discovered_text(d: dict) -> tuple[str, str, str | None]:
     groups = d.get("groups") or []
     if not groups:                                 # alter Eintrag ohne Einzelheiten
-        return "%d neue Dateien gefunden" % int(d.get("new") or 0), "", None
+        return tr("%d new files found") % int(d.get("new") or 0), "", None
     lights = [g for g in groups if g["type"] == "light"]
     others: dict[str, int] = {}
     for g in groups:
@@ -83,21 +84,21 @@ def _discovered_text(d: dict) -> tuple[str, str, str | None]:
             by_f[g["filter"] or "?"] = by_f.get(g["filter"] or "?", 0) + g["hours"]
         filt = sorted(by_f.items(), key=lambda x: -x[1])
         if len(filt) == 1:
-            title = "%s · %s · %s" % (_n(n, "light").replace("Light", "neue Light", 1) if n != 1 else "1 neues Light",
+            title = "%s · %s · %s" % (tr("%d new lights") % n if n != 1 else tr("1 new light"),
                                       filt[0][0], hours(filt[0][1]))
         else:
-            title = "%s · %s" % (_n(n, "light").replace("Light", "neue Light", 1),
+            title = "%s · %s" % (tr("%d new lights") % n,
                                  ", ".join("%s %s" % (f, hours(h)) for f, h in filt[:4]) +
                                  (" …" if len(filt) > 4 else ""))
         if others:
-            parts.append("dazu " + ", ".join(_n(v, k) for k, v in sorted(others.items(), key=lambda x: -x[1])))
+            parts.append(tr("plus ") + ", ".join(_n(v, k) for k, v in sorted(others.items(), key=lambda x: -x[1])))
     else:
-        title = "Neue Kalibrierdaten: " + ", ".join(_n(v, k) for k, v in sorted(others.items(), key=lambda x: -x[1]))
+        title = tr("New calibration data: ") + ", ".join(_n(v, k) for k, v in sorted(others.items(), key=lambda x: -x[1]))
     nights = sorted({g["night"] for g in (lights or groups) if g.get("night")})
     if len(nights) == 1:
-        parts.insert(0, "Nacht vom " + _day(nights[0]))
+        parts.insert(0, tr("Night of ") + _day(nights[0]))
     elif nights:
-        parts.insert(0, "%d Nächte, %s – %s" % (len(nights), _day(nights[0]), _day(nights[-1])))
+        parts.insert(0, tr("%d nights, %s – %s") % (len(nights), _day(nights[0]), _day(nights[-1])))
     return title, " · ".join(parts), (nights[-1] if nights else None)
 
 
@@ -110,7 +111,7 @@ def _stack_text(evs: list[dict]) -> tuple[str, str]:
     return "Gestackt: " + ", ".join(reversed(runs)), "%d Lights" % lights if lights else ""
 
 
-DECISIONS = {"use": "verwendet", "skip": "aussortiert", "auto": "auf Automatik gesetzt", "delete": "zum Löschen vorgemerkt"}
+DECISIONS = {"use": "used", "skip": "dropped", "auto": "set to automatic", "delete": "marked for deletion"}
 
 
 def describe(kind: str, evs: list[dict]) -> dict:
@@ -125,61 +126,61 @@ def describe(kind: str, evs: list[dict]) -> dict:
         out["title"], out["detail"] = _stack_text(evs)
         out.update(icon="layers", tone="ok", data=dict(stacks=[e["data"] for e in reversed(evs)]))
     elif kind == "stack_failed":
-        out.update(title="Stacken fehlgeschlagen: %s" % ", ".join(e["data"].get("run") or "?" for e in evs),
+        out.update(title=tr("Stacking failed: %s") % ", ".join(e["data"].get("run") or "?" for e in evs),
                    detail=d.get("error") or "", icon="warn", tone="err")
     elif kind == "stack_cancelled":
-        out.update(title="Stacken abgebrochen: %s" % ", ".join(e["data"].get("run") or "?" for e in evs),
+        out.update(title=tr("Stacking cancelled: %s") % ", ".join(e["data"].get("run") or "?" for e in evs),
                    icon="unavail", tone="warn")
     elif kind == "stack_deleted":
-        out.update(title="Stack gelöscht" if len(evs) == 1 else "%d Stacks gelöscht" % len(evs), icon="close",
+        out.update(title=tr("Stack deleted") if len(evs) == 1 else tr("%d stacks deleted") % len(evs), icon="close",
                    detail=", ".join(e["data"].get("name") or "" for e in evs if e["data"].get("name")))
     elif kind == "frames_decided":
         by: dict[str, int] = {}
         for e in evs:
             by[e["data"].get("decision")] = by.get(e["data"].get("decision"), 0) + int(e["data"].get("n") or 0)
-        out.update(title="Frames von Hand: " + ", ".join("%d %s" % (n, DECISIONS.get(k, k)) for k, n in by.items()),
+        out.update(title=tr("Frames by hand: ") + ", ".join("%d %s" % (n, tr(DECISIONS[k]) if k in DECISIONS else k) for k, n in by.items()),
                    icon="hand")
     elif kind == "plan_edited":
         # Einzelheiten (alt → neu) in zeitlicher Reihenfolge; ältere Einträge (vor 0.14) haben keine
         changes = [c for e in reversed(evs) for c in e["data"].get("changes") or []]
         n = len(changes) or len(evs)
-        out.update(title="Plan angepasst" + (" (%d Änderungen)" % n if n > 1 else ""), icon="sliders",
+        out.update(title=tr("Plan adjusted") + (tr(" (%d changes)") % n if n > 1 else ""), icon="sliders",
                    data=dict(changes=changes, reset=any(e["data"].get("reset") for e in evs)))
     elif kind == "project_created":
-        out.update(title="Projekt angelegt", icon="plus", tone="ok")
+        out.update(title=tr("Project created"), icon="plus", tone="ok")
     elif kind == "project_renamed":
-        out.update(title="Umbenannt: %s → %s" % (d.get("old"), d.get("new")), icon="edit")
+        out.update(title=tr("Renamed: %s → %s") % (d.get("old"), d.get("new")), icon="edit")
     elif kind == "folder_added":
         paths = [e["data"].get("path") or "" for e in evs]
-        out.update(title="Ordner hinzugefügt" if len(paths) == 1 else "%d Ordner hinzugefügt" % len(paths),
+        out.update(title=tr("Folder added") if len(paths) == 1 else tr("%d folders added") % len(paths),
                    detail=" · ".join(reversed(paths))[:400], icon="folder-new")
     elif kind == "folder_removed":
-        out.update(title="Ordner entfernt", detail=d.get("path") or "", icon="folder")
+        out.update(title=tr("Folder removed"), detail=d.get("path") or "", icon="folder")
     elif kind == "assets_added":
         n = sum(int(e["data"].get("n") or 0) for e in evs)
         watcher = all(e["data"].get("origin") == "watcher" for e in evs)
-        out.update(title="%d %s in der Galerie" % (n, "Bild" if n == 1 else "Bilder"),
-                   detail="im Projektordner gefunden" if watcher else
+        out.update(title=tr("%d %s in the gallery") % (n, tr("image") if n == 1 else tr("images")),
+                   detail=tr("found in the project folder") if watcher else
                    ", ".join(x for e in evs for x in e["data"].get("names") or [])[:300], icon="image", tone="ok")
     elif kind == "cover_set":
-        out.update(title="Projektbild geändert" if d.get("asset") else "Projektbild zurückgesetzt", icon="star")
+        out.update(title=tr("Project picture changed") if d.get("asset") else tr("Project picture reset"), icon="star")
     elif kind == "backup_restored":
-        out.update(title="Datenbank wiederhergestellt", icon="undo", tone="warn",
-                   detail="Sicherung %s" % os.path.basename(d.get("backup") or ""))
+        out.update(title=tr("Database restored"), icon="undo", tone="warn",
+                   detail=tr("Backup %s") % os.path.basename(d.get("backup") or ""))
     elif kind == "frames_deleted":
         mb = d.get("bytes", 0) / 1e9
         where = []
         if d.get("trash"):
-            where.append("%d in den Papierkorb" % d["trash"])
+            where.append(tr("%d to the recycle bin") % d["trash"])
         if d.get("permanent"):
-            where.append("%d endgültig" % d["permanent"])
-        out.update(title="%d %s gelöscht (%s GB)" % (d.get("n", 0), "Frame" if d.get("n") == 1 else "Frames",
+            where.append(tr("%d permanently") % d["permanent"])
+        out.update(title=tr("%d %s deleted (%s GB)") % (d.get("n", 0), "Frame" if d.get("n") == 1 else "Frames",
                                                     ("%.1f" % mb).replace(".", ",")),
                    detail=" · ".join(where + [", ".join(d.get("names") or [])[:300]]), icon="close", tone="warn")
     elif kind == "master_deleted":
-        out.update(title="Master aus der Kalibrier-Bibliothek entfernt", detail=d.get("name") or "", icon="close")
+        out.update(title=tr("Master removed from the calibration library"), detail=d.get("name") or "", icon="close")
     elif kind == "stack_note":
-        out.update(title="Notiz zu %s" % (d.get("name") or "Stack"), detail=d.get("text") or "", icon="edit")
+        out.update(title=tr("Note on %s") % (d.get("name") or "Stack"), detail=d.get("text") or "", icon="edit")
     else:
         out.update(title=kind.replace("_", " "))
     return out

@@ -22,6 +22,7 @@ from . import db as dbm
 from . import system
 from .fmt import dm, dmy
 from .flow.plan import wbpp_values
+from .i18n import tr
 
 SESSION_KEYWORD = "B2SESSION"
 LAUNCHER = os.path.join(os.path.dirname(__file__), "pjsr", "b2launch.js")
@@ -138,7 +139,7 @@ def masters_plan(db: dbm.Database, pid: int, run: dict) -> list[dict]:
     def source(path):
         r = db.one("SELECT m.created_at, p.name FROM masters m JOIN projects p ON p.id = m.project_id WHERE m.path = ? "
                    "ORDER BY m.id DESC LIMIT 1", (path,))
-        return ("aus %s, %s" % (r["name"], dmy(r["created_at"]))) if r else ""
+        return (tr("from %s, %s") % (r["name"], dmy(r["created_at"]))) if r else ""
 
     def entry(kind, label, ids, key):
         if not ids:
@@ -146,15 +147,14 @@ def masters_plan(db: dbm.Database, pid: int, run: dict) -> list[dict]:
         m = _master(db, pid, key)
         if m:
             return dict(kind=kind, label=label, reused=True, path=m, frames=len(ids),
-                        why="wird wiederverwendet (%s) – spart das Neuberechnen" % source(m))
+                        why=tr("will be reused (%s) – saves recalculating") % source(m))
         if key is None:
-            why = "wird neu berechnet – Prüfsummen der Rohframes fehlen noch (Vermessen läuft)"
+            why = tr("will be recalculated – checksums of the raw frames are still missing (measuring is running)")
         elif db.value("SELECT COUNT(*) FROM masters WHERE type = ?", (kind,)):
-            why = ("wird neu berechnet – die gespeicherten %s stammen aus anderen Rohframes (andere Auswahl, "
-                   "neue oder fehlende Frames)" % {"bias": "Master-Bias", "dark": "Master-Darks",
+            why = (tr("will be recalculated – the stored %s come from other raw frames (different selection, new or missing frames)") % {"bias": "Master-Bias", "dark": "Master-Darks",
                                                     "flat": "Master-Flats"}[kind])
         else:
-            why = "wird neu berechnet und danach in der Kalibrier-Bibliothek aufgehoben"
+            why = tr("will be recalculated and then kept in the calibration library")
         return dict(kind=kind, label=label, reused=False, frames=len(ids), why=why)
     bias_ids = (run.get("bias") or {}).get("file_ids") or []
     bias_key = master_key(db, "bias", bias_ids)
@@ -171,8 +171,8 @@ def masters_plan(db: dbm.Database, pid: int, run: dict) -> list[dict]:
             if ids in seen:
                 seen[ids]["label"] += ", " + dm(fl.get("night"))
                 continue
-            e = dict(kind="flat", label="Flats für %s" % dm(fl.get("night")), reused=True, path=fl["master_path"],
-                     why="von Hand gewählt (%s)" % source(fl["master_path"]))
+            e = dict(kind="flat", label=tr("Flats for %s") % dm(fl.get("night")), reused=True, path=fl["master_path"],
+                     why=tr("chosen by hand (%s)") % source(fl["master_path"]))
             seen[ids] = e
             out.append(e)
             continue
@@ -181,7 +181,7 @@ def masters_plan(db: dbm.Database, pid: int, run: dict) -> list[dict]:
         if ids in seen:
             seen[ids]["label"] += ", " + dm(fl.get("night"))
             continue
-        e = entry("flat", "Flats für %s" % dm(fl.get("night")), list(ids),
+        e = entry("flat", tr("Flats for %s") % dm(fl.get("night")), list(ids),
                   master_key(db, "flat", ids, bias_key or ""))
         if e:
             seen[ids] = e
@@ -190,7 +190,7 @@ def masters_plan(db: dbm.Database, pid: int, run: dict) -> list[dict]:
 
 
 def master_flat_label(night: str | None, frames: int | None) -> str:
-    return "Master Flat %s%s" % (dm(night), " (aus %d Flats)" % frames if frames else "")
+    return "Master Flat %s%s" % (dm(night), tr(" (from %d flats)") % frames if frames else "")
 
 
 def library_flat_masters(db: dbm.Database, run: dict) -> dict:
@@ -239,7 +239,7 @@ def annotate_flat_masters(db: dbm.Database, pid: int, run: dict) -> None:
             o["reuse"] = True
     for fl in run.get("flats") or []:
         if fl.get("master_path"):
-            fl["master"] = dict(label=(fl.get("reason") or "").replace("von Hand: ", ""), path=fl["master_path"])
+            fl["master"] = dict(label=(fl.get("reason") or "").replace(tr("by hand: "), ""), path=fl["master_path"])
             continue
         ids = fl.get("file_ids") or []
         m = _master(db, pid, master_key(db, "flat", ids, bias_key or "")) if ids else None
@@ -257,7 +257,7 @@ def build_job(db: dbm.Database, run: dict, out_dir: str, reference_path: str | N
     mehrere Nächte gelten, nur einmal. Mit ``project_id`` werden passende gespeicherte Master statt der
     Rohframes übergeben (``masterKeys`` im Auftrag sagt, welcher Master zu welchem Schlüssel gehört)."""
     if not run.get("light_ids"):
-        raise HandoverError("Der Lauf %s hat keine Lights." % run.get("name"))
+        raise HandoverError(tr("Run %s has no lights.") % run.get("name"))
     lights = _paths(db, run["light_ids"])
     nights = {int(r[0]): r[1] for r in db.query(
         "SELECT id, night FROM files WHERE id IN (%s)" % ",".join("?" * len(lights)), list(lights))}
@@ -372,7 +372,7 @@ def _check(job: dict) -> None:
 def command(exe: str, launcher: str, job_path: str) -> list[str]:
     for p in (launcher, job_path):
         if "," in pi_path(p):
-            raise HandoverError("Der Temp-Ordner darf kein Komma enthalten: " + p)
+            raise HandoverError(tr("The temp folder must not contain a comma: ") + p)
     return [exe, "-n", "--automation-mode", '-r=%s,job=%s' % (pi_path(launcher), pi_path(job_path)), "--force-exit"]
 
 
@@ -401,7 +401,7 @@ def run(exe: str, launcher: str, job_path: str, progress=None, cancel: threading
         st = _read_json(job.get("status", "")) if job.get("status") else None
         if st and progress and st != last:
             last = st
-            progress(step="Stacken mit PixInsight", done=int(st.get("done") or 0), total=int(st.get("total") or 0),
+            progress(step=tr("Stacking with PixInsight"), done=int(st.get("done") or 0), total=int(st.get("total") or 0),
                      message=st.get("name") or "",
                      detail=dict(ops=st.get("ops") or [], started=st.get("started"), current=st.get("name") or ""))
         time.sleep(poll_s)
@@ -411,8 +411,8 @@ def run(exe: str, launcher: str, job_path: str, progress=None, cancel: threading
     res["cancelled"] = bool(cancel is not None and cancel.is_set())
     res["status"] = _read_json(job.get("status", "")) if job.get("status") else None
     if not res.get("ok") and not res.get("error") and not res["cancelled"]:
-        res["error"] = ("PixInsight hat das Startskript nicht ausgeführt (keine Ergebnisdatei)."
-                        if "phase" not in res else "Abbruch in Phase „%s“." % res["phase"])
+        res["error"] = (tr("PixInsight did not run the start script (no result file).")
+                        if "phase" not in res else tr("Aborted in phase “%s”.") % res["phase"])
     masters = os.path.join(os.path.dirname(job.get("result", "")), "master")
     res["masters"] = sorted(os.path.join(masters, f) for f in os.listdir(masters)) if os.path.isdir(masters) else []
     return res

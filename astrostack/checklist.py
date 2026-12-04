@@ -7,51 +7,51 @@ neuen Programmversionen erhalten bleiben.
 from __future__ import annotations
 
 _COMMON_LINEAR = [
-    dict(key="inspect", phase="linear", title="Ergebnis ansehen", tool="STF (Auto-Stretch)",
-         why="Kurz prüfen: Farbringe, Staubkringel, Kanten, Satellitenreste? Fehler hier lassen sich später nicht wegbearbeiten."),
-    dict(key="crop", phase="linear", title="Ränder beschneiden", tool="DynamicCrop",
-         why="Durch Dithering sind die Ränder unsauber. Bei mehreren Masters denselben Ausschnitt verwenden (Prozess-Icon auf alle ziehen)."),
-    dict(key="gradient", phase="linear", title="Verläufe entfernen", tool="GraXpert oder DBE",
-         why="Lichtverschmutzung und Mond erzeugen Helligkeitsverläufe. Vor der Farbkalibrierung entfernen, sonst wird falsch kalibriert."),
+    dict(key="inspect", phase="linear", title="View the result", tool="STF (auto stretch)",
+         why="Check briefly: colour rings, dust donuts, edges, satellite remnants? Errors here cannot be processed away later."),
+    dict(key="crop", phase="linear", title="Crop the edges", tool="DynamicCrop",
+         why="Dithering leaves ragged edges. With several masters use the same crop (drag the process icon onto all of them)."),
+    dict(key="gradient", phase="linear", title="Remove gradients", tool="GraXpert or DBE",
+         why="Light pollution and the moon create brightness gradients. Remove them before colour calibration, otherwise the calibration is wrong."),
 ]
 
 _RGB_LINEAR = [
-    dict(key="solve", phase="linear", title="Astrometrie", tool="ImageSolver",
-         why="Ordnet jedem Stern seine Position zu – Voraussetzung für die Farbkalibrierung mit Sternkatalog."),
-    dict(key="bxt_correct", phase="linear", title="Sterne korrigieren", tool="BlurXTerminator – Correct only",
-         why="Gleicht restliche Sternverformungen und Farbsäume aus, ohne zu schärfen."),
+    dict(key="solve", phase="linear", title="Astrometry", tool="ImageSolver",
+         why="Assigns each star its position – required for colour calibration with a star catalogue."),
+    dict(key="bxt_correct", phase="linear", title="Correct stars", tool="BlurXTerminator – Correct only",
+         why="Corrects remaining star deformation and colour fringes without sharpening."),
     dict(key="spcc", phase="linear", title="Farbkalibrierung", tool="SPCC",
-         why="Farben nach echten Sternspektren – ergibt natürliche, neutrale Farben."),
+         why="Colours from real star spectra – gives natural, neutral colours."),
 ]
 
 _SHARP_NOISE = [
-    dict(key="bxt", phase="linear", title="Schärfen", tool="BlurXTerminator",
-         why="Dekonvolution wirkt nur auf lineare Daten richtig. Sterne etwas verkleinern, Nebel moderat schärfen."),
-    dict(key="nxt", phase="linear", title="Entrauschen (leicht)", tool="NoiseXTerminator",
-         why="Linear sanft entrauschen (ca. 0,5–0,7). Kräftiger erst nach dem Strecken, falls nötig."),
+    dict(key="bxt", phase="linear", title="Sharpen", tool="BlurXTerminator",
+         why="Deconvolution only works properly on linear data. Shrink stars a little, sharpen nebulae moderately."),
+    dict(key="nxt", phase="linear", title="Denoise (lightly)", tool="NoiseXTerminator",
+         why="Denoise gently while linear (about 0.5–0.7). Stronger only after stretching, if needed."),
 ]
 
 _DUAL = [
-    dict(key="combine_hoo", phase="linear", title="Farbbild aus Ha und OIII", tool="PixelMath (R=Ha, G=OIII, B=OIII)",
-         why="HOO-Mischung. Vorher OIII per LinearFit an Ha angleichen, damit beide Kanäle ähnlich hell sind."),
+    dict(key="combine_hoo", phase="linear", title="Colour image from Ha and OIII", tool="PixelMath (R=Ha, G=OIII, B=OIII)",
+         why="HOO blend. First match OIII to Ha with LinearFit so that both channels are similarly bright."),
 ]
 
 _MIX = [
-    dict(key="nb_into_rgb", phase="linear", title="Ha in RGB einmischen (optional)", tool="NBRGBCombination / PixelMath",
-         why="Bringt Ha-Strukturen ins Farbbild, ohne die Sternfarben zu verfälschen."),
+    dict(key="nb_into_rgb", phase="linear", title="Blend Ha into RGB (optional)", tool="NBRGBCombination / PixelMath",
+         why="Brings Ha structures into the colour image without distorting the star colours."),
 ]
 
 _NONLINEAR = [
-    dict(key="stretch", phase="nonlinear", title="Strecken", tool="GHS oder Statistical Stretch",
-         why="Macht das lineare Bild sichtbar. Ab hier ist das Bild nicht mehr linear."),
-    dict(key="sxt", phase="nonlinear", title="Sterne trennen", tool="StarXTerminator",
-         why="Nebel und Sterne getrennt bearbeiten – Kontrast im Nebel, ohne dass Sterne aufblähen."),
-    dict(key="starless", phase="nonlinear", title="Nebel gestalten", tool="Curves, LHE/MLT, Sättigung",
-         why="Kontrast, Farbe und Struktur im sternlosen Bild."),
-    dict(key="stars", phase="nonlinear", title="Sterne zurück", tool="PixelMath (Screen)",
-         why="Sterne dezent wieder einblenden: ~((~starless)*(~stars))."),
-    dict(key="export", phase="nonlinear", title="Exportieren", tool="Speichern als TIFF/JPG",
-         why="Für Web sRGB-JPG, für Druck 16-bit TIFF. Die XISF-Bearbeitung behalten."),
+    dict(key="stretch", phase="nonlinear", title="Stretch", tool="GHS oder Statistical Stretch",
+         why="Makes the linear image visible. From here on the image is no longer linear."),
+    dict(key="sxt", phase="nonlinear", title="Separate stars", tool="StarXTerminator",
+         why="Process nebula and stars separately – contrast in the nebula without bloating the stars."),
+    dict(key="starless", phase="nonlinear", title="Shape the nebula", tool="Curves, LHE/MLT, saturation",
+         why="Contrast, colour and structure in the starless image."),
+    dict(key="stars", phase="nonlinear", title="Stars back", tool="PixelMath (Screen)",
+         why="Blend the stars back in subtly: ~((~starless)*(~stars))."),
+    dict(key="export", phase="nonlinear", title="Export", tool="Save as TIFF/JPG",
+         why="For the web sRGB JPG, for print 16-bit TIFF. Keep the XISF processing."),
 ]
 
 
@@ -69,7 +69,8 @@ def items(outputs: list[str]) -> list[dict]:
     if has_nb and has_rgb:
         lst += _DUAL + _MIX
     lst += _NONLINEAR
-    return lst
+    from .i18n import tr
+    return [dict(x, title=tr(x["title"]), tool=tr(x["tool"]), why=tr(x["why"])) for x in lst]
 
 
 def outputs_for(label: str) -> list[str]:

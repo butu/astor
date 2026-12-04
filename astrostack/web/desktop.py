@@ -15,6 +15,7 @@ import urllib.request
 import webbrowser
 
 from ..settings import Settings
+from ..i18n import tr
 
 STATE = {"window": None}
 TITLE = "b2stacker"
@@ -62,7 +63,7 @@ def _window_pick_folders(initial: str = "") -> list[str] | None | bool:
     return [os.path.normpath(p) for p in items if p]
 
 
-def _window_pick_file(initial: str = "", file_types=("Programme (*.exe)", "Alle Dateien (*.*)")) -> str | None | bool:
+def _window_pick_file(initial: str = "", file_types=("Programme (*.exe)", tr("All files (*.*)"))) -> str | None | bool:
     """Nativer Datei-Dialog im Programmfenster. False = kein Fenster."""
     w = STATE["window"]
     if w is None:
@@ -126,8 +127,8 @@ def _fallback(url: str):
         pass
 
 
-SITE_LIMITS = {"site_lat": (-90, 90, "Breitengrad"), "site_lon": (-180, 180, "Längengrad"),
-               "site_elev": (-500, 9000, "Höhe")}
+SITE_LIMITS = {"site_lat": (-90, 90, "Latitude"), "site_lon": (-180, 180, "Longitude"),
+               "site_elev": (-500, 9000, "Elevation")}
 
 
 def _site_value(k: str, v):
@@ -137,16 +138,16 @@ def _site_value(k: str, v):
     try:
         f = float(str(v).strip().replace(",", "."))
     except ValueError:
-        raise ValueError("%s: „%s“ ist keine Zahl" % (SITE_LIMITS[k][2], v)) from None
+        raise ValueError(tr("%s: “%s” is not a number") % (tr(SITE_LIMITS[k][2]), v)) from None
     lo, hi, label = SITE_LIMITS[k]
     if not lo <= f <= hi:
-        raise ValueError("%s muss zwischen %g und %g liegen" % (label, lo, hi))
+        raise ValueError(tr("%s must be between %g and %g") % (tr(label), lo, hi))
     return f
 
 
-SETTING_LIMITS = {"analysis_workers": (1, 32, "Gleichzeitige Analysen"), "min_free_ram_gb": (0, 1024, "Freier RAM"),
-                  "watch_interval_s": (10, 3600, "Prüfabstand für neue Dateien (Sekunden)"),
-                  "lan_port": (1024, 65535, "Port fürs Heimnetz")}
+SETTING_LIMITS = {"analysis_workers": (1, 32, "Simultaneous measurements"), "min_free_ram_gb": (0, 1024, "Free RAM"),
+                  "watch_interval_s": (10, 3600, "Interval for new files (seconds)"),
+                  "lan_port": (1024, 65535, "Port for the home network")}
 
 
 def _setting_value(k: str, cur, v):
@@ -154,29 +155,29 @@ def _setting_value(k: str, cur, v):
     if isinstance(cur, bool):
         if isinstance(v, str):
             if v.strip().lower() not in ("true", "false", "1", "0", "ja", "nein"):
-                raise ValueError("%s: „%s“ ist kein Ja/Nein-Wert" % (k, v))
+                raise ValueError(tr("%s: “%s” is not a yes/no value") % (k, v))
             return v.strip().lower() in ("true", "1", "ja")
         return bool(v)
     if isinstance(cur, (int, float)):
         try:
             num = float(str(v).strip().replace(",", ".")) if isinstance(v, str) else float(v)
         except (TypeError, ValueError):
-            raise ValueError("%s: „%s“ ist keine Zahl" % (SETTING_LIMITS.get(k, (0, 0, k))[2], v)) from None
+            raise ValueError(tr("%s: “%s” is not a number") % (tr(SETTING_LIMITS.get(k, (0, 0, k))[2]), v)) from None
         if num != num:
-            raise ValueError("%s: keine gültige Zahl" % k)
+            raise ValueError(tr("%s: not a valid number") % k)
         if k in SETTING_LIMITS:
             lo, hi, label = SETTING_LIMITS[k]
             if not lo <= num <= hi:
-                raise ValueError("%s muss zwischen %g und %g liegen" % (label, lo, hi))
+                raise ValueError(tr("%s must be between %g and %g") % (tr(label), lo, hi))
         return int(num) if isinstance(cur, int) else num
     if isinstance(cur, str):
         if not isinstance(v, str):
-            raise ValueError("%s: Text erwartet" % k)
+            raise ValueError(tr("%s: text expected") % k)
         return v.strip()
     if isinstance(cur, list) and not isinstance(v, list):
-        raise ValueError("%s: Liste erwartet" % k)
+        raise ValueError(tr("%s: list expected") % k)
     if isinstance(cur, dict) and not isinstance(v, dict):
-        raise ValueError("%s: Zuordnung erwartet" % k)
+        raise ValueError(tr("%s: mapping expected") % k)
     return v
 
 
@@ -187,7 +188,7 @@ def _pick_folder_dialog(initial: str = ""):
     root = tk.Tk()
     root.withdraw()
     root.attributes("-topmost", True)
-    p = filedialog.askdirectory(initialdir=initial or None, title="Ordner wählen")
+    p = filedialog.askdirectory(initialdir=initial or None, title=tr("Choose folder"))
     sys.stdout.write(p or "")
     sys.stdout.flush()
 
@@ -203,9 +204,9 @@ def _pick_file_dialog(initial: str = "", kind: str = ""):
     root.attributes("-topmost", True)
     d = initial if os.path.isdir(initial) else os.path.dirname(initial)
     if kind == "image":
-        title, types = "Bild wählen", [("Bilder", IMAGE_PATTERNS), ("Alle Dateien", "*.*")]
+        title, types = tr("Choose image"), [(tr("images"), IMAGE_PATTERNS), (tr("All files"), "*.*")]
     else:
-        title, types = "PixInsight.exe wählen", [("Programme", "*.exe"), ("Alle Dateien", "*.*")]
+        title, types = tr("Choose PixInsight.exe"), [("Programme", "*.exe"), (tr("All files"), "*.*")]
     p = filedialog.askopenfilename(initialdir=d or None, title=title, filetypes=types)
     sys.stdout.write(p or "")
     sys.stdout.flush()
@@ -216,7 +217,7 @@ def pick_file(initial: str = "", kind: str = "") -> str | None:
     kind = "image" if kind == "image" else ""
     try:
         # pywebview erwartet die Endungen mit Semikolon getrennt, sonst lehnt es den Filter ab
-        r = _window_pick_file(initial, ("Bilder (%s)" % IMAGE_PATTERNS.replace(" ", ";"), "Alle Dateien (*.*)")) \
+        r = _window_pick_file(initial, (tr("Images (%s)") % IMAGE_PATTERNS.replace(" ", ";"), tr("All files (*.*)"))) \
             if kind else _window_pick_file(initial)
     except Exception:  # noqa: BLE001 - kaputter Fensterdialog: Hilfsprozess mit normalem Dateidialog
         r = False
@@ -230,7 +231,7 @@ def pick_file(initial: str = "", kind: str = "") -> str | None:
                          env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1"),
                          creationflags=0x08000000 if sys.platform == "win32" else 0)
     if out.returncode != 0:
-        raise RuntimeError("Datei-Dialog nicht verfügbar – Pfad bitte eintippen.")
+        raise RuntimeError(tr("File dialog not available – please type the path."))
     p = out.stdout.strip()
     return os.path.normpath(p) if p else None
 
@@ -249,24 +250,24 @@ def check_pixinsight(path: str) -> dict:
     name_ok = os.path.basename(p).lower().startswith("pixinsight")
     wbpp = os.path.exists(s.wbpp_script)
     if not exists:
-        msg = "Datei nicht gefunden."
+        msg = tr("File not found.")
     elif not name_ok:
-        msg = "Das scheint nicht PixInsight zu sein (erwartet: PixInsight.exe im Ordner …\\PixInsight\\bin)."
+        msg = tr("This does not seem to be PixInsight (expected: PixInsight.exe in the folder …\\PixInsight\\bin).")
     elif not wbpp:
-        msg = "PixInsight gefunden, aber das WBPP-Skript fehlt daneben – PixInsight-Installation prüfen."
+        msg = tr("PixInsight found, but the WBPP script next to it is missing – check the PixInsight installation.")
     else:
-        msg = "PixInsight und WBPP gefunden."
+        msg = tr("PixInsight and WBPP found.")
     return dict(path=p, ok=exists and name_ok and wbpp, exists=exists, wbpp=wbpp, message=msg)
 
 
 def _pick_folder_powershell(initial: str):
     """Ersatz unter Windows: der Ordner-Dialog des Systems."""
     ps = ("Add-Type -AssemblyName System.Windows.Forms;"
-          "$d=New-Object System.Windows.Forms.FolderBrowserDialog;$d.Description='Ordner wählen';"
+          "$d=New-Object System.Windows.Forms.FolderBrowserDialog;$d.Description=$env:AS_TITLE;"
           "$d.SelectedPath=$env:AS_INITIAL;"
           "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;"
           "if($d.ShowDialog((New-Object System.Windows.Forms.Form -Property @{TopMost=$true})) -eq 'OK'){[Console]::Out.Write($d.SelectedPath)}")
-    env = dict(os.environ, AS_INITIAL=initial or "")
+    env = dict(os.environ, AS_INITIAL=initial or "", AS_TITLE=tr("Choose folder"))
     return subprocess.run(["powershell", "-NoProfile", "-STA", "-Command", ps], capture_output=True, text=True,
                           encoding="utf-8", errors="replace", timeout=900, env=env, creationflags=0x08000000)
 
@@ -289,10 +290,10 @@ def _linux_folder_command(initial: str):
     start = _linux_initial_dir(initial)
     if shutil.which("zenity"):
         folder = start if start.endswith(os.sep) else start + os.sep
-        return ["zenity", "--file-selection", "--directory", "--title=Ordner wählen",
+        return ["zenity", "--file-selection", "--directory", "--title=" + tr("Choose folder"),
                 "--filename=%s" % folder]
     if shutil.which("kdialog"):
-        return ["kdialog", "--getexistingdirectory", start, "--title", "Ordner wählen"]
+        return ["kdialog", "--getexistingdirectory", start, "--title", tr("Choose folder")]
     return None
 
 
@@ -305,14 +306,14 @@ def _linux_pick_folder(initial: str):
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
     except subprocess.TimeoutExpired as e:
-        raise RuntimeError("Ordner-Dialog nicht gestartet (%s): Zeitüberschreitung." % name) from e
+        raise RuntimeError(tr("Folder dialog did not start (%s): timeout.") % name) from e
     except OSError as e:
-        raise RuntimeError("Ordner-Dialog nicht gestartet (%s): %s" % (name, e)) from e
+        raise RuntimeError(tr("Folder dialog did not start (%s): %s") % (name, e)) from e
     if out.returncode == 1:                    # cancel: no second dialog, no implicit path
         return None
     if out.returncode != 0:
         detail = (out.stderr or "").strip() or ("Exit-Code %d" % out.returncode)
-        raise RuntimeError("Ordner-Dialog nicht gestartet (%s): %s" % (name, detail))
+        raise RuntimeError(tr("Folder dialog did not start (%s): %s") % (name, detail))
     selected = (out.stdout or "").strip()
     return os.path.normpath(selected) if selected else None
 
@@ -327,7 +328,7 @@ def pick_folders(initial: str = "") -> list[str]:
         start = _linux_initial_dir(initial)
         try:
             out = subprocess.run(["zenity", "--file-selection", "--directory", "--multiple", "--separator=\n",
-                                  "--title=Ordner wählen", "--filename=%s" % (start.rstrip(os.sep) + os.sep)],
+                                  "--title=" + tr("Choose folder"), "--filename=%s" % (start.rstrip(os.sep) + os.sep)],
                                  capture_output=True, text=True, timeout=900)
             if out.returncode in (0, 1):
                 return [os.path.normpath(x) for x in out.stdout.splitlines() if x.strip()]
@@ -355,13 +356,13 @@ def pick_folder(initial: str = "") -> str | None:
                              env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1"),
                              creationflags=0x08000000 if sys.platform == "win32" else 0)
     except Exception as e:  # noqa: BLE001
-        raise RuntimeError("Ordner-Dialog nicht verfügbar (%s) – Pfad bitte eintippen." % e)
+        raise RuntimeError(tr("Folder dialog not available (%s) – please type the path.") % e)
     if out.returncode != 0 and sys.platform == "win32":
         out = _pick_folder_powershell(initial)
     if out.returncode != 0:
         if sys.platform.startswith("linux"):
-            raise RuntimeError("Ordner-Dialog nicht verfügbar – bitte zenity oder kdialog installieren.")
-        raise RuntimeError("Ordner-Dialog nicht verfügbar – Pfad bitte eintippen.")
+            raise RuntimeError(tr("Folder dialog not available – please install zenity or kdialog."))
+        raise RuntimeError(tr("Folder dialog not available – please type the path."))
     p = out.stdout.strip()
     return os.path.normpath(p) if p else None
 
@@ -374,7 +375,7 @@ def pick_images(initial: str = "") -> list[str]:
         kind = getattr(getattr(webview, "FileDialog", None), "OPEN", None) or webview.OPEN_DIALOG
         d = initial if os.path.isdir(initial or "") else os.path.dirname(initial or "")
         res = w.create_file_dialog(kind, directory=d if d and os.path.isdir(d) else "", allow_multiple=True,
-                                   file_types=("Bilder (%s)" % IMAGE_PATTERNS.replace(" ", ";"), "Alle Dateien (*.*)"))
+                                   file_types=(tr("Images (%s)") % IMAGE_PATTERNS.replace(" ", ";"), tr("All files (*.*)")))
         return [os.path.normpath(p) for p in (res or [])]
     cmd = ([sys.executable, "_pick-files", initial or ""] if getattr(sys, "frozen", False) else
            [sys.executable, "-m", "astrostack", "_pick-files", initial or ""])
@@ -383,9 +384,9 @@ def pick_images(initial: str = "") -> list[str]:
                              env=dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1"),
                              creationflags=0x08000000 if sys.platform == "win32" else 0)
     except Exception as e:  # noqa: BLE001
-        raise RuntimeError("Datei-Dialog nicht verfügbar (%s) – Pfad bitte eintippen." % e) from None
+        raise RuntimeError(tr("File dialog not available (%s) – please type the path.") % e) from None
     if out.returncode != 0:
-        raise RuntimeError("Datei-Dialog nicht verfügbar – Pfad bitte eintippen.")
+        raise RuntimeError(tr("File dialog not available – please type the path."))
     return [os.path.normpath(p) for p in out.stdout.splitlines() if p.strip()]
 
 
@@ -398,7 +399,7 @@ def _pick_files_dialog(initial: str = "") -> None:
     root.withdraw()
     root.attributes("-topmost", True)
     d = initial if os.path.isdir(initial) else os.path.dirname(initial)
-    ps = filedialog.askopenfilenames(initialdir=d or None, title="Bilder wählen",
-                                     filetypes=[("Bilder", IMAGE_PATTERNS), ("Alle Dateien", "*.*")])
+    ps = filedialog.askopenfilenames(initialdir=d or None, title=tr("Choose images"),
+                                     filetypes=[(tr("images"), IMAGE_PATTERNS), (tr("All files"), "*.*")])
     sys.stdout.write("\n".join(ps or ()))
     sys.stdout.flush()

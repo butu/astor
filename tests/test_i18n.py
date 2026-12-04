@@ -99,3 +99,22 @@ def test_pages_in_english_show_no_german(tmp_path, monkeypatch):
         assert not any(bad.values()), bad
     finally:
         a.stop()
+
+
+def _py_keys() -> set[str]:
+    import ast
+    keys = set()
+    for dp, _, fs in os.walk(ROOT):
+        for f in fs:
+            if f.endswith(".py"):
+                tree = ast.parse(open(os.path.join(dp, f), encoding="utf-8").read())
+                for n in ast.walk(tree):
+                    if isinstance(n, ast.Call) and getattr(n.func, "id", None) == "tr" and n.args \
+                            and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str):
+                        keys.add(n.args[0].value)
+    return keys
+
+
+def test_every_server_text_has_a_german_translation():
+    missing = sorted(k for k in _py_keys() if k not in CAT)
+    assert not missing, missing[:20]

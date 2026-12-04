@@ -17,6 +17,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 
 from . import filters as flt
+from .i18n import tr
 
 LIGHT, FLAT, DARK, BIAS, DARKFLAT, UNKNOWN = "light", "flat", "dark", "bias", "darkflat", "unknown"
 APP_PREFIX = re.compile(r"^(MDF|MB|MD|MF|BPM)-", re.I)
@@ -323,7 +324,7 @@ def from_header(h, path: str) -> FrameMeta:
         kind = APP_KINDS[app.group(1).upper()]
         if kind is None:                                  # BPM-: Bad-Pixel-Map – nie als Kalibrierbild
             m.type, m.type_reason = UNKNOWN, "app-bpm"
-            m.warnings.append("Bad-Pixel-Map aus Astro Pixel Processor – wird nicht verwendet")
+            m.warnings.append(tr("Bad pixel map from Astro Pixel Processor – not used"))
             m.source = detect_source(h, path)
             return m
         t, master = kind, True
@@ -342,11 +343,11 @@ def from_header(h, path: str) -> FrameMeta:
     if t != UNKNOWN:
         m.type, m.type_reason = t, "header"
     if m.exposure is not None and m.exposure < 0:
-        m.warnings.append("Belichtungszeit im Header ungültig (%g s) – wird ignoriert" % m.exposure)
+        m.warnings.append(tr("Exposure time in the header invalid (%g s) – ignored") % m.exposure)
         m.exposure = None
     if m.exposure is not None and m.exposure <= 0.001 and not m.is_master and m.type in (LIGHT, UNKNOWN, DARK):
         if m.type == LIGHT:
-            m.warnings.append("IMAGETYP=%s, aber Belichtung %.4f s → als Bias behandelt" % (raw_type, m.exposure))
+            m.warnings.append(tr("IMAGETYP=%s, but exposure %.4f s → treated as bias") % (raw_type, m.exposure))
         m.type, m.type_reason = BIAS, "exposure"
     if m.type == UNKNOWN:
         pt = type_from_path(path)
@@ -406,12 +407,12 @@ def from_header(h, path: str) -> FrameMeta:
     m.wind = _f(h, "WINDSPD", "AOCWIND")
     raw_date = _s(h, "DATE-OBS", "DATE_OBS")
     if raw_date and m.date_obs is None:
-        m.warnings.append("Aufnahmezeit im Header unlesbar (DATE-OBS = %r)" % raw_date[:40])
+        m.warnings.append(tr("Capture time in the header unreadable (DATE-OBS = %r)") % raw_date[:40])
     m.night = night_of(m.date_loc, m.date_obs, m.site_lon)
     if m.night is None and m.type in (LIGHT, FLAT):
         m.night = night_from_path(path)
         if m.night:
-            m.warnings.append("Nacht aus Datei-/Ordnername übernommen (%s), weil die Aufnahmezeit fehlt" % m.night)
+            m.warnings.append(tr("Night taken from the file/folder name (%s) because the capture time is missing") % m.night)
     mm = re.match(r"^(\d+\.\d+)_", os.path.basename(path))
     if mm and m.source == "nina":
         m.hfr_from_name = float(mm.group(1))
@@ -435,7 +436,7 @@ def read_header(path: str):
     if low.endswith(XISF_EXT):
         from .xisf import read_header as xh
         return xh(path)
-    raise ValueError("unbekanntes Format: " + path)
+    raise ValueError("unknown format: " + path)
 
 
 class FrameUnusable(ValueError):
@@ -449,20 +450,20 @@ def friendly_error(e: BaseException) -> str:
     if isinstance(e, FrameUnusable):
         return msg
     if isinstance(e, FileNotFoundError):
-        return "Datei nicht mehr vorhanden (verschoben oder gelöscht?)"
+        return tr("File no longer present (moved or deleted?)")
     if isinstance(e, PermissionError):
-        return "kein Lesezugriff auf die Datei (gesperrt oder fehlende Rechte)"
+        return tr("no read access to the file (locked or missing permissions)")
     if isinstance(e, MemoryError):
-        return "zu wenig Arbeitsspeicher zum Laden dieses Bildes"
+        return tr("too little memory to load this image")
     if "empty or corrupt fits" in low or "empty file" in low:
-        return "Datei ist leer oder beschädigt"
+        return tr("File is empty or damaged")
     if "no simple card" in low or "does not appear to be a valid fits" in low:
-        return "keine gültige FITS-Datei (Inhalt passt nicht zur Dateiendung)"
+        return tr("not a valid FITS file (content does not match the file extension)")
     if "cannot reshape array" in low or "truncated" in low or "buffer is too small" in low:
-        return "Datei unvollständig (Kopie oder Download abgebrochen?)"
-    if "unbekanntes format" in low or "xisf" in low:
+        return tr("File incomplete (copy or download interrupted?)")
+    if "unknown format" in low or "xisf" in low:
         return msg
-    return "Datei nicht lesbar: " + msg
+    return tr("File not readable: ") + msg
 
 
 def read_meta(path: str, custom_filters: dict[str, str] | None = None) -> FrameMeta:

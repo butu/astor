@@ -93,7 +93,7 @@ class Task:
                  lane: str = "misc", project_id: int | None = None, key: str | None = None,
                  origin: str = "ui"):
         if lane not in LANES:
-            raise ValueError("unbekannte Spur: %r" % lane)
+            raise ValueError("unknown lane: %r" % lane)
         self._m = manager
         self.id = "%s-%d-%s" % (kind, next(Task._ids), uuid.uuid4().hex[:4])
         self.kind, self.title, self.fn = kind, title, fn

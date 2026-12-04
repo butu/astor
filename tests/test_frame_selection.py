@@ -38,22 +38,6 @@ def _light_group(paths):
               settings=("cam", 100, 50, "High", 1, 6000, 4000), frames=frames)
 
 
-def test_unmeasured_light_is_fail_closed_in_plan(tmp_path):
-    from astrostack import plan as plan_mod
-    g = _light_group(["/d/L1.fits", "/d/L2.fits"])
-    rows = [dict(path="/d/L1.fits", status="ok", pixscale=1.2, fwhm_as=2.5)]
-    p = plan_mod.build_plan("M31", [g], rows, [], [], str(tmp_path), unmeasured={"/d/L2.fits"})
-    assert p["runs"][0]["lights"] == ["/d/L1.fits"], "fehlgeschlagene Messung darf nicht still gestackt werden"
-    assert p["runs"][0]["lightCount"] == 1
-
-
-def test_plan_without_measurement_info_keeps_legacy_behaviour(tmp_path):
-    from astrostack import plan as plan_mod
-    g = _light_group(["/d/L1.fits", "/d/L2.fits"])
-    p = plan_mod.build_plan("M31", [g], [], [], [], str(tmp_path))
-    assert p["runs"][0]["lights"] == ["/d/L1.fits", "/d/L2.fits"]
-
-
 def test_legacy_project_without_frames_json_lists_lights_from_metrics(tmp_path):
     pdir = _pdir(str(tmp_path / "w"), "Alt")
     open(os.path.join(pdir, "analysis", "metrics.csv"), "w").write(

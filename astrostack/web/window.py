@@ -18,6 +18,7 @@ from .. import __version__, logbook
 from . import desktop as oldwin
 from ..settings import Settings
 from . import server
+from ..i18n import tr
 
 
 def _start(port: int) -> server.WebServer:
@@ -45,7 +46,7 @@ def run(port: int = server.PORT) -> None:
     try:
         import webview
     except Exception as e:  # noqa: BLE001
-        logbook.error("Programmfenster nicht verfügbar (pywebview): %s" % e)
+        logbook.error("Program window not available (pywebview): %s" % e)
         oldwin._fallback(url)
         return
 
@@ -58,8 +59,8 @@ def run(port: int = server.PORT) -> None:
         if not active:
             return True
         ok = w.create_confirmation_dialog(
-            "b2stacker beenden?",
-            "Es läuft gerade: %s.\n\nBeim Schließen wird der Auftrag abgebrochen. Trotzdem schließen?" % active[0].title)
+            tr("Quit b2stacker?"),
+            tr("Currently running: %s.\n\nClosing cancels the task. Close anyway?") % active[0].title)
         if not ok:
             return False
         for t in srv.core.tasks.active():
@@ -98,7 +99,7 @@ def run(port: int = server.PORT) -> None:
     try:
         webview.start(private_mode=False, storage_path=oldwin._storage_dir(), debug=bool(os.environ.get("B2_DEBUG")))
     except Exception as e:  # noqa: BLE001
-        logbook.error("Programmfenster konnte nicht starten: %s" % e)
+        logbook.error("Program window could not start: %s" % e)
         oldwin.STATE["window"] = None
         oldwin._fallback(url)
         return

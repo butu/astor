@@ -21,6 +21,7 @@ import ipaddress
 import secrets
 import socket
 from http.server import ThreadingHTTPServer
+from ..i18n import tr
 
 COOKIE = "b2key"
 
@@ -197,17 +198,14 @@ def firewall_status(exe: str | None, port: int) -> dict | None:
               and r.get("proto") in ("TCP", "Any", "") and r.get("port") in (str(port), "Any", "")]
     public = [n for n in out["networks"] if n.get("category") == "Public"]
     if blocks:
-        out["problems"].append("Die Windows-Firewall sperrt b2stacker (%d Sperr-Regel%s – entsteht, wenn der "
-                               "Firewall-Hinweis beim ersten Start abgelehnt oder weggeklickt wurde)."
+        out["problems"].append(tr("The Windows firewall blocks b2stacker (%d block rule%s – created when the firewall prompt at the first start was refused or dismissed).")
                                % (len(blocks), "" if len(blocks) == 1 else "n"))
     if not allows:
-        out["problems"].append("Keine Freigabe in der Windows-Firewall für eingehende Verbindungen auf Port %d." % port)
+        out["problems"].append(tr("No rule in the Windows firewall for incoming connections on port %d.") % port)
     elif public and not any(("Any" in (r.get("profile") or "") or "Public" in (r.get("profile") or "")) for r in allows):
-        out["problems"].append("Der Netzwerkadapter „%s“ ist in Windows als „Öffentlich“ eingestuft, die Freigabe gilt "
-                               "aber nur für private Netzwerke." % (public[0].get("alias") or public[0].get("name")))
+        out["problems"].append(tr("The network adapter “%s” is classified as “Public” in Windows, but the rule only applies to private networks.") % (public[0].get("alias") or public[0].get("name")))
     if out.get("security"):
-        out["problems"].append("Zusätzliche Firewall aktiv: %s. Sie kann das Handy auch dann sperren, wenn die "
-                               "Windows-Firewall aus ist – dort b2stacker.exe bzw. Port %d im Heimnetz erlauben."
+        out["problems"].append(tr("Additional firewall active: %s. It can block the phone even when the Windows firewall is off – allow b2stacker.exe or port %d for the home network there.")
                                % (", ".join(out["security"]), port))
     out["ok"] = not out["problems"]
     return out
@@ -239,5 +237,4 @@ def firewall_fix(exe: str, port: int) -> None:
     except OSError:
         pass
     if r.returncode != 0:
-        raise ValueError("Freigabe nicht eingerichtet – die Windows-Nachfrage wurde abgelehnt oder ist "
-                         "fehlgeschlagen.")
+        raise ValueError(tr("Access not set up – the Windows prompt was refused or failed."))
