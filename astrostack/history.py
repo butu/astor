@@ -1,10 +1,10 @@
-"""Verlauf in Klartext (Konzept: History) – aus der Tabelle ``events``, neueste zuerst.
+"""History in plain language – from the table ``events``, newest first.
 
-Aufeinanderfolgende gleichartige Ereignisse eines Projekts werden zusammengefasst, damit der Verlauf lesbar bleibt:
-neue Dateien einer Nacht (der Watcher meldet sie während der Aufnahme in vielen kleinen Portionen), mehrere
-Frame-Entscheidungen, mehrere Planänderungen, mehrere Läufe eines Stack-Klicks. Ein Eintrag hat Titel und Zusatz
-in Klartext, ein Symbol und einen Ton (ok/warn/err/info); die Oberfläche fügt nur noch die relative Zeit hinzu.
-Allgemeiner Verlauf und Projekt-Verlauf sind dieselbe Liste, einmal gefiltert.
+Consecutive events of the same kind in a project are merged so that the history stays readable: new files of a
+night (the watcher reports them in many small portions while capturing), several frame decisions, several plan
+changes, several runs of one stack click. An entry has a title and detail in plain language, an icon and a tone
+(ok/warn/err/info); the user interface only adds the relative time.
+The global history and the project history are the same list, filtered once.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ TYPE_NAMES = {"light": ("Light", "Lights"), "flat": ("Flat", "Flats"), "bias": (
 
 
 def hours(h) -> str:
-    """Stunden wie in der Oberfläche: unter 10 h mit einer Nachkommastelle, sonst ganz („2,5 h“, „14 h“)."""
+    """Hours as in the user interface: below 10 h with one decimal, otherwise whole (“2.5 h”, “14 h”)."""
     h = float(h or 0)
     if 0 < h < 10:
         return ("%.1f h" % h).replace(".", ",")
@@ -50,7 +50,7 @@ def _ts(s: str) -> float:
         return 0.0
 
 
-# ------------------------------------------------------------------ Zusammenfassen
+# ------------------------------------------------------------------ merging
 
 def _merge_discovered(datas: list[dict]) -> dict:
     groups: dict[tuple, dict] = {}
@@ -69,7 +69,7 @@ def _merge_discovered(datas: list[dict]) -> dict:
 
 def _discovered_text(d: dict) -> tuple[str, str, str | None]:
     groups = d.get("groups") or []
-    if not groups:                                 # alter Eintrag ohne Einzelheiten
+    if not groups:                                 # old entry without details
         return tr("%d new files found") % int(d.get("new") or 0), "", None
     lights = [g for g in groups if g["type"] == "light"]
     others: dict[str, int] = {}
@@ -115,7 +115,7 @@ DECISIONS = {"use": "used", "skip": "dropped", "auto": "set to automatic", "dele
 
 
 def describe(kind: str, evs: list[dict]) -> dict:
-    """Ein (zusammengefasster) Eintrag → Titel, Zusatz, Symbol, Ton."""
+    """One (merged) entry → title, detail, icon, tone."""
     d = evs[0]["data"]
     out = dict(icon="info", tone="info", detail="", night=None)
     if kind == "files_discovered":
@@ -141,7 +141,7 @@ def describe(kind: str, evs: list[dict]) -> dict:
         out.update(title=tr("Frames by hand: ") + ", ".join("%d %s" % (n, tr(DECISIONS[k]) if k in DECISIONS else k) for k, n in by.items()),
                    icon="hand")
     elif kind == "plan_edited":
-        # Einzelheiten (alt → neu) in zeitlicher Reihenfolge; ältere Einträge (vor 0.14) haben keine
+        # details (old → new) in chronological order; older entries (before 0.14) have none
         changes = [c for e in reversed(evs) for c in e["data"].get("changes") or []]
         n = len(changes) or len(evs)
         out.update(title=tr("Plan adjusted") + (tr(" (%d changes)") % n if n > 1 else ""), icon="sliders",
@@ -187,7 +187,7 @@ def describe(kind: str, evs: list[dict]) -> dict:
 
 
 def timeline(db: dbm.Database, project_id: int | None = None, limit: int = 100) -> list[dict]:
-    """Verlauf neueste zuerst, zusammengefasst. ``project_id`` None = alle Projekte (allgemeiner Verlauf)."""
+    """History newest first, merged. ``project_id`` None = all projects (global history)."""
     limit = max(1, min(int(limit), 1000))
     sql = ("SELECT e.id, e.at, e.kind, e.data_json, e.project_id, p.name AS project FROM events e "
            "LEFT JOIN projects p ON p.id = e.project_id")
@@ -204,7 +204,7 @@ def timeline(db: dbm.Database, project_id: int | None = None, limit: int = 100) 
             data = {}
         evs.append(dict(id=r["id"], at=r["at"], kind=r["kind"], project_id=r["project_id"], project=r["project"],
                         data=data if isinstance(data, dict) else {}))
-    # zusammenfassen: gleiche Art, gleiches Projekt, zeitlich nah (im Verlauf direkt nacheinander je Projekt)
+    # merge: same kind, same project, close in time (directly one after another per project in the history)
     items: list[dict] = []
     open_group: dict[tuple, dict] = {}
     for e in evs:
@@ -217,7 +217,7 @@ def timeline(db: dbm.Database, project_id: int | None = None, limit: int = 100) 
         g = dict(events=[e])
         open_group[key] = g
         items.append(g)
-        # ein anderes Ereignis desselben Projekts schließt offene Gruppen dieses Projekts (Reihenfolge bleibt lesbar)
+        # another event of the same project closes open groups of this project (the order stays readable)
         for k in [k for k in open_group if k[0] == e["project_id"] and k != key]:
             del open_group[k]
     out = []

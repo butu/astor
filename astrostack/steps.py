@@ -1,6 +1,6 @@
-"""Ablaufschritte mit Erklärung – gemeinsam für Oberfläche, CLI und Protokoll.
+"""Flow steps with explanation – shared by user interface, CLI and log.
 
-Jeder Schritt: key, Titel, Symbol (Name für die Oberfläche), was passiert, wozu es gut ist.
+Every step: key, title, icon (name for the user interface), what happens, what it is good for.
 """
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ BY_KEY = {s["key"]: s for s in ANALYZE + STACK}
 
 
 def stack_steps(mode: str, osc: bool = True, cosmetic: str | bool = False) -> list[str]:
-    """cosmetic: "after" = PixInsight CosmeticCorrection nach dem Kalibrieren, "before"/True = eigene Bereinigung vorher."""
+    """cosmetic: "after" = PixInsight CosmeticCorrection after calibration, "before"/True = own cleaning beforehand."""
     keys = ["check"] + (["cosmetic"] if cosmetic in (True, "before") else []) + ["calibrate"]
     if cosmetic == "after":
         keys.append("cosmetic")
@@ -63,7 +63,7 @@ def stack_steps(mode: str, osc: bool = True, cosmetic: str | bool = False) -> li
     return keys
 
 
-# ------------------------------------------------------------ Erfahrungswerte für Restzeit
+# ------------------------------------------------------------ experience values for the remaining time
 
 def _timing_file(workdir: str) -> str:
     return os.path.join(workdir, "timing.json")
@@ -77,7 +77,7 @@ def load_timing(workdir: str) -> dict:
 
 
 def learn_timing(workdir: str, key: str, seconds: float, frames: int):
-    """Sekunden pro Frame je Schritt merken (gleitender Mittelwert) – für künftige Restzeit-Schätzungen."""
+    """Remember the seconds per frame per step (moving average) – for future remaining-time estimates."""
     if frames <= 0 or seconds <= 0:
         return
     t = load_timing(workdir)

@@ -1,4 +1,4 @@
-"""Neuer HTTP-Server (astrostack/web) auf Core: Sicherheit, JSON-API, Bilder, Server-Sent Events, Start."""
+"""HTTP server (astrostack/web) on Core: security, JSON API, images, server-sent events, start."""
 import json
 import socket
 import threading
@@ -41,7 +41,7 @@ def _stop(srv):
 
 @pytest.fixture
 def bare(tmp_path, monkeypatch):
-    """Server ohne Projekte (schnell) – für Sicherheit und Ereignisse."""
+    """Server without projects (fast) – for security and events."""
     s = _settings(tmp_path, monkeypatch, str(tmp_path / "work"))
     co = core.Core(s.workdir, workers=1)
     srv = _serve(co, s)
@@ -52,7 +52,7 @@ def bare(tmp_path, monkeypatch):
 
 @pytest.fixture
 def full(c, tmp_path, monkeypatch):  # noqa: F811
-    """Server mit Rohdaten und nachgebautem PixInsight (aus test_core)."""
+    """Server with raw data and the fake PixInsight (from test_core)."""
     co, data = c
     s = _settings(tmp_path, monkeypatch, co.ws.root, co.pixinsight)
     srv = _serve(co, s)
@@ -80,7 +80,7 @@ def call(srv, method, path, body=None, headers=None, raw=False):
             return e.code, out, e.headers
 
 
-# ---------------------------------------------------------------- Sicherheit
+# ---------------------------------------------------------------- security
 
 def test_host_and_header_checks(bare):
     assert call(bare, "GET", "api/projects", headers={"Host": "evil.example"})[0] == 403
@@ -122,7 +122,7 @@ def test_bootstrap_and_settings_never_return_the_token(bare):
     st, body, _ = call(bare, "POST", "api/settings", {"analysis_workers": "3", "pixinsight": "/nirgends/PixInsight"})
     assert st == 200 and body["restart_needed"] is False and "mcp_token" not in body["settings"]
     assert bare.core.workers == 3 and bare.core.pixinsight == "/nirgends/PixInsight"
-    assert Settings.load().mcp_token == TOKEN                          # Schlüssel bleibt erhalten
+    assert Settings.load().mcp_token == TOKEN                          # the key is kept
     st, raw, _ = call(bare, "GET", "api/tasks", raw=True)
     assert st == 200 and json.loads(raw)["running"] == []
 
@@ -143,7 +143,7 @@ def test_request_threads_release_db_connections(bare):
     assert len(bare.core.db._all) <= 4
 
 
-# ---------------------------------------------------------------- JSON-API mit echten Daten
+# ---------------------------------------------------------------- JSON API with real data
 
 def test_project_api_end_to_end(full):
     srv, data = full
@@ -158,7 +158,7 @@ def test_project_api_end_to_end(full):
     assert tiles[0]["name"] == "vdB 131" and tiles[0]["lights"] == 6
     st, p, _ = call(srv, "GET", "api/projects/%d" % pid)
     assert p["plan"]["ready"] and p["description"] == "Iris"
-    assert call(srv, "GET", "api/projects/vdB%20131")[1]["id"] == pid      # auch per Name
+    assert call(srv, "GET", "api/projects/vdB%20131")[1]["id"] == pid      # also by name
     st, body, _ = call(srv, "GET", "api/projects/999")
     assert st == 404 and "nicht gefunden" in body["error"]
     assert call(srv, "POST", "api/projects/gibt-es-nicht/refresh")[0] == 404
@@ -181,7 +181,7 @@ def test_project_api_end_to_end(full):
     assert any(s["edited"] for r in plan["runs"] for s in r["settings"])
     assert call(srv, "POST", "api/projects/%d/plan" % pid, {"options": {"gibts": 1}})[0] == 400
 
-    # Thumbnail aus dem gespeicherten .npy, mit ETag und optional dauerhaft cachebar
+    # thumbnail from the stored .npy, with ETag and optionally cacheable forever
     st, img, h = call(srv, "GET", "api/thumb/%d" % first["id"], raw=True)
     assert st == 200 and img[:2] == b"\xff\xd8" and h["Content-Type"] == "image/jpeg" and h["Cache-Control"] == "no-cache"
     assert call(srv, "GET", "api/thumb/%d" % first["id"], headers={"If-None-Match": h["ETag"]}, raw=True)[0] == 304
@@ -234,7 +234,7 @@ def test_project_api_end_to_end(full):
 # ---------------------------------------------------------------- Server-Sent Events
 
 class SSE:
-    """Minimaler SSE-Client über einen rohen Socket (damit sich das Trennen genau prüfen lässt)."""
+    """Minimal SSE client over a raw socket (so that disconnecting can be checked exactly)."""
 
     def __init__(self, srv, query="", headers=None):
         self.sock = socket.create_connection(("127.0.0.1", srv.server_address[1]), timeout=5)
@@ -247,7 +247,7 @@ class SSE:
             pass
 
     def next(self, timeout=5.0):
-        """Nächstes Ereignis (Kommentare/Heartbeats übersprungen) → dict(id, event, data)."""
+        """Next event (comments/heartbeats skipped) → dict(id, event, data)."""
         end = time.monotonic() + timeout
         ev = {}
         while time.monotonic() < end:
@@ -299,13 +299,13 @@ def test_sse_resume_with_last_event_id(bare):
     sse = SSE(bare, headers={"Last-Event-ID": str(ids[0])})
     got = [sse.next(), sse.next()]
     assert [(e["id"], e["data"]["n"]) for e in got] == [(ids[1], 1), (ids[2], 2)]
-    nid = hub.publish("test", {"n": 3})                               # live hinterher
+    nid = hub.publish("test", {"n": 3})                               # live afterwards
     assert sse.next()["id"] == nid
     sse.close()
     sse = SSE(bare, "?last=%d" % ids[1])
     assert sse.next()["id"] == ids[2]
     sse.close()
-    sse = SSE(bare)                                                   # ohne Nummer: ab jetzt
+    sse = SSE(bare)                                                   # without a number: from now on
     nid = hub.publish("test", {"n": 4})
     assert sse.next()["id"] == nid
     sse.close()
@@ -313,14 +313,14 @@ def test_sse_resume_with_last_event_id(bare):
 
 def test_sse_reset_on_gap_or_foreign_id(bare):
     hub = bare.core.tasks.hub
-    for i in range(600):                                              # mehr als der Puffer hält
+    for i in range(600):                                              # more than the buffer holds
         hub.publish("test", {"n": i})
     for q in ("?last=1", "?last=999999", "?last=abc"):
         sse = SSE(bare, q)
         ev = sse.next()
         assert ev["event"] == "reset" and ev["data"]["last_event"] == hub.last_id == ev["id"]
         nid = hub.publish("test", {"n": "neu"})
-        assert sse.next()["id"] == nid                                # danach geht es lückenlos weiter
+        assert sse.next()["id"] == nid                                # afterwards it continues without gaps
         sse.close()
 
 
@@ -337,12 +337,12 @@ def test_sse_disconnect_frees_thread_and_shutdown_does_not_hang(bare):
     while len(_request_threads()) > base and time.monotonic() < end:
         time.sleep(0.05)
     assert len(_request_threads()) == base
-    open_client = SSE(bare)                                           # ein verbundener Client hält nichts auf
+    open_client = SSE(bare)                                           # a connected client does not hold anything up
     t0 = time.monotonic()
     bare.stop()
     bare.thread.join(5)
     assert not bare.thread.is_alive() and time.monotonic() - t0 < 3
-    assert open_client.next(5) is None                                # Strom endet sauber
+    assert open_client.next(5) is None                                # the stream ends cleanly
     open_client.close()
 
 
@@ -355,7 +355,7 @@ def test_sse_heartbeat(bare):
     sse.close()
 
 
-# ---------------------------------------------------------------- Start und Beenden
+# ---------------------------------------------------------------- start and shutdown
 
 def test_quit_stops_server(bare):
     st, body, _ = call(bare, "POST", "api/quit")
@@ -369,7 +369,7 @@ def test_static_page(bare):
     assert st == 200 and b"/api/bootstrap" in html and h["Content-Type"].startswith("text/html")
 
 
-# ---------------------------------------------------------------- Dialoge, MCP-Infos, Programmfenster
+# ---------------------------------------------------------------- dialogs, MCP info, program window
 
 def test_pickers_and_pixinsight_check(bare, monkeypatch, tmp_path):
     from types import SimpleNamespace
@@ -390,7 +390,7 @@ def test_pickers_and_pixinsight_check(bare, monkeypatch, tmp_path):
     st, r, _ = call(bare, "POST", "api/pick-folder", {})
     assert st == 400 and "eintippen" in r["error"]
     assert call(bare, "POST", "api/pick-folder", {"initial": 5})[0] == 400
-    # die echte Prüfung der alten App ist eingehängt
+    # the real check is hooked in
     monkeypatch.undo()
     st, r, _ = call(bare, "POST", "api/check-pixinsight", {"path": str(tmp_path / "nichts.exe")})
     assert st == 200 and r["ok"] is False and r["exists"] is False
@@ -400,7 +400,7 @@ def test_mcp_info_and_new_token(bare):
     st, info, _ = call(bare, "POST", "api/mcp-info")
     assert st == 200 and info["token"] == TOKEN and info["url"] == bare.url + "mcp"
     assert TOKEN in info["claude_code"] and "b2stacker" in info["opencode"]
-    assert call(bare, "GET", "api/mcp-info")[0] == 404                  # nie per GET
+    assert call(bare, "GET", "api/mcp-info")[0] == 404                  # never via GET
     st, info, _ = call(bare, "POST", "api/mcp-token")
     assert st == 200 and info["token"] != TOKEN and Settings.load().mcp_token == info["token"]
     init = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}

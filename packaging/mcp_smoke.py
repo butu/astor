@@ -1,5 +1,5 @@
-"""Prüft die fertige exe als MCP-Server – genau so, wie die Claude-Desktop-App sie startet (stdin/stdout-Pipes).
-Aufruf: python packaging/mcp_smoke.py dist/b2stacker.exe   (startet b2stacker bei Bedarf ohne Fenster)"""
+"""Checks the packaged exe as an MCP server – exactly as the Claude desktop app starts it (stdin/stdout pipes).
+Usage: python packaging/mcp_smoke.py dist/b2stacker.exe   (starts b2stacker without a window if needed)"""
 import json
 import os
 import queue
@@ -65,7 +65,7 @@ time.sleep(2)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 os.environ.pop("B2_APP_URL", None)
 from astrostack import appclient  # noqa: E402
-if not appclient.find():                                                  # App muss das MCP-Ende überleben
+if not appclient.find():                                                  # the app must survive the end of MCP
     raise SystemExit("App läuft nach dem Ende der MCP-Verbindung nicht mehr")
 print("App läuft nach dem Ende der MCP-Verbindung weiter")
 print("MCP-Server der exe OK")

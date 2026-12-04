@@ -1,8 +1,8 @@
-"""Bearbeitungs-Checkliste nach dem Stacken – Reihenfolge für PixInsight (mit RC-Astro-Werkzeugen).
+"""Processing checklist after stacking – order for PixInsight (with RC Astro tools).
 
-Grundregel: Alles, was das Bild „misst“ (Verläufe, Farbe, Schärfe, Rauschen), passiert LINEAR – also vor dem
-Strecken. Erst danach wird gestreckt und gestaltet. Die Schlüssel sind stabil, damit abgehakte Punkte auch mit
-neuen Programmversionen erhalten bleiben.
+Basic rule: everything that “measures” the image (gradients, colour, sharpness, noise) happens LINEAR – that is
+before stretching. Only then is it stretched and shaped. The keys are stable so that ticked items survive new
+program versions.
 """
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ _NONLINEAR = [
 
 
 def items(outputs: list[str]) -> list[dict]:
-    """Checkliste passend zu den vorhandenen Ergebnissen (z. B. ["RGB"], ["Ha","OIII"], ["RGB","Ha","OIII"])."""
+    """Checklist matching the available results (e.g. ["RGB"], ["Ha","OIII"], ["RGB","Ha","OIII"])."""
     outs = {o.upper() for o in outputs}
     has_rgb = bool(outs & {"RGB", "L", "R", "G", "B"}) or not outs
     has_nb = bool(outs & {"HA", "OIII", "SII"})
@@ -74,7 +74,7 @@ def items(outputs: list[str]) -> list[dict]:
 
 
 def outputs_for(label: str) -> list[str]:
-    """Lauf-Name → Ergebnisse für die Checkliste: „HaO3“ (Dualband) → Ha + OIII, „RGB“ → RGB, „L“ → L …"""
+    """Run name → results for the checklist: “HaO3” (dual-band) → Ha + OIII, “RGB” → RGB, “L” → L …"""
     u = (label or "").upper().replace(" ", "")
     if u in ("SHO", "HSO", "HOO", "OHS"):
         return ["Ha", "OIII"] + (["SII"] if "S" in u else [])

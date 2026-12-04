@@ -1,4 +1,4 @@
-"""Bericht 2 §14: StarAlignment-Parameter aus den gemessenen Sternen; Plausibilität des Stacks."""
+"""Report 2 §14: StarAlignment parameters from the measured stars; plausibility of the stack."""
 from astrostack import plan
 from astrostack.engines import pixinsight as pi
 
@@ -9,7 +9,7 @@ def test_large_oval_stars_get_adapted_detection():
     sd = plan.star_detection(NGC3486)
     p = sd["params"]
     assert 0.4 <= float(p["maxStarDistortion"]) <= 0.5
-    assert p["hotPixelFilterRadius"] == 2 and p["noiseReductionFilterRadius"] == 2       # Zahlen, nie Text
+    assert p["hotPixelFilterRadius"] == 2 and p["noiseReductionFilterRadius"] == 2       # numbers, never text
     assert 4 <= int(p["minStructureSize"]) <= 12
     assert "ovale" in sd["why"] and "große" in sd["why"]
     checked, notes = pi.check_wbpp_params(p)

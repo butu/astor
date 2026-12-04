@@ -1,8 +1,8 @@
-"""Schritt 2: Header lesen – Typ, Filter, Kamera, Gain, Belichtung … (nur der Kopf der Datei).
+"""Step 2: read headers – type, filter, camera, gain, exposure … (only the head of the file).
 
-Nutzt den erprobten Header-Übersetzer ``fitsmeta`` (NINA, ASIAIR, Ekos, SharpCap …). Das vollständige
-``FrameMeta`` landet als JSON in ``files.meta_json``, die wichtigsten Felder zusätzlich als Spalten.
-Fehler (kaputte Datei, unbekanntes Format) werden pro Datei gespeichert und stoppen nichts.
+Uses the proven header translator ``fitsmeta`` (NINA, ASIAIR, Ekos, SharpCap …). The complete ``FrameMeta``
+is stored as JSON in ``files.meta_json``, the most important fields also as columns.
+Errors (broken file, unknown format) are stored per file and stop nothing.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from .. import db as dbm
 from .. import fitsmeta as fm
 from ..i18n import tr
 
-HEADER_VERSION = 1            # erhöhen, wenn sich fitsmeta so ändert, dass alte Ergebnisse falsch sind
+HEADER_VERSION = 1            # raise when fitsmeta changes so that old results are wrong
 
 _COLUMNS = ("type", "is_master", "source", "object", "filter", "filter_kind", "exposure", "gain", "offset",
             "readout", "binning", "width", "height", "bayer", "ccd_temp", "date_obs", "night")
@@ -23,7 +23,7 @@ _COLUMNS = ("type", "is_master", "source", "object", "filter", "filter_kind", "e
 def _read(path: str):
     try:
         return fm.read_meta(path), None
-    except Exception as e:  # noqa: BLE001 – jede Datei für sich
+    except Exception as e:  # noqa: BLE001 – each file on its own
         return None, fm.friendly_error(e) if hasattr(fm, "friendly_error") else str(e)
 
 
@@ -91,8 +91,8 @@ def read_headers(db: dbm.Database, pid: int, progress=None, cancel=None, workers
 
 
 def summarize_new(db: dbm.Database, event_id: int | None, file_ids: list[int]) -> dict | None:
-    """History-Eintrag ``files_discovered`` um Klartext-Bausteine ergänzen: je Art, Filter und Nacht die Anzahl
-    und Stunden (erst nach dem Header-Lesen bekannt). → neue Daten des Eintrags"""
+    """Add plain-language parts to the history entry ``files_discovered``: count and hours per kind, filter and
+    night (only known after reading the headers). → new data of the entry"""
     if not event_id or not file_ids:
         return None
     groups: dict[tuple, dict] = {}

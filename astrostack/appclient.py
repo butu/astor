@@ -1,8 +1,8 @@
-"""Verbindung zur laufenden b2stacker-App (lokaler HTTP-Server auf 127.0.0.1).
+"""Connection to the running b2stacker app (local HTTP server on 127.0.0.1).
 
-KI-Werkzeuge (MCP-Server) und Kommandozeile reihen Aufträge über die App ein, statt selbst zu rechnen:
-eine Warteschlange, nie zwei PixInsight-Instanzen, und im Programmfenster sieht man live, was passiert.
-Läuft die App nicht, kann sie gestartet werden (Programmfenster bzw. ohne Fenster, wenn keins möglich ist).
+AI tools (MCP server) and the command line queue tasks through the app instead of calculating themselves: one
+queue, never two PixInsight instances, and the program window shows live what happens.
+If the app is not running, it can be started (program window, or without a window when none is possible).
 """
 from __future__ import annotations
 
@@ -15,12 +15,12 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-PORTS = range(8765, 8785)            # dieselben Ports, die der Server beim Start durchprobiert
+PORTS = range(8765, 8785)            # the same ports the server tries at start
 START_TIMEOUT = 45.0
 
 
 class AppError(Exception):
-    """Fehler der App in Klartext (z. B. „Projekt nicht gefunden“)."""
+    """Error of the app in plain language (e.g. “Project not found”)."""
 
     def __init__(self, msg: str, status: int | None = None):
         super().__init__(msg)
@@ -66,9 +66,9 @@ def _can_show_window() -> bool:
 
 
 def independent_env() -> dict:
-    """Umgebung für einen eigenständigen Neustart der exe. Ohne PYINSTALLER_RESET_ENVIRONMENT hält sich eine
-    Einzeldatei-exe für einen Unterprozess ihres Starters: sie teilt dessen entpackten Temp-Ordner, der Starter kann
-    beim Beenden nicht aufräumen (hängt), und das neue Programm verliert seine Dateien, wenn der Starter endet."""
+    """Environment for an independent restart of the exe. Without PYINSTALLER_RESET_ENVIRONMENT a one-file exe
+    considers itself a subprocess of its starter: it shares its unpacked temp folder, the starter cannot clean up
+    when it ends (hangs), and the new program loses its files when the starter ends."""
     env = dict(os.environ)
     if getattr(sys, "frozen", False):
         env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
@@ -76,15 +76,16 @@ def independent_env() -> dict:
 
 
 def start_cwd() -> str:
-    """Arbeitsordner für den Start der App: Ordner der exe bzw. des Quellcodes – nie der des Starters. Die
-    MCP-Brücke läuft unter der Claude-Desktop-App in ``C:\Windows\System32``; das erbten sonst App und PixInsight."""
+    """Working folder for starting the app: folder of the exe or of the source code – never that of the starter. The
+    MCP bridge runs under the Claude desktop app in ``C:\\Windows\\System32``; otherwise the app and PixInsight
+    would inherit it."""
     if getattr(sys, "frozen", False):
         return os.path.dirname(sys.executable)
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def start(window: bool | None = None, timeout: float = START_TIMEOUT) -> str:
-    """App im Hintergrund starten (losgelöst: läuft weiter, wenn der Aufrufer endet) und auf sie warten."""
+    """Start the app in the background (detached: keeps running when the caller ends) and wait for it."""
     window = _can_show_window() if window is None else window
     kw = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True,
               env=independent_env(), cwd=start_cwd())
@@ -116,7 +117,7 @@ class Client:
         self.url = find()
         if not self.url:
             if os.environ.get("B2_APP_URL") and os.environ.get("B2_AUTOSTART") != "1":
-                # feste Adresse: dort läuft nichts – nicht woanders starten (Dev-Instanz: B2_AUTOSTART=1 + B2_PORT)
+                # fixed address: nothing runs there – do not start elsewhere (development instance: B2_AUTOSTART=1 + B2_PORT)
                 raise AppError("b2stacker is not running at %s." % os.environ["B2_APP_URL"])
             if not self.autostart:
                 raise AppError("b2stacker is not running. Please open b2stacker.")

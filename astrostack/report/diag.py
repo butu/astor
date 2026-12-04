@@ -1,4 +1,4 @@
-"""Rig-Diagnose: sucht Hinweise auf Probleme mit Fokus, Nachführung, Optik, Dithering, Kamera, Wetter."""
+"""Rig diagnosis: looks for signs of problems with focus, tracking, optics, dithering, camera, weather."""
 import datetime
 import json
 import os
@@ -14,7 +14,7 @@ def _f(x):
     except (TypeError, ValueError): return float('nan')
 
 def _thumb(path):
-    """Thumbnails liegen als float16 (scipy kann damit nicht rechnen); übergelaufene Sterne (inf) kappen."""
+    """Thumbnails are float16 (scipy cannot compute with that); cap overflowed stars (inf)."""
     t = np.load(path).astype(np.float32)
     return np.nan_to_num(t, nan=0.0, posinf=65535.0, neginf=0.0)
 
@@ -35,7 +35,7 @@ def _shift(a, b):
 
 def rig_diagnostics(rows, scale, analysis_dir):
     """Looks for problems with the rig. Returns checks (good/warning/critical/info) plus chart data."""
-    rr = [r for r in rows if r.get('tiles_fwhm') and r.get('night')]   # ohne Nacht keine Zeitverläufe
+    rr = [r for r in rows if r.get('tiles_fwhm') and r.get('night')]   # no time trends without a night
     if not rr: return None
     rr.sort(key=lambda r: r['t'])
     use = [r for r in rr if r['status'] not in ('rejected', 'suggest')]
@@ -164,7 +164,7 @@ def rig_diagnostics(rows, scale, analysis_dir):
         v = [r for r in v if r['status'] != 'rejected']; sh = []
         for a, b in zip(v, v[1:]):
             if a['pier'] != b['pier']: continue
-            if callable(analysis_dir):          # neue Arbeitsweise: Thumbnails nach Prüfsumme
+            if callable(analysis_dir):          # new way of working: thumbnails by checksum
                 pa, pb = analysis_dir(a), analysis_dir(b)
             else:
                 pa = os.path.join(analysis_dir, 'thumbs', thumb_name(a['path']))

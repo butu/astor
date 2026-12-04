@@ -1,8 +1,8 @@
-"""b2stacker in der Claude-Desktop-App als MCP-Server eintragen (oder wieder austragen).
+"""Register b2stacker as an MCP server in the Claude desktop app (or remove it again).
 
-Die Datei ``claude_desktop_config.json`` gehört der Claude-App und enthält evtl. andere Server und Einstellungen:
-nur der Eintrag ``mcpServers.b2stacker`` wird geändert, vorher wird eine Sicherung angelegt, und eine
-unlesbare Datei wird nie überschrieben.
+The file ``claude_desktop_config.json`` belongs to the Claude app and may contain other servers and settings:
+only the entry ``mcpServers.b2stacker`` is changed, a backup is made first, and an unreadable file is never
+overwritten.
 """
 from __future__ import annotations
 
@@ -18,16 +18,16 @@ FILE = "claude_desktop_config.json"
 
 
 def config_candidates() -> list[str]:
-    """Mögliche Orte der Konfiguration (normale Installation und Microsoft-Store-Version unter Windows)."""
-    if os.environ.get("B2_CLAUDE_CONFIG"):                     # Tests / Sonderfälle
+    """Possible places of the configuration (normal installation and Microsoft Store version on Windows)."""
+    if os.environ.get("B2_CLAUDE_CONFIG"):                     # tests / special cases
         return [os.environ["B2_CLAUDE_CONFIG"]]
     out = []
     if sys.platform == "win32":
         appdata = os.environ.get("APPDATA") or os.path.expanduser(r"~\AppData\Roaming")
         out.append(os.path.join(appdata, "Claude", FILE))
         local = os.environ.get("LOCALAPPDATA") or os.path.expanduser(r"~\AppData\Local")
-        # Store-/MSIX-Installation (Paketname je nach Version) und ältere Installationsorte
-        # Store-/MSIX-Installation: der Paketordner existiert auch, wenn die Konfiguration noch fehlt
+        # Store/MSIX installation (package name depends on the version) and older installation places
+        # Store/MSIX installation: the package folder also exists when the configuration is still missing
         for pkg in sorted(glob.glob(os.path.join(local, "Packages", "Claude_*"))
                           + glob.glob(os.path.join(local, "Packages", "*Claude*"))):
             hit = os.path.join(pkg, "LocalCache", "Roaming", "Claude", FILE)
@@ -45,8 +45,8 @@ def config_candidates() -> list[str]:
 
 
 def server_entry(command: str | None = None) -> dict:
-    """Wie die Claude-App b2stacker startet: die installierte exe (``command``), sonst dieselbe exe bzw. derselbe
-    Python wie jetzt."""
+    """How the Claude app starts b2stacker: the installed exe (``command``), otherwise the same exe or the same Python
+    as now."""
     if command:
         entry = {"command": command, "args": ["mcp"]}
     elif getattr(sys, "frozen", False):
@@ -59,7 +59,7 @@ def server_entry(command: str | None = None) -> dict:
 
 
 def _targets() -> list[str]:
-    """Vorhandene Konfigurationsdateien; sonst die erste, deren Claude-Ordner existiert."""
+    """Existing configuration files; otherwise the first whose Claude folder exists."""
     cands = config_candidates()
     have = [p for p in cands if os.path.exists(p)]
     if have:
@@ -94,10 +94,10 @@ def _write(p: str, d: dict) -> None:
 
 
 def status() -> dict:
-    """Ist b2stacker eingetragen, und zeigt der Eintrag auf dieses Programm?"""
+    """Is b2stacker registered, and does the entry point to this program?"""
     cands = config_candidates()
     claude = any(os.path.isdir(os.path.dirname(p)) for p in cands)
-    if not claude and sys.platform == "win32":     # MSIX: Paket da, aber LocalCache\Roaming\Claude noch nicht
+    if not claude and sys.platform == "win32":     # MSIX: package present, but LocalCache\Roaming\Claude not yet
         claude = any(os.path.isdir(p.split(os.sep + "LocalCache")[0]) for p in cands if os.sep + "LocalCache" in p)
     want = server_entry()
     files = []
@@ -130,7 +130,7 @@ def install(command: str | None = None) -> dict:
         raise ValueError(tr("Claude desktop app not found. Looked in: %s. If Claude is installed: in Claude open the folder under Settings → Developer → “Edit config” and report the path – or set the program path by hand in the “b2stacker” entry there: %s")
                          % ("; ".join(config_candidates()) or "–", server_entry()["command"]))
     for p in targets:
-        d = _read(p)                                         # unlesbar → Abbruch, nichts wird geschrieben
+        d = _read(p)                                         # unreadable → abort, nothing is written
         servers = d.get("mcpServers")
         if servers is not None and not isinstance(servers, dict):
             raise ValueError(tr("mcpServers in %s has an unexpected format – nothing changed.") % p)

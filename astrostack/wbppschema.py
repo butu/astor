@@ -1,25 +1,25 @@
-"""Alle WBPP-Einstellungen, die b2stacker setzt – mit Art des Werts und gültigem Bereich.
+"""All WBPP settings that b2stacker sets – with value type and valid range.
 
-Warum: Weg B setzt die Eigenschaften der WBPP-Engine direkt (``engine[k] = wert`` in ``pjsr/b2launch.js``).
-WBPP prüft die Art erst, wenn es den Wert an einen Prozess weitergibt – mitten im Lauf. Ein ``"2"`` statt ``2``
-ließ so beim Ausrichten jeden Frame scheitern (vdB 131, RGB, 05.11.2026), nachdem schon minutenlang kalibriert
-worden war. Deshalb gilt hier:
+Why: route B sets the properties of the WBPP engine directly (``engine[k] = value`` in ``pjsr/b2launch.js``).
+WBPP checks the type only when it passes the value on to a process – in the middle of the run. A ``"2"`` instead
+of ``2`` made every frame fail during registration (vdB 131, RGB, 2026-11-05) after minutes of calibration.
+Therefore:
 
-- Jede Einstellung, die an WBPP geht, steht in ``SCHEMA``. Unbekannte Namen sind ein Fehler (Tippfehler oder eine
-  neue Einstellung, die erst hier eingetragen werden muss) – nichts geht ungeprüft durch.
-- ``normalize`` wandelt um, was eindeutig ist (``"2"`` → 2, ``"0,52"`` → 0.52, ``"true"`` → True) und begrenzt
-  Zahlen auf den gültigen Bereich (mit Hinweis). Was sich nicht umwandeln lässt, ist ein Fehler mit Klartext.
-- ``b2launch.js`` prüft in PixInsight zusätzlich gegen die echten Voreinstellungen der installierten WBPP-Version,
-  bevor gerechnet wird; das nachgebaute PixInsight der Tests prüft genauso streng.
+- Every setting sent to WBPP is listed in ``SCHEMA``. Unknown names are an error (a typo or a new setting
+  that has to be added here first) – nothing passes unchecked.
+- ``normalize`` converts what is unambiguous (``"2"`` → 2, ``"0,52"`` → 0.52, ``"true"`` → True) and clamps
+  numbers to the valid range (with a notice). Whatever cannot be converted is an error with plain text.
+- ``b2launch.js`` additionally checks in PixInsight against the real defaults of the installed WBPP version
+  before computing; the fake PixInsight of the tests is just as strict.
 """
 from __future__ import annotations
 from .i18n import tr
 
 B, I, F, S = "bool", "int", "float", "str"
 
-# Name → (Art, kleinster Wert, größter Wert) bzw. (Art, None, None). Bereiche wie in PixInsight 1.9 / WBPP 2.7–3.2.
+# name → (type, minimum, maximum) or (type, None, None). Ranges as in PixInsight 1.9 / WBPP 2.7–3.2.
 SCHEMA: dict[str, tuple] = {
-    # Ablauf
+    # pipeline
     "autoIntegrationMode": (B, None, None),
     "imageRegistration": (B, None, None),
     "integrate": (B, None, None),
@@ -48,7 +48,7 @@ SCHEMA: dict[str, tuple] = {
     "sensitivity": (F, 0.0, 1.0),
     "peakResponse": (F, 0.0, 1.0),
     "maxStarDistortion": (F, 0.0, 1.0),
-    # Skripte
+    # scripts
     "usePipelineBuilderScript": (B, None, None),
     "pipelineBuilderScriptFile": (S, None, None),
     "usePipelineScript": (B, None, None),
@@ -58,13 +58,13 @@ SCHEMA: dict[str, tuple] = {
 STAR_DETECTION = ("hotPixelFilterRadius", "noiseReductionFilterRadius", "structureLayers", "minStructureSize",
                   "sensitivity", "peakResponse", "maxStarDistortion")
 
-# Index-Parameter (``engine[name][i]``): Name → (Art, kleinster, größter Wert)
+# index parameters (``engine[name][i]``): name → (type, minimum, maximum)
 INDEXED: dict[str, tuple] = {"rejection": (I, 0, 5)}
 DRIZZLE = {"enabled": (B, None, None), "scale": (I, 1, 4), "dropShrink": (F, 0.0, 1.0)}
 
 
 class WbppParamError(ValueError):
-    """Einstellungen passen nicht zu WBPP. ``problems`` = Klartext je Einstellung."""
+    """Settings do not fit WBPP. ``problems`` = plain text per setting."""
 
     def __init__(self, problems: list[str]):
         self.problems = problems
@@ -72,7 +72,7 @@ class WbppParamError(ValueError):
 
 
 def _cast(name: str, value, spec: tuple):
-    """→ (Wert, Hinweis oder None). Wirft ValueError mit Klartext."""
+    """→ (value, notice or None). Raises ValueError with plain text."""
     kind, lo, hi = spec
     if kind == B:
         if isinstance(value, bool):
@@ -113,7 +113,7 @@ def _cast(name: str, value, spec: tuple):
 
 
 def normalize(params: dict) -> tuple[dict, list[str]]:
-    """Alle Parameter prüfen und in die richtige Art bringen. → (Parameter, Hinweise). Wirft WbppParamError."""
+    """Check all parameters and convert them to the right type. → (parameters, notices). Raises WbppParamError."""
     out, notes, problems = {}, [], []
     for k, v in (params or {}).items():
         spec = SCHEMA.get(k)
@@ -133,7 +133,7 @@ def normalize(params: dict) -> tuple[dict, list[str]]:
 
 
 def normalize_job(job: dict) -> list[str]:
-    """Den ganzen Auftrag (params, indexed, drizzle) in place prüfen. → Hinweise. Wirft WbppParamError."""
+    """Check the whole job (params, indexed, drizzle) in place. → notices. Raises WbppParamError."""
     params, notes = normalize(job.get("params") or {})
     problems = []
     indexed = {}
@@ -178,14 +178,14 @@ def normalize_job(job: dict) -> list[str]:
 
 
 def star_values(values: dict) -> dict:
-    """Von Hand eingegebene Sternerkennungs-Werte prüfen (beim Speichern im Plan) → als Zahlen; Fehler mit Klartext."""
+    """Check star detection values entered by hand (when saving in the plan) → as numbers; errors with plain text."""
     out, problems = {}, []
     for k, v in (values or {}).items():
         if k not in STAR_DETECTION:
             problems.append(tr("unknown star detection value “%s”") % k)
             continue
         if v in (None, ""):
-            out[k] = None                       # zurück auf Automatik
+            out[k] = None                       # back to automatic
             continue
         try:
             out[k], _ = _cast(k, v, SCHEMA[k])

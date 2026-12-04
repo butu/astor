@@ -1,8 +1,8 @@
-"""PixInsight nie mit dem Arbeitsordner von b2stacker starten.
+"""Never start PixInsight with b2stacker's working folder.
 
-PixInsight 1.9.6 stürzt sofort ab (QtWebEngine, Code 0x80000003), wenn der Arbeitsordner C:\Windows\System32 ist –
-den erbt b2stacker, wenn es über die MCP-Brücke aus der Claude-Desktop-App gestartet wird (0.14.1, Selbsttest:
-„PixInsight hat das Startskript nicht ausgeführt“). Jeder Start bekommt deshalb den Programmordner von PixInsight."""
+PixInsight 1.9.6 crashes immediately (QtWebEngine, code 0x80000003) if the working folder is C:\\Windows\\System32 –
+which b2stacker inherits when it is started via the MCP bridge from the Claude desktop app (0.14.1, self-test:
+"PixInsight did not run the launch script"). Every start therefore gets PixInsight's program folder."""
 import json
 import os
 import subprocess
@@ -28,7 +28,7 @@ def test_pixinsight_cwd(tmp_path):
     exe.parent.mkdir(parents=True)
     exe.write_text("")
     assert system.pixinsight_cwd(str(exe)) == str(exe.parent)
-    assert system.pixinsight_cwd("PixInsight.exe") is None            # ohne Ordner: wie bisher
+    assert system.pixinsight_cwd("PixInsight.exe") is None            # without a folder: as before
     assert system.pixinsight_cwd(str(tmp_path / "fehlt" / "PixInsight.exe")) is None
     assert system.pixinsight_cwd("") is None
 
@@ -41,7 +41,7 @@ def test_handover_starts_pixinsight_in_its_folder(tmp_path, monkeypatch):
     job.write_text(json.dumps({"result": str(tmp_path / "r.json")}), encoding="utf-8")
     other = tmp_path / "anderswo"
     other.mkdir()
-    monkeypatch.chdir(other)                                         # eigener Arbeitsordner der App (z. B. System32)
+    monkeypatch.chdir(other)                                         # the app's own working folder (e.g. System32)
     seen = {}
 
     def popen(cmd, **kw):

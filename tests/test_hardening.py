@@ -1,4 +1,4 @@
-"""Regressionen aus der Härtungsrunde 0.9.3: komische Daten, kaputte Einstellungen, API-Eingaben, Messfehler."""
+"""Regressions from the 0.9.3 hardening round: odd data, broken settings, API input, measurement errors."""
 import json
 import os
 import subprocess
@@ -17,7 +17,7 @@ H, W = 400, 600
 
 
 def star_field(seed=0, fwhm=2.6, ecc=0.0, trail=False, n=60):
-    """Sternfeld mit festen Sternpositionen; optional Nachführfehler (ecc) oder Satellitenspur."""
+    """Star field with fixed star positions; optionally a tracking error (ecc) or a satellite trail."""
     rng, srng = np.random.default_rng(seed), np.random.default_rng(42)
     yy, xx = np.mgrid[0:H, 0:W]
     img = np.full((H, W), 1500.0)
@@ -61,9 +61,9 @@ def test_garbage_date_is_dropped_and_night_comes_from_path():
 
 
 @pytest.mark.parametrize("path,night", [
-    ("/x/2026-10-21_02-15-00__2.10__RGB_300.00s_0001.fits", "2026-10-20"),    # NINA, nach Mitternacht
+    ("/x/2026-10-21_02-15-00__2.10__RGB_300.00s_0001.fits", "2026-10-20"),    # NINA, after midnight
     ("/x/Light_NGC7000_180.0s_Bin1_gain100_20261021-213000_-10.0C_0001.fit", "2026-10-21"),  # ASIAIR
-    ("/x/2026-10-21_12-30-00__RGB_0001.fits", "2026-10-21"),                     # Grenze: genau 12 h abziehen
+    ("/x/2026-10-21_12-30-00__RGB_0001.fits", "2026-10-21"),                     # boundary: subtract exactly 12 h
     ("/x/2026-10-21_11-59-00__RGB_0001.fits", "2026-10-20"),
     ("/a/2026-02-30/x.fits", None), ("/a/b/x.fits", None),
 ])
@@ -101,7 +101,7 @@ def test_friendly_errors(exc, part):
         assert msg == str(exc)
 
 
-# ------------------------------------------------------------------ Messung
+# ------------------------------------------------------------------ measurement
 
 def _meta():
     return fm.FrameMeta(path="x", bayer="RGGB")
@@ -110,7 +110,7 @@ def _meta():
 @pytest.mark.parametrize("data,part", [
     (np.full((4, 4), 1000.0), "zu klein"), (np.full((H, W), np.nan), "keine gültigen"),
     (np.zeros((H, W)), "leer"), (np.full((H, W), 65535.0), "leer"),
-    (np.full((3, H, W), 1000.0), "3 Bildebenen"),        # Bericht 0.9.3: Würfel ließ später das Stacken scheitern
+    (np.full((3, H, W), 1000.0), "3 Bildebenen"),        # report 0.9.3: a cube made stacking fail later
 ])
 def test_unusable_images_raise_clear_errors(data, part):
     with pytest.raises(fm.FrameUnusable, match=part):
@@ -141,7 +141,7 @@ def test_satellite_trail_does_not_inflate_fwhm_but_tracking_errors_stay_visible(
 def test_trail_mask_needs_collinear_points():
     line = np.array([[10 + i * 5, 10 + i * 10, 3, 0.95, np.arctan2(5, 10)] for i in range(5)])
     scattered = line.copy()
-    scattered[:, 0] = [10, 80, 30, 150, 60]                 # parallel, aber verstreut (Nachführung)
+    scattered[:, 0] = [10, 80, 30, 150, 60]                 # parallel but scattered (tracking)
     assert analyze._trail_mask(line).all()
     assert not analyze._trail_mask(scattered).any()
     assert not analyze._trail_mask(line[:3]).any(), "weniger als 4 Punkte sind keine Spur"
@@ -161,7 +161,7 @@ def _metas(paths):
     return [fm.read_meta(p) for p in paths]
 
 
-# ------------------------------------------------------------------ Bericht/Plan
+# ------------------------------------------------------------------ report/plan
 
 
 class _G:
@@ -169,7 +169,7 @@ class _G:
         self.filter, self.frames, self.settings = filt, [None] * frames, settings
 
 
-# ------------------------------------------------------------------ Einstellungen
+# ------------------------------------------------------------------ settings
 
 def test_corrupt_settings_never_block_start(tmp_path, monkeypatch):
     p = tmp_path / "settings.json"
@@ -231,7 +231,7 @@ def test_safe_project_names(name, want):
     assert project.safe_name(name) == want
 
 
-# ------------------------------------------------------------------ Plan-Bearbeitung und API
+# ------------------------------------------------------------------ plan editing and API
 
 
 # ------------------------------------------------------------------ CLI

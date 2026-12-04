@@ -1,4 +1,4 @@
-"""Fertige Master-Kalibrierdateien (Bias/Dark/Flat) erkennen, bevorzugen und für WBPP als Master kennzeichnen."""
+"""Detect finished master calibration files (bias/dark/flat), prefer them and mark them as masters for WBPP."""
 import numpy as np
 from astropy.io import fits
 
@@ -14,10 +14,10 @@ def test_master_marked_for_wbpp(tmp_path):
     p = make_fits(str(tmp_path / "Masters" / "masterBias.fits"), hb, shape=(20, 30), value=500)
     out = pi.fix_calibration([p], BIAS, str(tmp_path / "cache"))
     assert out[0] != p and fits.getheader(out[0])["IMAGETYP"] == "Master Bias"
-    # schon korrekt gekennzeichnet → Original bleibt
+    # already marked correctly → the original stays
     q = make_fits(str(tmp_path / "M2" / "masterFlat.fits"), dict(NINA_LIGHT, IMAGETYP="Master Flat"), shape=(20, 30))
     assert pi.fix_calibration([q], FLAT, str(tmp_path / "cache")) == [q]
-    # XISF-Master ohne „Master“ im Typ → korrigierte XISF-Kopie
+    # XISF master without "Master" in the type → corrected XISF copy
     x = str(tmp_path / "M3" / "masterDark_600s.xisf")
     import os
     os.makedirs(os.path.dirname(x))

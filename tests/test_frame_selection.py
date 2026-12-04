@@ -1,4 +1,4 @@
-"""Frameauswahl pro Projekt: gemeinsame Kalibrierdateien, Plan-Konsistenz, fehlende Messungen."""
+"""Frame selection per project: shared calibration files, plan consistency, missing measurements."""
 import json
 import os
 from types import SimpleNamespace as NS

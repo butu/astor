@@ -1,4 +1,4 @@
-"""Aufträge: Spuren, Vorrang, Doppel-Schutz, Abbruch, Fehler, Restzeit und Live-Ereignisse."""
+"""Jobs: lanes, priority, duplicate protection, cancel, errors, remaining time and live events."""
 import json
 import threading
 import time
@@ -34,7 +34,7 @@ def test_task_runs_and_reports(tm):
     assert states[0] == "queued" and "running" in states and states[-1] == "done"
     d = task.as_dict()
     assert d["started"] and d["finished"] and d["step"] == "Header lesen"
-    json.dumps(d)                                                # für SSE serialisierbar
+    json.dumps(d)                                                # serializable for SSE
 
 
 def test_one_task_per_lane_but_lanes_in_parallel(tm):
@@ -51,7 +51,7 @@ def test_one_task_per_lane_but_lanes_in_parallel(tm):
     deadline = time.time() + 3
     while len(seen) < 2 and time.time() < deadline:
         time.sleep(0.01)
-    assert sorted(seen) == ["analysis", "stack"]                 # beide Spuren laufen gleichzeitig
+    assert sorted(seen) == ["analysis", "stack"]                 # both lanes run at the same time
     assert a.state == "running" and b.state == "queued" and c.state == "running"
     gate.set()
     assert tm.wait_idle()
@@ -66,7 +66,7 @@ def test_same_key_is_not_queued_twice(tm):
     gate.set()
     assert tm.wait_idle()
     t3 = tm.submit("scan", "Projekt 3 prüfen", lambda t: None, lane="analysis", key="scan:3")
-    assert t3 is not t1                                          # nach dem Ende wieder möglich
+    assert t3 is not t1                                          # possible again after the end
     assert tm.wait_idle()
 
 
@@ -112,7 +112,7 @@ def test_failure_is_visible(tm):
     assert task.state == "failed"
     assert task.error == "ValueError: Datei kaputt"
     assert "Traceback" in task.message
-    # Ein Fehler stoppt die Spur nicht
+    # an error does not stop the lane
     ok = tm.submit("scan", "y", lambda t: 1)
     assert tm.wait_idle() and ok.state == "done"
 
@@ -122,9 +122,9 @@ def test_eta_estimate():
     try:
         t = tk.Task(m, "scan", "x", lambda t: None)
         t.progress("Vermessen", 0, 100)
-        t._step_t -= 1.0                                         # 10 Frames in einer Sekunde
+        t._step_t -= 1.0                                         # 10 frames in one second
         t.progress(done=10)
-        assert t.eta_s == 9                                      # 90 übrig bei 10 je Sekunde
+        assert t.eta_s == 9                                      # 90 left at 10 per second
         t.progress("Nächster Schritt", 0, 5)
         assert t.eta_s is None and t.done == 0 and t.total == 5
     finally:
@@ -141,7 +141,7 @@ def test_progress_events_are_throttled(tm):
     assert tm.wait_idle()
     items, _ = tm.hub.since(0)
     mine = [d for _, k, d in items if d.get("id") == task.id]
-    assert len(mine) < 50                                        # nicht 10000 Ereignisse
+    assert len(mine) < 50                                        # not 10000 events
     assert mine[-1]["state"] == "done" and mine[-1]["done"] == 10000
 
 
@@ -152,7 +152,7 @@ def test_hub_replay_and_gaps():
     items, complete = hub.since(3)
     assert [d["n"] for _, _, d in items] == [3, 4] and complete
     items, complete = hub.since(0)
-    assert not complete                                          # zu alt: Client lädt den Stand neu
+    assert not complete                                          # too old: the client reloads the state
     assert hub.since(5) == ([], True)
 
 

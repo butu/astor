@@ -1,10 +1,11 @@
-"""Dev-Instanz neben dem Release (dev/start-dev.ps1, .mcp.json „b2stacker-dev“) und robuster Start.
+"""Dev instance next to the release (dev/start-dev.ps1, .mcp.json "b2stacker-dev") and robust start.
 
-- B2_PORT: eigener Port der neuen Oberfläche (außerhalb 8765–8785, die das Release und seine MCP-Brücke absuchen)
-- B2_APP_URL + B2_AUTOSTART=1: der MCP-Server startet die App an fester Adresse selbst
-- B2_APP_URL erkennt die neue App (/api/ping) – vorher nur die alte (/api/sys)
-- Start der App nie im Arbeitsordner des Starters (Claude-App: System32)
-- Einstellungen mit UTF-8-BOM (PowerShell 5.1, Editor) gelten nicht als kaputt
+- B2_PORT: own port of the user interface (outside 8765–8785, which the release and its MCP bridge search)
+- B2_APP_URL + B2_AUTOSTART=1: the MCP server starts the app itself at a fixed address
+- B2_APP_URL detects the app (/api/ping) – before, only the old one (/api/sys)
+- the app is never started in the launcher's working folder (Claude app: System32)
+- settings with a UTF-8 BOM (PowerShell 5.1, editor) do not count as broken
+
 """
 import json
 import os
@@ -21,7 +22,7 @@ from astrostack.settings import Settings
 
 @pytest.fixture
 def ping_server():
-    """Kleiner Server, der wie die neue App nur /api/ping kennt (alte Route /api/sys: 404)."""
+    """Small server that, like the app, only knows /api/ping (old route /api/sys: 404)."""
     class H(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path == "/api/ping":
@@ -46,7 +47,7 @@ def test_fixed_url_finds_new_app(ping_server, monkeypatch):
     assert appclient._alive(ping_server)
     assert appclient.find() == ping_server
     c = appclient.Client()
-    assert c.base() == ping_server and c.base() == ping_server     # zweiter Aufruf: gemerkte Adresse lebt
+    assert c.base() == ping_server and c.base() == ping_server     # second call: the remembered address is alive
 
 
 def test_fixed_url_autostart_only_when_asked(monkeypatch):
@@ -64,7 +65,7 @@ def test_fixed_url_autostart_only_when_asked(monkeypatch):
 
 def test_app_start_uses_own_folder(monkeypatch, tmp_path):
     cwd = appclient.start_cwd()
-    assert os.path.isfile(os.path.join(cwd, "astrostack", "__init__.py"))   # Quellcode: Repo-Ordner
+    assert os.path.isfile(os.path.join(cwd, "astrostack", "__init__.py"))   # source: repo folder
     seen = {}
     monkeypatch.setattr(appclient.subprocess, "Popen", lambda cmd, **kw: seen.update(kw))
     monkeypatch.setattr(appclient, "find", lambda: "http://127.0.0.1:9/")
@@ -93,7 +94,7 @@ def test_settings_with_bom(tmp_path, monkeypatch):
 
 
 def test_mcp_config_for_dev_instance():
-    """.mcp.json im Repo: b2stacker-dev spricht nur mit der Dev-Instanz, nie mit dem Release."""
+    """.mcp.json in the repo: b2stacker-dev only talks to the dev instance, never to the release."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     cfg = json.load(open(os.path.join(root, ".mcp.json"), encoding="utf-8"))["mcpServers"]["b2stacker-dev"]
     env = cfg["env"]

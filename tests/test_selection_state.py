@@ -1,4 +1,4 @@
-"""Auswahlzustand je Projekt: Planmitgliedschaft, projekteigene Kalibriersätze, Offline-Umschalten."""
+"""Selection state per project: plan membership, project-owned calibration sets, offline switching."""
 import json
 import os
 

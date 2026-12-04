@@ -1,18 +1,18 @@
-"""b2stacker vom Handy im Heimnetz bedienen.
+"""Operate b2stacker from a phone in the home network.
 
-Der Hauptserver lauscht nur auf 127.0.0.1. Ist „Im Heimnetz erreichbar“ an, kommt ein zweiter Zugang dazu
-(``LanServer``, alle Netzwerkkarten, eigener Port – Standard 8875), der dieselbe ``Core`` benutzt. Regeln:
+The main server only listens on 127.0.0.1. If “Reachable in the home network” is on, a second access is added
+(``LanServer``, all network adapters, own port – default 8875) that uses the same ``Core``. Rules:
 
-- Nur Geräte mit privater Adresse (10.x, 172.16–31.x, 192.168.x, fe80::/fd00::) – nie aus dem Internet.
-- Nur gekoppelte Geräte: Der QR-Code in den Einstellungen enthält ``/pair?k=<schlüssel>``; das Handy bekommt
-  den Schlüssel als Cookie (HttpOnly, SameSite=Lax, ein Jahr). „Handys abmelden“ erzeugt einen neuen Schlüssel.
-  Das Cookie schützt auch gegen DNS-Rebinding (der Browser schickt es nur an genau diese Adresse).
-  Lax statt Strict: Der QR-Code wird mit der Kamera- oder Lens-App gescannt, die Chrome von außen öffnet. Eine solche
-  Navigation gilt als seitenübergreifend, und Strict-Cookies fehlen dann auf der ganzen Weiterleitungskette – das
-  Handy landete nach dem Koppeln auf „nicht gekoppelt“. Lax schickt das Cookie bei solchen GET-Aufrufen mit, bei
-  POST von fremden Seiten weiterhin nicht (Schutz gegen CSRF).
-- Was am Handy nicht geht: Rohdaten löschen, Einstellungen, Sicherung zurückspielen, Beenden, Update/Installation,
-  Datei-Dialoge, Kalibrier-Master entfernen, MCP. Ansehen, Frames entscheiden, Plan ändern und Stacken gehen.
+- Only devices with a private address (10.x, 172.16–31.x, 192.168.x, fe80::/fd00::) – never from the internet.
+- Only paired devices: the QR code in the settings contains ``/pair?k=<key>``; the phone gets the key as a
+  cookie (HttpOnly, SameSite=Lax, one year). “Sign out all phones” creates a new key.
+  The cookie also protects against DNS rebinding (the browser only sends it to exactly this address).
+  Lax instead of Strict: the QR code is scanned with the camera or Lens app, which opens Chrome from outside.
+  Such a navigation counts as cross-site, and strict cookies are then missing on the whole redirect chain –
+  the phone ended up “not paired” after pairing. Lax sends the cookie with such GET requests, but still not
+  with POST from other sites (protection against CSRF).
+- Not possible on the phone: deleting raw data, settings, restoring a backup, quitting, update/installation,
+  file dialogs, removing calibration masters, MCP. Viewing, deciding frames, changing the plan and stacking work.
 """
 from __future__ import annotations
 
@@ -25,16 +25,16 @@ from ..i18n import tr
 
 COOKIE = "b2key"
 
-# POST-Ziele unter /api/…, die vom Handy aus abgelehnt werden (erstes bzw. letztes Pfadstück)
+# POST targets under /api/… that are refused from the phone (first or last path segment)
 BLOCKED_POST = {"settings", "backups", "backup", "quit", "install", "update", "pick-folder", "pick-file", "reveal",
                 "pick-folders",
                 "pick-files", "check-pixinsight", "mcp-info", "mcp-token", "lan", "lan-key", "lan-info", "lan-firewall", "focus",
                 "clear-temp", "selftest", "library", "claude"}
-BLOCKED_PROJECT_POST = {"delete-frames", "import-stacks", "open-folder", "hide"}   # Pfade am Computer wählen
-BLOCKED_STACK_POST = {"open-folder"}               # öffnet ein Fenster am Computer – vom Handy sinnlos
+BLOCKED_PROJECT_POST = {"delete-frames", "import-stacks", "open-folder", "hide"}   # choose paths on the computer
+BLOCKED_STACK_POST = {"open-folder"}               # opens a window on the computer – pointless from the phone
 
 
-CGNAT = ipaddress.ip_network("100.64.0.0/10")         # Tailscale und andere VPNs (nie im Internet geroutet)
+CGNAT = ipaddress.ip_network("100.64.0.0/10")         # Tailscale and other VPNs (never routed on the internet)
 
 
 def private_client(addr: str) -> bool:
@@ -48,11 +48,11 @@ def private_client(addr: str) -> bool:
 
 
 def lan_ips() -> list[str]:
-    """IPv4-Adressen dieses Rechners im Heimnetz (die erste ist die mit der Standard-Route)."""
+    """IPv4 addresses of this computer in the home network (the first is the one with the default route)."""
     out = []
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect(("10.255.255.255", 1))           # sendet nichts – wählt nur die passende Netzwerkkarte
+            s.connect(("10.255.255.255", 1))           # sends nothing – only picks the matching network adapter
             out.append(s.getsockname()[0])
     except OSError:
         pass
@@ -85,19 +85,19 @@ def cookie(key: str) -> str:
 
 
 def qr_svg(text: str) -> str:
-    """QR-Code als SVG (weiß auf dunkel lesbar: schwarze Module auf weißem Grund)."""
+    """QR code as SVG (readable white on dark: black modules on a white background)."""
     import io
 
     import segno
     buf = io.BytesIO()
     segno.make(text, error="m").save(buf, kind="svg", border=2, dark="#000", light="#fff", xmldecl=False,
-                                     svgns=True, omitsize=True)      # nur viewBox → skaliert in jede Box
+                                     svgns=True, omitsize=True)      # only viewBox → scales into any box
     return buf.getvalue().decode("utf-8")
 
 
 class LanServer(ThreadingHTTPServer):
-    """Zweiter Zugang für das Heimnetz. Alle anderen Attribute (``core``, ``restoring`` …) kommen vom Hauptserver,
-    damit ein Wechsel der ``Core`` (Wiederherstellen, neues Arbeitsverzeichnis) hier sofort mitgilt."""
+    """Second access for the home network. All other attributes (``core``, ``restoring`` …) come from the main
+    server, so that a change of the ``Core`` (restore, new working directory) applies here at once."""
 
     daemon_threads = True
     allow_reuse_address = False
@@ -113,13 +113,13 @@ class LanServer(ThreadingHTTPServer):
         return getattr(self.primary, name)
 
     rejected: dict = {}
-    seen: dict = {}                 # jede ankommende Verbindung (für den Verbindungstest in den Einstellungen)
+    seen: dict = {}                 # every incoming connection (for the connection test in the settings)
 
     def verify_request(self, request, client_address) -> bool:
         import time as _t
         LanServer.seen[client_address[0]] = _t.time()
         ok = private_client(client_address[0])
-        if not ok:                                     # sichtbar machen statt still abbrechen
+        if not ok:                                     # make it visible instead of aborting silently
             import time
             first = client_address[0] not in LanServer.rejected
             LanServer.rejected[client_address[0]] = time.time()
@@ -157,9 +157,9 @@ def _ps(script: str, timeout: float = 20) -> str:
 
 
 def firewall_status(exe: str | None, port: int) -> dict | None:
-    """Windows: Netzwerk-Profil (Privat/Öffentlich) und Firewall-Regeln für b2stacker. Ohne Windows: None.
-    Häufigste Ursache, wenn das Handy nichts erreicht: Der Firewall-Hinweis beim ersten Start wurde weggeklickt
-    (dann legt Windows eine Sperr-Regel an) oder das WLAN ist als „Öffentlich“ eingestuft."""
+    """Windows: network profile (private/public) and firewall rules for b2stacker. Without Windows: None.
+    Most common cause when the phone reaches nothing: the firewall prompt at the first start was dismissed (then
+    Windows creates a block rule) or the Wi-Fi is classified as “Public”."""
     import json
     import sys
     if sys.platform != "win32":
@@ -212,8 +212,8 @@ def firewall_status(exe: str | None, port: int) -> dict | None:
 
 
 def firewall_fix(exe: str, port: int) -> None:
-    """Sperr-Regeln für b2stacker entfernen und eine Freigabe nur für Heimnetz-/VPN-Adressen anlegen.
-    Braucht Administratorrechte: Windows fragt einmal nach (UAC)."""
+    """Remove block rules for b2stacker and create an allow rule only for home-network/VPN addresses.
+    Needs administrator rights: Windows asks once (UAC)."""
     import os
     import subprocess
     import tempfile

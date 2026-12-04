@@ -1,12 +1,12 @@
-"""Header-Übersetzer: FITS/XISF-Header verschiedener Aufnahmeprogramme → einheitliches FrameMeta.
+"""Header translator: FITS/XISF headers of various capture programs → uniform FrameMeta.
 
-Unterstützt (erkannt über SWCREATE/CREATOR/Dateinamen/Ordner):
-  NINA, ASIAIR, KStars/Ekos, SharpCap, APT, SGP, MaxIm, PixInsight (Masters).
+Supported (detected via SWCREATE/CREATOR/file names/folders):
+  NINA, ASIAIR, KStars/Ekos, SharpCap, APT, SGP, MaxIm, PixInsight (masters).
 
-Der Bildtyp wird in dieser Reihenfolge bestimmt:
+The frame type is determined in this order:
   1. IMAGETYP / FRAME / FRAMETYP
-  2. Plausibilitätsregel: Belichtung <= 1 ms → Bias (NINA-"Snapshot"-Bias hat IMAGETYP=LIGHT)
-  3. Ordner- und Dateinamen (Light/Flat/Dark/Bias/DarkFlat …)
+  2. plausibility rule: exposure <= 1 ms → bias (NINA "snapshot" bias has IMAGETYP=LIGHT)
+  3. folder and file names (Light/Flat/Dark/Bias/DarkFlat …)
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ class FrameMeta:
     path: str
     source: str = "unknown"            # nina | asiair | ekos | sharpcap | apt | sgp | maxim | pixinsight | unknown
     type: str = UNKNOWN
-    type_reason: str = ""              # woher der Typ stammt (header | exposure | path)
+    type_reason: str = ""              # where the type came from (header | exposure | path)
     is_master: bool = False
     object: str | None = None
     filter: str | None = None
@@ -44,13 +44,13 @@ class FrameMeta:
     binning: int = 1
     width: int | None = None
     height: int | None = None
-    planes: int = 1                     # NAXIS3: >1 = Farbbild/Würfel, kein Rohbild
-    bayer: str | None = None            # RGGB … oder None (Mono)
+    planes: int = 1                     # NAXIS3: >1 = colour image/cube, not a raw frame
+    bayer: str | None = None            # RGGB … or None (mono)
     ccd_temp: float | None = None
     set_temp: float | None = None
     date_obs: str | None = None         # ISO UTC
     date_loc: str | None = None
-    night: str | None = None            # Datum der Beobachtungsnacht (Abenddatum, lokal)
+    night: str | None = None            # date of the observing night (evening date, local)
     camera: str | None = None
     telescope: str | None = None
     focal_length: float | None = None
@@ -71,9 +71,9 @@ class FrameMeta:
     humidity: float | None = None
     wind: float | None = None
     software: str | None = None
-    hfr_from_name: float | None = None  # NINA-Muster $$HFR$$ am Dateianfang
-    site_fallback: bool = False         # Standort aus den Einstellungen statt aus dem Header
-    excluded: bool = False              # liegt in _rejected/_alt/… → standardmäßig nicht verwenden
+    hfr_from_name: float | None = None  # NINA pattern $$HFR$$ at the start of the file name
+    site_fallback: bool = False         # location from the settings instead of the header
+    excluded: bool = False              # lies in _rejected/_alt/… → not used by default
     warnings: list[str] = field(default_factory=list)
 
     @property
@@ -87,7 +87,7 @@ class FrameMeta:
         return None
 
     def settings_key(self) -> tuple:
-        """Kamera-Einstellungen, die bei Lights/Flats/Bias/Darks übereinstimmen müssen."""
+        """Camera settings that must match between lights/flats/bias/darks."""
         return (camera_norm(self.camera), self.gain, self.offset, (self.readout or "").lower(), self.binning, self.width, self.height)
 
     def to_dict(self) -> dict:
@@ -132,15 +132,15 @@ _TYPE_WORDS = [
 ]
 
 
-# Dieselbe Kamera meldet sich je nach Treiber (nativ / ASCOM / Alpaca / ältere Version) unterschiedlich.
+# The same camera reports itself differently depending on the driver (native / ASCOM / Alpaca / older version).
 CAMERA_ALIASES = {
-    "atr3cmos26000kpa": "atr2600c",      # ToupTek/Altair ATR2600C – nativer Treiber 2024
+    "atr3cmos26000kpa": "atr2600c",      # ToupTek/Altair ATR2600C – native driver 2024
     "atr3cmos26000kmb": "atr2600m",
 }
 
 
 def camera_norm(name: str | None) -> str | None:
-    """Kameranamen vereinheitlichen: Groß/klein, Treiber-Zusätze wie (USB2.0), "ZWO CCD", Leerzeichen."""
+    """Normalize camera names: case, driver suffixes like (USB2.0), "ZWO CCD", whitespace."""
     if not name:
         return name
     n = name.lower()
@@ -162,7 +162,7 @@ def type_from_string(s: str | None) -> tuple[str, bool]:
         for w in words:
             if re.sub(r"[^a-z]", "", w) == compact:
                 return t, master
-    for t, words in _TYPE_WORDS:   # enthält …
+    for t, words in _TYPE_WORDS:   # contains …
         if any(re.sub(r"[^a-z]", "", w) in compact for w in words):
             return t, master
     return UNKNOWN, master
@@ -171,7 +171,7 @@ def type_from_string(s: str | None) -> tuple[str, bool]:
 def type_from_path(path: str) -> str:
     parts = [p.lower() for p in re.split(r"[\\/]", path)]
     name = parts[-1]
-    # Dateiname zuerst (ASIAIR: "Light_M31_300.0s_…", SharpCap: "Dark_…")
+    # file name first (ASIAIR: "Light_M31_300.0s_…", SharpCap: "Dark_…")
     m = re.match(r"^(light|flat|dark|bias|darkflat|flatdark|offset)[ _\-]", name)
     if m:
         return type_from_string(m.group(1))[0]
@@ -217,10 +217,10 @@ def _iso(s: str | None) -> str | None:
             return datetime.strptime(s[:26], fmt).isoformat()
         except ValueError:
             continue
-    try:                                            # z. B. Zeitzone "+00:00" oder "Z" am Ende
+    try:                                            # e.g. time zone "+00:00" or "Z" at the end
         return datetime.fromisoformat(s.rstrip("Z")).replace(tzinfo=None).isoformat()
     except ValueError:
-        return None                                 # unlesbar ("gestern abend") → wie fehlend behandeln
+        return None                                 # unreadable ("last night") → treat as missing
 
 
 _PATH_DATE = (re.compile(r"(?<!\d)(20\d\d)-(\d\d)-(\d\d)[_T ](\d\d)[-:](\d\d)[-:](\d\d)"),   # NINA 2026-10-20_21-05-00
@@ -229,7 +229,7 @@ _PATH_DAY = re.compile(r"(?<!\d)(20\d\d)-(\d\d)-(\d\d)(?!\d)")
 
 
 def night_from_path(path: str) -> str | None:
-    """Ersatz, wenn die Aufnahmezeit im Header fehlt: Zeitstempel im Dateinamen, sonst Datumsordner."""
+    """Fallback when the capture time is missing from the header: timestamp in the file name, otherwise the date folder."""
     from datetime import timedelta
     base = os.path.basename(path)
     for rx in _PATH_DATE:
@@ -244,14 +244,14 @@ def night_from_path(path: str) -> str | None:
         mm = _PATH_DAY.search(part)
         if mm:
             try:
-                return datetime(*map(int, mm.groups())).date().isoformat()   # NINA-Ordner = Abenddatum
+                return datetime(*map(int, mm.groups())).date().isoformat()   # NINA folder = evening date
             except ValueError:
                 continue
     return None
 
 
 def night_of(date_loc: str | None, date_obs: str | None, lon: float | None) -> str | None:
-    """Beobachtungsnacht = lokales Datum minus 12 h (Aufnahme um 02:00 gehört zur Nacht davor)."""
+    """Observing night = local date minus 12 h (a frame taken at 02:00 belongs to the night before)."""
     from datetime import timedelta
     t = None
     if date_loc:
@@ -287,7 +287,7 @@ _FB_CACHE: dict = {}
 
 
 def fallback_site():
-    """(lat, lon, elev) aus den Einstellungen oder None. Liest die Datei nur neu, wenn sie sich geändert hat."""
+    """(lat, lon, elev) from the settings or None. Re-reads the file only when it has changed."""
     from .settings import Settings
     p = Settings.path()
     try:
@@ -317,12 +317,12 @@ def from_header(h, path: str) -> FrameMeta:
     base = os.path.basename(path)
     m.is_master = master or base.lower().startswith("master")
     m.exposure = _f(h, "EXPTIME", "EXPOSURE", "EXP")
-    # Fertige Masters aus Astro Pixel Processor: MB-/MD-/MF-/MDF- im Dateinamen, meist ohne IMAGETYP (Bericht 0.8 §8)
+    # finished masters from Astro Pixel Processor: MB-/MD-/MF-/MDF- in the file name, usually without IMAGETYP (report 0.8 §8)
     app = APP_PREFIX.match(base)
     sw_all = (_s(h, "SOFTWARE", "SWCREATE", "CREATOR", "PROGRAM") or "").lower()
     if app:
         kind = APP_KINDS[app.group(1).upper()]
-        if kind is None:                                  # BPM-: Bad-Pixel-Map – nie als Kalibrierbild
+        if kind is None:                                  # BPM-: bad pixel map – never a calibration frame
             m.type, m.type_reason = UNKNOWN, "app-bpm"
             m.warnings.append(tr("Bad pixel map from Astro Pixel Processor – not used"))
             m.source = detect_source(h, path)
@@ -357,7 +357,7 @@ def from_header(h, path: str) -> FrameMeta:
     m.object = _s(h, "OBJECT", "OBJNAME", "TARGET")
     m.filter = _s(h, "FILTER", "FILTER1", "FILTNAME", "INSFLNAM")
     m.gain = _f(h, "GAIN", "EGAIN_SET", "CAM-GAIN")
-    if m.gain is None:                                      # APP: "…-IG_120.0-…" im Dateinamen
+    if m.gain is None:                                      # APP: "…-IG_120.0-…" in the file name
         g = re.search(r"(?:^|[-_])IG_(\d+(?:\.\d+)?)", base)
         m.gain = float(g.group(1)) if g else None
     m.offset = _f(h, "OFFSET", "BLKLEVEL", "BLACKLEV", "PEDESTAL")
@@ -382,7 +382,7 @@ def from_header(h, path: str) -> FrameMeta:
     m.focal_length = _f(h, "FOCALLEN", "FOCAL", "FOCLEN")
     m.pixel_size = _f(h, "XPIXSZ", "PIXSIZE1", "PIXSIZE")
     if m.pixel_size and m.binning > 1 and m.source in ("nina",):
-        m.pixel_size = m.pixel_size / m.binning   # NINA schreibt XPIXSZ inkl. Binning
+        m.pixel_size = m.pixel_size / m.binning   # NINA writes XPIXSZ including binning
     m.focus_pos = _f(h, "FOCPOS", "FOCUSPOS", "FOCUSER")
     m.focus_temp = _f(h, "FOCTEMP", "FOCUSTEM", "FOCUSTMP")
     m.rotator = _f(h, "ROTATOR", "ROTATANG", "ROTANGLE", "POSANGLE")
@@ -427,7 +427,7 @@ def finalize(m: FrameMeta, custom_filters: dict[str, str] | None = None) -> Fram
 
 
 def read_header(path: str):
-    """Header einer FITS- oder XISF-Datei als dict-ähnliches Objekt."""
+    """Header of a FITS or XISF file as a dict-like object."""
     low = path.lower()
     if low.endswith(FITS_EXT):
         from astropy.io import fits
@@ -440,11 +440,11 @@ def read_header(path: str):
 
 
 class FrameUnusable(ValueError):
-    """Datei gelesen, aber als Einzelbild unbrauchbar. Die Meldung ist bereits für Menschen formuliert."""
+    """File was read but is unusable as a single frame. The message is already worded for humans."""
 
 
 def friendly_error(e: BaseException) -> str:
-    """Technische Lese-Fehler in einen verständlichen Satz übersetzen (Original bleibt im Protokoll)."""
+    """Translate technical read errors into an understandable sentence (the original stays in the log)."""
     msg = str(e)
     low = msg.lower()
     if isinstance(e, FrameUnusable):

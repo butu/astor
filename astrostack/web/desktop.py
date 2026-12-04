@@ -29,7 +29,7 @@ def _post(url: str, path: str):
 
 
 def _window_pick_folder(initial: str = "") -> str | None | bool:
-    """Nativer Ordner-Dialog im Programmfenster. False = kein Fenster (Server nimmt dann seinen Weg)."""
+    """Native folder dialog in the program window. False = no window (the server then takes its own way)."""
     w = STATE["window"]
     if w is None:
         return False
@@ -45,7 +45,7 @@ def _window_pick_folder(initial: str = "") -> str | None | bool:
 
 
 def _window_pick_folders(initial: str = "") -> list[str] | None | bool:
-    """Mehrere Ordner auf einmal (Strg/Umschalt im Windows-Dialog). False = kein Fenster."""
+    """Several folders at once (Ctrl/Shift in the Windows dialog). False = no window."""
     w = STATE["window"]
     if w is None:
         return False
@@ -55,7 +55,7 @@ def _window_pick_folders(initial: str = "") -> list[str] | None | bool:
         kind = webview.FOLDER_DIALOG
     try:
         res = w.create_file_dialog(kind, directory=initial or "", allow_multiple=True)
-    except TypeError:                               # ältere pywebview ohne Mehrfachauswahl bei Ordnern
+    except TypeError:                               # older pywebview without multiple selection for folders
         res = w.create_file_dialog(kind, directory=initial or "")
     if not res:
         return None
@@ -64,7 +64,7 @@ def _window_pick_folders(initial: str = "") -> list[str] | None | bool:
 
 
 def _window_pick_file(initial: str = "", file_types=("Programme (*.exe)", tr("All files (*.*)"))) -> str | None | bool:
-    """Nativer Datei-Dialog im Programmfenster. False = kein Fenster."""
+    """Native file dialog in the program window. False = no window."""
     w = STATE["window"]
     if w is None:
         return False
@@ -98,14 +98,14 @@ def focus() -> bool:
 
 def _storage_dir() -> str:
     base = os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA") or os.path.expanduser("~")
-    port = os.environ.get("B2_PORT")                       # Dev-Instanz: eigener Ordner neben dem Release
+    port = os.environ.get("B2_PORT")                       # development instance: own folder next to the release
     d = os.path.join(base, "b2stacker", "webview-%s" % port if port else "webview")
     os.makedirs(d, exist_ok=True)
     return d
 
 
 def _edge_app(url: str) -> bool:
-    """Ersatz: Edge im App-Modus (eigenes Fenster ohne Adressleiste)."""
+    """Fallback: Edge in app mode (own window without an address bar)."""
     if sys.platform != "win32":
         return False
     for exe in (os.path.expandvars(r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"),
@@ -117,7 +117,7 @@ def _edge_app(url: str) -> bool:
 
 
 def _fallback(url: str):
-    """Ohne WebView2: Edge-App-Fenster oder Browser – Server läuft weiter, bis der Prozess beendet wird."""
+    """Without WebView2: Edge app window or browser – the server keeps running until the process ends."""
     if not _edge_app(url):
         webbrowser.open(url)
     try:
@@ -132,7 +132,7 @@ SITE_LIMITS = {"site_lat": (-90, 90, "Latitude"), "site_lon": (-180, 180, "Longi
 
 
 def _site_value(k: str, v):
-    """Ersatz-Standort: leer = keiner; Komma als Dezimalzeichen erlaubt; Grenzen prüfen."""
+    """Fallback location: empty = none; comma allowed as decimal separator; check the limits."""
     if v is None or str(v).strip() == "":
         return None
     try:
@@ -151,7 +151,7 @@ SETTING_LIMITS = {"analysis_workers": (1, 32, "Simultaneous measurements"), "min
 
 
 def _setting_value(k: str, cur, v):
-    """Werte aus der Oberfläche prüfen, bevor sie gespeichert werden (sonst scheitert erst die nächste Analyse)."""
+    """Check values from the user interface before they are stored (otherwise only the next analysis fails)."""
     if isinstance(cur, bool):
         if isinstance(v, str):
             if v.strip().lower() not in ("true", "false", "1", "0", "ja", "nein"):
@@ -182,7 +182,7 @@ def _setting_value(k: str, cur, v):
 
 
 def _pick_folder_dialog(initial: str = ""):
-    """Läuft in einem eigenen Prozess (tkinter verträgt sich nicht mit Server-Threads)."""
+    """Runs in a process of its own (tkinter does not get along with server threads)."""
     import tkinter as tk
     from tkinter import filedialog
     root = tk.Tk()
@@ -213,13 +213,13 @@ def _pick_file_dialog(initial: str = "", kind: str = ""):
 
 
 def pick_file(initial: str = "", kind: str = "") -> str | None:
-    """Datei wählen (PixInsight.exe oder mit kind="image" ein Bild): im Programmfenster direkt, sonst über einen Hilfsprozess."""
+    """Choose a file (PixInsight.exe or with kind="image" an image): directly in the program window, otherwise via a helper process."""
     kind = "image" if kind == "image" else ""
     try:
-        # pywebview erwartet die Endungen mit Semikolon getrennt, sonst lehnt es den Filter ab
+        # pywebview expects the extensions separated by semicolons, otherwise it rejects the filter
         r = _window_pick_file(initial, (tr("Images (%s)") % IMAGE_PATTERNS.replace(" ", ";"), tr("All files (*.*)"))) \
             if kind else _window_pick_file(initial)
-    except Exception:  # noqa: BLE001 - kaputter Fensterdialog: Hilfsprozess mit normalem Dateidialog
+    except Exception:  # noqa: BLE001 - broken window dialog: helper process with the normal file dialog
         r = False
     if r is not False:
         return r
@@ -237,7 +237,7 @@ def pick_file(initial: str = "", kind: str = "") -> str | None:
 
 
 def check_pixinsight(path: str) -> dict:
-    """Ist das wirklich PixInsight? Ordner statt Datei gewählt → PixInsight.exe darin suchen."""
+    """Is this really PixInsight? Folder chosen instead of a file → look for PixInsight.exe in it."""
     p = (path or "").strip().strip('"')
     if p and os.path.isdir(p):
         for cand in (os.path.join(p, "PixInsight.exe"), os.path.join(p, "bin", "PixInsight.exe"),
@@ -261,7 +261,7 @@ def check_pixinsight(path: str) -> dict:
 
 
 def _pick_folder_powershell(initial: str):
-    """Ersatz unter Windows: der Ordner-Dialog des Systems."""
+    """Fallback on Windows: the system's folder dialog."""
     ps = ("Add-Type -AssemblyName System.Windows.Forms;"
           "$d=New-Object System.Windows.Forms.FolderBrowserDialog;$d.Description=$env:AS_TITLE;"
           "$d.SelectedPath=$env:AS_INITIAL;"
@@ -319,8 +319,8 @@ def _linux_pick_folder(initial: str):
 
 
 def pick_folders(initial: str = "") -> list[str]:
-    """Mehrere Ordner wählen: im Programmfenster mit Mehrfachauswahl, unter Linux mit zenity --multiple,
-    sonst einer (wie ``pick_folder``)."""
+    """Choose several folders: in the program window with multiple selection, on Linux with zenity --multiple,
+    otherwise one (like ``pick_folder``)."""
     r = _window_pick_folders(initial)
     if r is not False:
         return r or []
@@ -332,14 +332,14 @@ def pick_folders(initial: str = "") -> list[str]:
                                  capture_output=True, text=True, timeout=900)
             if out.returncode in (0, 1):
                 return [os.path.normpath(x) for x in out.stdout.splitlines() if x.strip()]
-        except Exception:  # noqa: BLE001 – dann eben einzeln
+        except Exception:  # noqa: BLE001 – then one at a time
             pass
     one = pick_folder(initial)
     return [one] if one else []
 
 
 def pick_folder(initial: str = "") -> str | None:
-    """Nativer Ordner-Dialog: im Programmfenster direkt, sonst über einen Hilfsprozess."""
+    """Native folder dialog: directly in the program window, otherwise via a helper process."""
     r = _window_pick_folder(initial)
     if r is not False:
         return r
@@ -368,7 +368,7 @@ def pick_folder(initial: str = "") -> str | None:
 
 
 def pick_images(initial: str = "") -> list[str]:
-    """Mehrere Bilder wählen: im Programmfenster nativ, sonst über einen Hilfsprozess mit Dateidialog."""
+    """Choose several images: natively in the program window, otherwise via a helper process with a file dialog."""
     w = STATE.get("window")
     if w is not None:
         import webview
@@ -391,7 +391,7 @@ def pick_images(initial: str = "") -> list[str]:
 
 
 def _pick_files_dialog(initial: str = "") -> None:
-    """Hilfsprozess (``_pick-files``): tkinter-Dialog, eine Zeile je gewählter Datei auf stdout."""
+    """Helper process (``_pick-files``): tkinter dialog, one line per chosen file on stdout."""
     import tkinter as tk
     from tkinter import filedialog
 

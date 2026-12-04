@@ -1,14 +1,14 @@
-"""Stacken eines Projekts (Konzept Abschnitte 3, 10, 11) – der einzige Schritt, der nur auf Klick läuft.
+"""Stacking a project (concept sections 3, 10, 11) – the only step that runs only on a click.
 
-Je aktivem Plan-Lauf:
-1. ``temp/`` von Resten befreien,
-2. Auftrag + Skripte schreiben und PixInsight/WBPP starten (``handover``),
-3. das Master in einen gut benannten Stack-Ordner im Projekt verschieben (``2026-11-04 Ha 12h30``),
-4. den Stack mit Frames, Einstellungen, Versionen und Referenzbild in der Datenbank festhalten,
-5. ``temp/`` leeren.
+For each active plan run:
+1. clear leftovers from ``temp/``,
+2. write the job + scripts and start PixInsight/WBPP (``handover``),
+3. move the master into a well-named stack folder in the project (``2026-11-04 Ha 12h30``),
+4. record the stack with frames, settings, versions and reference image in the database,
+5. empty ``temp/``.
 
-Weitere Läufe werden auf das Master des ersten Laufs ausgerichtet, damit alle Ergebnisse pixelgenau
-übereinander liegen. Ein fehlgeschlagener Lauf wird mit Grund gespeichert und stoppt die anderen nicht.
+Further runs are registered to the master of the first run so that all results line up pixel-exactly.
+A failed run is stored with its reason and does not stop the others.
 """
 from __future__ import annotations
 
@@ -25,14 +25,14 @@ from .i18n import tr
 
 
 def stack_name(run: dict, day: datetime.date | None = None) -> str:
-    """Ordnername eines Stacks, z. B. „2026-11-04 Ha 12h30“."""
+    """Folder name of a stack, e.g. "2026-11-04 Ha 12h30"."""
     day = day or datetime.date.today()
     minutes = int(round((run.get("hours") or 0) * 60))
     return folder_name("%s %s %dh%02d" % (day.isoformat(), run.get("name") or "Stack", minutes // 60, minutes % 60))
 
 
 def display_name(run: dict, day: datetime.date | None = None) -> str:
-    """Name in der Stack-Liste: wie der Ergebnisordner, bei Auswahl der besten Frames mit Zusatz – unterscheidbar."""
+    """Name in the stack list: like the result folder, with a suffix when only the best frames were selected – distinguishable."""
     name = stack_name(run, day)
     top = run.get("top_percent") or 100
     return name + (tr(" · best %g %%") % top if top < 100 else "")
@@ -57,15 +57,15 @@ def _size(paths) -> int:
 
 
 def _light_master(masters: list[str]) -> list[str]:
-    """Das Light-Master (WBPP legt bei Autocrop eine zweite Variante an – die ohne Zuschnitt zählt)."""
+    """The light master (with autocrop WBPP writes a second variant – the uncropped one counts)."""
     lights = [m for m in masters if os.path.basename(m).lower().startswith("masterlight")]
     plain = [m for m in lights if "autocrop" not in os.path.basename(m).lower()]
     return plain or lights
 
 
 def _keep_masters(db: dbm.Database, pid: int, pdir: str, sid: int, job: dict, masters: list[str]) -> list[dict]:
-    """Neue Master-Bias/-Flats aus temp/ ins Projekt übernehmen (``masters/``) und mit dem Stack verknüpfen;
-    wiederverwendete Master nur verknüpfen. → [{kind, key, path, reused}]"""
+    """Take new master bias/flats from temp/ into the project (``masters/``) and link them to the stack;
+    reused masters are only linked. → [{kind, key, path, reused}]"""
     keys, reused = job.get("masterKeys") or {}, job.get("reusedMasters") or {}
     out = []
     mdir = os.path.join(pdir, "masters")
@@ -74,7 +74,7 @@ def _keep_masters(db: dbm.Database, pid: int, pdir: str, sid: int, job: dict, ma
         name = os.path.basename(m).lower()
         if name.startswith("masterbias"):
             k = "bias"
-        elif name.startswith("masterdark") and len(darks) == 1:      # mehrere Belichtungen → nicht eindeutig
+        elif name.startswith("masterdark") and len(darks) == 1:      # several exposures → ambiguous
             k = "dark"
         elif name.startswith("masterflat") and "b2session-" in name:
             k = name.split("b2session-")[1].split("_")[0].split(".")[0].upper()
@@ -93,7 +93,7 @@ def _keep_masters(db: dbm.Database, pid: int, pdir: str, sid: int, job: dict, ma
         out.append(dict(kind=kind, key=key, path=dst, reused=False))
     for k, path in reused.items():
         out.append(dict(kind=k if k in ("bias", "dark") else "flat", key=keys.get(k), path=path, reused=True))
-    for o in out:                                    # auch Master aus anderen Projekten (Kalibrier-Bibliothek)
+    for o in out:                                    # also masters from other projects (calibration library)
         mid = db.value("SELECT id FROM masters WHERE key = ? AND path = ?", (o["key"], o["path"])) or \
             db.value("SELECT id FROM masters WHERE key = ? ORDER BY project_id != ?, id DESC", (o["key"], pid))
         if mid:
@@ -102,7 +102,7 @@ def _keep_masters(db: dbm.Database, pid: int, pdir: str, sid: int, job: dict, ma
 
 
 def explain_failure(res: dict, out_dir: str) -> str:
-    """Warum hat WBPP kein Master geliefert? → Klartext aus Ergebnisdatei und WBPP-Protokoll (wichtigstes zuerst)."""
+    """Why did WBPP not deliver a master? → plain text from the result file and the WBPP log (most important first)."""
     from . import wbpplog
     parts = []
     found = wbpplog.diagnose(out_dir)
@@ -128,9 +128,9 @@ def explain_failure(res: dict, out_dir: str) -> str:
 
 
 def _keep_diagnostics(pdir: str, name: str, out_dir: str, temp: str) -> str:
-    """Protokolle eines fehlgeschlagenen Laufs aufheben (temp/ wird gleich geleert). → Ordnername im Projekt"""
+    """Keep the logs of a failed run (temp/ is about to be emptied). → folder name in the project"""
     folder = _unique_dir(pdir, name + tr(" – failed"))
-    dst = os.path.join(pdir, folder, "protokoll")
+    dst = os.path.join(pdir, folder, "logs")
     os.makedirs(dst, exist_ok=True)
     logs = os.path.join(out_dir, "logs")
     if os.path.isdir(logs):
@@ -144,7 +144,7 @@ def _keep_diagnostics(pdir: str, name: str, out_dir: str, temp: str) -> str:
 
 def stack_project(db: dbm.Database, ws: Workspace, pid: int, pixinsight: str, run_ids: list[str] | None = None,
                   progress=None, cancel=None, runner=handover.run, origin: str = "ui") -> list[dict]:
-    """Alle aktiven (oder die gewählten) Läufe des gespeicherten Plans stacken. → Ergebnis je Lauf"""
+    """Stack all active (or the selected) runs of the saved plan. → result per run"""
     plan = load_plan(db, pid)
     if not plan:
         raise ValueError(tr("This project has no plan yet."))
@@ -183,7 +183,7 @@ def stack_project(db: dbm.Database, ws: Workspace, pid: int, pixinsight: str, ru
             job = handover.build_job(db, run, out, ref_path, project_id=pid)
             launcher, job_path = handover.write_scripts(job, ws.temp, pixinsight)
             res = runner(pixinsight, launcher, job_path, progress=progress, cancel=cancel)
-        except Exception as e:  # noqa: BLE001 – Lauf scheitert sichtbar, die anderen laufen weiter
+        except Exception as e:  # noqa: BLE001 – the run fails visibly, the others continue
             res = dict(ok=False, error="%s: %s" % (type(e).__name__, e), masters=[])
         masters = _light_master(res.get("masters") or [])
         if res.get("cancelled"):
@@ -215,7 +215,7 @@ def stack_project(db: dbm.Database, ws: Workspace, pid: int, pixinsight: str, ru
                 files.append(dst)
             logs = os.path.join(out, "logs")
             if os.path.isdir(logs):
-                shutil.copytree(logs, os.path.join(sdir, "protokoll"))
+                shutil.copytree(logs, os.path.join(sdir, "logs"))
             if align_master is None:
                 align_master = files[0]
         kept = []
@@ -226,7 +226,7 @@ def stack_project(db: dbm.Database, ws: Workspace, pid: int, pixinsight: str, ru
                        "wbpp_version = ?, size_bytes = ? WHERE id = ?",
                        (status, error, folder, dbm.now(), res.get("pixinsight"), res.get("wbpp"), _size(files), sid))
             for f in files:
-                # Upsert: der Watcher könnte die Datei schon als fremdes Bild gesehen haben – sie gehört b2stacker
+                # upsert: the watcher may already have seen the file as a foreign image – it belongs to b2stacker
                 db.execute("INSERT INTO assets (project_id, stack_id, path, size, added_at, owned) "
                            "VALUES (?, ?, ?, ?, ?, 1) ON CONFLICT (project_id, path) DO UPDATE SET owned = 1, "
                            "stack_id = excluded.stack_id, size = excluded.size, hidden = 0, missing_since = NULL",
@@ -242,7 +242,7 @@ def stack_project(db: dbm.Database, ws: Workspace, pid: int, pixinsight: str, ru
 
 
 def delete_stack(db: dbm.Database, ws: Workspace, pid: int, sid: int) -> list[str]:
-    """Stack löschen: nur von b2stacker erzeugte Dateien; fremde Dateien im Stack-Ordner bleiben. → gelöscht"""
+    """Delete a stack: only files created by b2stacker; foreign files in the stack folder stay. → deleted"""
     row = db.one("SELECT folder, name, settings_json FROM stacks WHERE id = ? AND project_id = ?", (sid, pid))
     if not row:
         raise ValueError(tr("Stack not found."))
@@ -254,21 +254,22 @@ def delete_stack(db: dbm.Database, ws: Workspace, pid: int, sid: int) -> list[st
             removed.append(a["path"])
         except FileNotFoundError:
             pass
-        except PermissionError:                              # Windows: Datei gerade geöffnet (z. B. in PixInsight)
+        except PermissionError:                              # Windows: file currently open (e.g. in PixInsight)
             locked.append(a)
     if locked:
-        with db.transaction():                               # was schon weg ist, vergessen; der Stack bleibt
+        with db.transaction():                               # forget what is already gone; the stack stays
             db.execute("DELETE FROM assets WHERE stack_id = ? AND owned = 1 AND id NOT IN (%s)"
                        % ",".join("?" * len(locked)), (sid, *[a["id"] for a in locked]))
         raise ValueError(tr("The file is open and cannot be deleted – please close it and try again: %s") % locked[0]["path"])
     imported = bool(json.loads(row["settings_json"] or "{}").get("imported"))
-    if row["folder"] and not imported:                       # übernommene Stacks: fremder Ordner, nie anfassen
+    if row["folder"] and not imported:                       # imported stacks: foreign folder, never touch
         sdir = os.path.join(ws.project_dir(folder), row["folder"])
-        log = os.path.join(sdir, "protokoll")
-        if os.path.isdir(log):
-            shutil.rmtree(log, ignore_errors=True)
+        for sub in ("logs", "protokoll"):                   # "protokoll" = name before 1.0
+            log = os.path.join(sdir, sub)
+            if os.path.isdir(log):
+                shutil.rmtree(log, ignore_errors=True)
         try:
-            os.rmdir(sdir)                                   # nur, wenn nichts Fremdes darin liegt
+            os.rmdir(sdir)                                   # only if nothing foreign is in it
         except OSError:
             pass
     with db.transaction():

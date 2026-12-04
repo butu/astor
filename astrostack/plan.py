@@ -1,6 +1,4 @@
-"""Stacking-Plan: Läufe, Kalibrierdaten, Einstellungen mit Begründung, Speicher-/RAM-Bedarf.
-
-Der Plan ist eine JSON-Datei, die der Nutzer anpassen kann, bevor gestartet wird.
+"""Stacking helpers: statistics of the chosen lights and star detection parameters for StarAlignment.
 """
 from __future__ import annotations
 
@@ -15,7 +13,7 @@ def _med(vals):
     return st.median(vals) if vals else None
 
 
-MIN_LIGHTS = 3          # darunter keine Rejection (Satelliten, Hotpixel) – Hinweis im Plan
+MIN_LIGHTS = 3          # below this no rejection (satellites, hot pixels) – note in the plan
 
 
 CHOICE_MAX = 15
@@ -38,7 +36,7 @@ def _label(cand: dict, kind: str) -> str:
     return " · ".join(p for p in parts if p)
 
 
-# ---------------------------------------------------------------- Sternerkennung für StarAlignment (Bericht 2 §14)
+# ---------------------------------------------------------------- star detection for StarAlignment
 
 def _pctl(vals, q):
     v = sorted(x for x in vals if x is not None)
@@ -50,7 +48,7 @@ def _pctl(vals, q):
 
 
 def light_stats(frames: list[dict]) -> dict | None:
-    """Kennzahlen der gewählten Lights aus der Analyse (FWHM in Originalpixeln, Exzentrizität, Sterne)."""
+    """Key figures of the chosen lights from the analysis (FWHM in original pixels, eccentricity, stars)."""
     fw = [f.get("fwhm") for f in frames if f.get("fwhm")]
     if len(fw) < 3:
         return None
@@ -61,19 +59,19 @@ def light_stats(frames: list[dict]) -> dict | None:
                 ecc_med=r(_pctl(ec, .5), 3), ecc_p90=r(_pctl(ec, .9), 3), nstars_med=r(_pctl(ns, .5), 0))
 
 
-SA_DEFAULT_DISTORTION = 0.6         # WBPP-Voreinstellung für maxStarDistortion
+SA_DEFAULT_DISTORTION = 0.6         # WBPP default for maxStarDistortion
 
 
 def star_detection(stats: dict | None) -> dict | None:
-    """StarAlignment-Parameter aus den gemessenen Sternen ableiten – nur wenn die Voreinstellungen nicht passen.
+    """Derive StarAlignment parameters from the measured stars – only when the defaults do not fit.
 
-    * maxStarDistortion: StarAlignment verwirft Sterne mit Fläche/umschreibendes Quadrat < Grenze. Ein runder Stern
-      hat π/4 ≈ 0,785, ein ovaler 0,785·√(1−e²). Bei e ≈ 0,7 fällt ein Großteil der echten Sterne unter 0,6 – übrig
-      bleiben runde Hotpixel. Grenze daher knapp unter dem Wert der ovalsten 10 % (nie über 0,6, nie unter 0,3).
-    * minStructureSize, hotPixelFilterRadius, noiseReductionFilterRadius: bei großen Sternen (FWHM > 4 px) winzige
-      Strukturen (Hotpixel, Rauschen) nicht als Sterne zählen.
-    * structureLayers: groß genug für die Sterne (2^L ≥ 2·FWHM).
-    Ergebnis: dict(params=…, why=…, stats=…) oder None (Voreinstellungen passen bzw. keine Messwerte)."""
+    * maxStarDistortion: StarAlignment discards stars with area/bounding square < limit. A round star has
+      π/4 ≈ 0.785, an oval one 0.785·√(1−e²). At e ≈ 0.7 most of the real stars fall below 0.6 – what remains are
+      round hot pixels. So the limit is just below the value of the most oval 10 % (never above 0.6, never below 0.3).
+    * minStructureSize, hotPixelFilterRadius, noiseReductionFilterRadius: with large stars (FWHM > 4 px) do not count
+      tiny structures (hot pixels, noise) as stars.
+    * structureLayers: large enough for the stars (2^L ≥ 2·FWHM).
+    Result: dict(params=…, why=…, stats=…) or None (defaults fit or no measurements)."""
     import math
     if not stats or not stats.get("fwhm_med"):
         return None

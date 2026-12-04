@@ -1,5 +1,5 @@
-"""Neue Oberfläche, Teil 3 im Browser: Frames löschen, Sterne und Zoom in der Großansicht, Kalibrier-Bibliothek,
-Selbsttest und „In PixInsight öffnen“, Zoom im Vergleich, Handy-Ansicht."""
+"""User interface, part 3 in the browser: deleting frames, stars and zoom in the large view, calibration library,
+self-test and "Open in PixInsight", zoom in the comparison, phone view."""
 import os
 import re
 import sys
@@ -15,7 +15,7 @@ except Exception:  # noqa: BLE001
     expect = None
 
 pytestmark = pytest.mark.skipif(expect is None, reason="Playwright nicht installiert")
-SHOTS = os.environ.get("B2_SHOTS")                     # Ordner für Bildschirmfotos (zum Anschauen)
+SHOTS = os.environ.get("B2_SHOTS")                     # folder for screenshots (to look at)
 
 
 def shot(page, name):
@@ -79,7 +79,7 @@ def test_mark_and_delete_frames(page, app, tmp_path):
     expect(dlg.locator(".dl")).to_have_count(2)
     expect(page.locator("#delOk")).to_contain_text("2 Frames")
     shot(page, "loeschen-dialog")
-    # einen behalten
+    # keep one
     dlg.locator("[data-keep]").first.click()
     expect(dlg.locator(".dl")).to_have_count(1)
     page.click("#delOk")
@@ -111,7 +111,7 @@ def test_lightbox_stars_zoom_and_delete_key(page, app):
     shot(page, "grossansicht-sterne-zoom")
     page.keyboard.press("0")
     expect(page.locator("#lbZoomI")).to_be_hidden()
-    page.keyboard.press("Delete")                                               # vormerken → weiter
+    page.keyboard.press("Delete")                                               # mark → next
     expect(page.locator("#lbN")).to_contain_text("2 von 7")
     _wait(lambda: app.core.deletion_list(pid)["count"] == 1)
 
@@ -130,7 +130,7 @@ def test_library_page_and_delete_master(page, app):
     rows.first.locator("[data-mdel]").click()
     page.click("#askOk")
     expect(rows).to_have_count(n - 1)
-    # Rohframes: alle Kalibrierframes gruppiert (Flats je Filter und Nacht, Bias je Gain/Temperatur …)
+    # raw frames: all calibration frames grouped (flats per filter and night, bias per gain/temperature …)
     page.locator("#libSeg button", has_text="Rohframes").click()
     groups = app.core.calibration_frames()
     assert {g["type"] for g in groups} >= {"flat", "bias"}
@@ -167,7 +167,7 @@ def test_compare_zoom(page, app):
     page.mouse.wheel(0, -500)
     expect(page.locator("#cmpZoomI")).to_be_visible()
     x0 = page.locator("#cmpBox").evaluate("e => e.style.getPropertyValue('--x')")
-    b2 = page.locator("#cmpImg").bounding_box()                                  # ziehen weit weg vom Schieber: verschieben
+    b2 = page.locator("#cmpImg").bounding_box()                                  # dragging far from the slider: pan
     page.mouse.move(b2["x"] + 30, b2["y"] + b2["height"] - 40)
     page.mouse.down()
     page.mouse.move(b2["x"] + 130, b2["y"] + b2["height"] - 60, steps=4)
@@ -191,7 +191,7 @@ def test_phone_layout_swipe_and_no_delete(browser, app):  # noqa: F811
             pg.goto(app.url + url)
             pg.wait_for_timeout(300)
             over = pg.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
-            assert over <= 1, (url, over)                                      # kein waagrechtes Scrollen
+            assert over <= 1, (url, over)                                      # no horizontal scrolling
         pg.goto(app.url + "#/p/%d/frames" % pid)
         pg.locator("#vgrid .vt[data-i='0']").tap()
         expect(pg.locator("#lb")).to_be_visible()
@@ -206,7 +206,7 @@ def test_phone_layout_swipe_and_no_delete(browser, app):  # noqa: F811
                                                                   "clientX": cx + dx, "clientY": cy + dy, "isPrimary": True})
         swipe(-120, 5)
         expect(pg.locator("#lbN")).to_contain_text("2 von 7")
-        swipe(4, 110)                                                          # runter: nicht verwenden → weiter
+        swipe(4, 110)                                                          # down: don't use → next
         expect(pg.locator("#lbN")).to_contain_text("3 von 7")
         fid = app.core.frames(pid, limit=10)["frames"][1]["id"]
         _wait(lambda: next(f for f in app.core.frames(pid, limit=10)["frames"] if f["id"] == fid)["status"] == "skip")
@@ -231,7 +231,7 @@ def test_phone_pairs_over_lan_and_sees_projects(browser, app, monkeypatch):  # n
     web.set_lan(app.srv, True)
     port = app.srv.lan_server.server_address[1]
     key = Settings.load().lan_key
-    # Einstellungen am Computer zeigen den QR-Code
+    # the settings on the computer show the QR code
     c, pg, errors = _page(browser, app)
     try:
         pg.click("#setBtn")
@@ -249,8 +249,8 @@ def test_phone_pairs_over_lan_and_sees_projects(browser, app, monkeypatch):  # n
     try:
         ph.goto("http://127.0.0.1:%d/" % port)
         expect(ph.locator("body")).to_contain_text("nicht gekoppelt")
-        # QR-Code mit der Kamera-App: Chrome wird von außen geöffnet, die Navigation ist seitenübergreifend.
-        # Mit SameSite=Strict + 302 kam danach „nicht gekoppelt“ (Benjamin, 04.12.2026).
+        # QR code with the camera app: Chrome is opened from outside, the navigation is cross-site.
+        # with SameSite=Strict + 302 the result was "not paired" afterwards (Benjamin, 2026-12-04).
         pair = "http://127.0.0.1:%d/pair?k=%s" % (port, key)
         ctx.route("http://kamera.example/**", lambda r: r.fulfill(
             status=200, content_type="text/html", body="<a id=qr href='%s'>QR</a>" % pair))
@@ -260,7 +260,7 @@ def test_phone_pairs_over_lan_and_sees_projects(browser, app, monkeypatch):  # n
         expect(ph.locator("#setBtn")).to_be_hidden()
         pid = pid_of(app, "vdB 131")
         ph.goto("http://127.0.0.1:%d/#/p/%d/frames" % (port, pid))
-        ph.wait_for_function("() => document.querySelectorAll('#vgrid .vt').length >= 4")   # virtualisiert: sichtbare
+        ph.wait_for_function("() => document.querySelectorAll('#vgrid .vt').length >= 4")   # virtualized: visible ones
         ph.wait_for_function("() => [...document.querySelectorAll('#vgrid img')].some(i => i.naturalWidth > 0)")
         shot(ph, "handy-gekoppelt-frames")
     finally:
@@ -272,7 +272,7 @@ def test_frames_sort_filter_group_size_and_click_zoom(page, app):
     pid = pid_of(app, "vdB 131")
     page.goto(app.url + "#/p/%d/frames" % pid)
     expect(page.locator("#vgrid .vt")).to_have_count(7)
-    expect(page.locator("#vgrid .fgc")).to_have_count(2)                          # nach Nacht gruppiert, alle offen
+    expect(page.locator("#vgrid .fgc")).to_have_count(2)                          # grouped by night, all open
 
     def view(what, key):
         page.click("#fView")
@@ -281,7 +281,7 @@ def test_frames_sort_filter_group_size_and_click_zoom(page, app):
         expect(page.locator("#selPop")).to_be_hidden()
     view("vg", "")
     expect(page.locator("#vgrid .fgc")).to_have_count(0)
-    view("vs", "fwhm")                                                            # schlechteste (größte) zuerst
+    view("vs", "fwhm")                                                            # worst (largest) first
     fw = [f["fwhm"] for f in app.core.frames(pid)["frames"]]
     worst = ("FWHM %.2f" % max(x for x in fw if x is not None)).replace(".", ",")
     expect(page.locator("#vgrid .vt[data-i='0']")).to_have_attribute("title", re.compile(re.escape(worst)))
@@ -298,18 +298,18 @@ def test_frames_sort_filter_group_size_and_click_zoom(page, app):
     heads = page.locator("#vgrid .vgh")
     expect(heads).to_have_count(2)
     heads.first.click()
-    expect(page.locator("#vgrid .fgc.closed")).to_have_count(1)                   # die andere bleibt offen
+    expect(page.locator("#vgrid .fgc.closed")).to_have_count(1)                   # the other one stays open
     heads.nth(1).click()
     expect(page.locator("#vgrid .fgc.closed")).to_have_count(2)
     expect(page.locator("#vgrid .vt")).to_have_count(0)
-    # alle zu: die Hilfezeile darunter rutscht nicht in die Karten (Feedback 0.13.1)
+    # all closed: the help line below does not slide into the cards (feedback 0.13.1)
     page.wait_for_function("""() => {const g=document.querySelector('#vgrid'),h=[...g.querySelectorAll('.fgc')].pop(),
         k=document.querySelector('#fKeys');if(!g||!h||!k)return false;const G=g.getBoundingClientRect(),
         H=h.getBoundingClientRect(),K=k.getBoundingClientRect();return G.bottom>=H.bottom-1&&K.top>=H.bottom;}""")
     heads.first.click()
     heads.nth(1).click()
     expect(page.locator("#vgrid .vt")).to_have_count(7)
-    # ganze Gruppe auswählen und wieder aufheben
+    # select a whole group and clear it again
     sel = page.locator("#vgrid [data-gsel]").first
     sel.click()
     expect(page.locator("#selBar")).to_be_visible()
@@ -328,7 +328,7 @@ def test_frames_sort_filter_group_size_and_click_zoom(page, app):
                            "return t && t.getBoundingClientRect().width > w * 1.5; }", arg=w0)
     page.keyboard.press("Escape")
     view("vg", "")
-    # Großansicht: Klick zoomt, Klick passt wieder ein; Metadaten aus dem Header
+    # large view: click zooms, click fits again; metadata from the header
     page.locator("#vgrid .vt[data-i='0']").click()
     expect(page.locator("#lbMore")).to_contain_text("Gain")
     box = page.locator("#lbImgBox").bounding_box()
@@ -342,16 +342,16 @@ def test_overview_nights_sort_rig_info_and_report(page, app):
     pid = pid_of(app, "vdB 131")
     page.goto(app.url + "#/p/%d/overview" % pid)
     row = page.locator(".rstack .nrow").first
-    expect(row.locator(".pill")).to_be_visible(timeout=20000)                # Qualität ist berechnet
+    expect(row.locator(".pill")).to_be_visible(timeout=20000)                # quality is computed
     row.click()
     expect(page.locator(".nb .nwhy")).to_contain_text("Frames")
-    # sortierbare Spalten: zweiter Klick dreht um
+    # sortable columns: second click reverses
     head = page.locator(".rstack").first.locator("[data-rsort='eff']")
     head.click()
     expect(head).to_have_attribute("title", re.compile("aufsteigend"))
     head.click()
     expect(head).to_have_attribute("title", re.compile("absteigend"))
-    # „Was heißt das?“
+    # "What does that mean?"
     page.locator("[data-info='exp']").first.click()
     expect(page.locator("#tipPop")).to_contain_text("gewichtet nach Rauschen")
     page.keyboard.press("Escape")
@@ -370,7 +370,7 @@ def test_stacking_flow_shows_phases_steps_and_live_log(page, app, tmp_path):
     logdir = tmp_path / "wbpp-logs"
     logdir.mkdir()
     (logdir / "20261105.log").write_text("[x] * Begin calibration of Light frames\n[x] ImageCalibration: 3 von 51\n")
-    # echter Auftrag mit Zusatzinfos, damit /api/tasks/<id>/log das Protokoll findet
+    # a real job with extra info, so that /api/tasks/<id>/log finds the log
     import threading
     gate = threading.Event()
 
@@ -409,13 +409,13 @@ def test_cheat_sheet_for_finished_stack(page, app):
     dlg = page.locator("#cheatDlg")
     expect(dlg).to_be_visible()
     expect(dlg).to_contain_text("Linear (vor dem Strecken)")
-    expect(dlg).to_contain_text("Ha + OIII")                     # HaO3 → Dualband-Schritte
+    expect(dlg).to_contain_text("Ha + OIII")                     # HaO3 → dual-band steps
     expect(dlg.locator(".cnum").first).to_have_text("1")
 
 
 def test_every_styled_select_takes_a_click(page, app):
-    """0.12.2: Auswahlfelder übernahmen keine Auswahl. Jede gestaltete Auswahlbox wird per Klick bedient (nicht über
-    das versteckte <select>), und der neue Wert muss ankommen."""
+    """0.12.2: select boxes did not take a selection. Every styled select box is operated by clicking (not via
+        the hidden <select>), and the new value must arrive."""
     pid = pid_of(app, "vdB 131")
 
     def click_all(where):
@@ -448,12 +448,12 @@ def test_every_styled_select_takes_a_click(page, app):
 
 
 def test_selected_frame_keeps_image_and_checkbox(page, app):
-    """0.12.2: ein ausgewählter Frame war grau überdeckt, die Checkbox verschwand (globale Klasse .sel)."""
+    """0.12.2: a selected frame was covered in grey, the checkbox disappeared (global class .sel)."""
     pid = pid_of(app, "vdB 131")
     page.goto(app.url + "#/p/%d/frames" % pid)
     t = page.locator("#vgrid .vt[data-i='0']")
     expect(t).to_be_visible()
-    hgt = "e => e.getBoundingClientRect().height"                    # wartet auf die (ggf. neu gezeichnete) Kachel
+    hgt = "e => e.getBoundingClientRect().height"                    # waits for the (possibly redrawn) tile
     h0 = t.evaluate(hgt)
     t.locator(".cb").click()
     expect(t).to_have_class(re.compile(r"\bsel\b"))
@@ -461,14 +461,14 @@ def test_selected_frame_keeps_image_and_checkbox(page, app):
     page.wait_for_function("h0 => {const e=document.querySelector(\"#vgrid .vt[data-i='0']\");"
                            "return e && Math.abs(e.getBoundingClientRect().height-h0)<2}", arg=h0)
     bg = t.evaluate("e => getComputedStyle(e).backgroundColor")
-    assert "rgba(255, 255, 255, 0.08)" not in bg                    # nicht mehr das Grau der Auswahlbox
+    assert "rgba(255, 255, 255, 0.08)" not in bg                    # no longer the grey of the select box
     t.locator(".cb").click()
     expect(t).not_to_have_class(re.compile(r"\bsel\b"))
 
 
 def test_night_state_quiet_unless_something_is_wrong(page, app):
-    """„Ruhe, wenn alles passt“ (Feedback 0.13.1): Abstand und von Hand gewählte Flats sind kein Befund; fehlende Flats
-    sperren, auffällige Flats und Frames sind gelb, „Passt so“ macht wieder Ruhe."""
+    """"Quiet when everything is fine" (feedback 0.13.1): distance and flats chosen by hand are not a finding; missing flats
+        lock, conspicuous flats and frames are yellow, "Looks good" makes it quiet again."""
     page.wait_for_function("typeof nightState==='function'")
     st = lambda f, fr=(): page.evaluate("([f,fr])=>nightState(f,fr)", [f, list(fr)])  # noqa: E731
     ok = dict(night="2026-07-28", flat_night="2026-10-31", file_ids=[1, 2], verdict="good", far=True, days=95)
@@ -487,12 +487,12 @@ def test_night_state_quiet_unless_something_is_wrong(page, app):
 
 
 def test_insights_reload_requested_while_loading_is_not_lost(page, app):
-    """0.15.0: Endete die Analyse, während die Kennzahlen gerade geladen wurden, ging das Nachladen verloren – die
-    Übersicht zeigte bis zum Neuladen alte Werte (HaO3 ohne effektive Belichtung). Jetzt wird es nachgeholt."""
+    """0.15.0: if the analysis ended while the key figures were being loaded, the reload was lost – the
+        overview showed old values until reloading (HaO3 without effective exposure). Now it is caught up."""
     pid = pid_of(app, "vdB 131")
     page.goto(app.url + "#/p/%d/overview" % pid)
     page.wait_for_function("typeof loadInsights==='function' && INS.pid!==null && !INS.busy")
-    assert app.core.tasks.wait_idle(60)                          # die Prüfung beim Öffnen lädt sonst selbst nach
+    assert app.core.tasks.wait_idle(60)                          # otherwise the check on opening reloads by itself
     page.wait_for_timeout(1500)
     page.wait_for_function("!INS.busy")
     late = page.evaluate("""async pid => {
@@ -507,28 +507,28 @@ def test_insights_reload_requested_while_loading_is_not_lost(page, app):
         released = true; release(); await first;
         await new Promise(r => setTimeout(r, 1500));
         window.api = orig; return late; }""", pid)
-    assert late >= 1                                             # die zweite Anfrage wurde nachgeholt
+    assert late >= 1                                             # the second request was caught up
 
 
 def test_overview_sections_collapse_and_remember(page, app):
     pid = pid_of(app, "vdB 131")
     page.goto(app.url + "#/p/%d/overview" % pid)
-    expect(page.locator("#tonCard")).to_contain_text("Heute Nacht")            # hier ohne Koordinaten: Klartext
+    expect(page.locator("#tonCard")).to_contain_text("Heute Nacht")            # here without coordinates: plain text
     expect(page.locator("#rigCard .rgr")).to_have_count(0)
     page.locator("#srcCard [data-ovs]").click()
     expect(page.locator(".srcrow")).to_have_count(1)
     run = page.locator(".rstack").first
     run.locator(".rhd").click()
     expect(run.locator(".nrow")).to_have_count(0)
-    page.reload()                                                              # Zustand bleibt
+    page.reload()                                                              # state stays
     expect(page.locator(".srcrow")).to_have_count(1)
     expect(page.locator(".rstack").first.locator(".nrow")).to_have_count(0)
     expect(page.locator(".rstack").nth(1).locator(".nrow")).to_have_count(1)
 
 
 def test_drop_folder_into_window_and_new_project_suggestions(page, app, tmp_path):
-    """Feedback 0.13.1: Ordner ins Fenster ziehen (das Programmfenster ruft window.b2Drop mit vollen Pfaden auf);
-    Vorschläge „Häufig verwendet“ im Dialog „Neues Projekt“."""
+    """Feedback 0.13.1: drag folders into the window (the program window calls window.b2Drop with full paths);
+        "Frequently used" suggestions in the "New project" dialog."""
     pid = pid_of(app, "vdB 131")
     extra = tmp_path / "neu_dazu"
     extra.mkdir()
@@ -537,14 +537,14 @@ def test_drop_folder_into_window_and_new_project_suggestions(page, app, tmp_path
     page.evaluate("p => { window.b2Drop([p]); }", str(extra))
     expect(page.locator("#askT")).to_contain_text("Ordner hinzufügen?")
     page.click("#askOk")
-    # die Anfrage kann noch unterwegs sein, wenn der Klick zurückkommt – warten, bis der Ordner da ist
+    # the request may still be on its way when the click returns – wait until the folder is there
     added = lambda: any(f["path"] == str(extra) for f in app.core.project(pid)["folders"])
     deadline = time.time() + 30
     while not added() and time.time() < deadline:
         time.sleep(0.2)
     assert added()
     assert app.core.tasks.wait_idle(60)
-    # Startseite: Ziehen öffnet „Neues Projekt“ mit dem Ordner
+    # start page: dragging opens "New project" with the folder
     page.goto(app.url + "#/")
     page.evaluate("p => { window.b2Drop([p]); }", str(extra))
     expect(page.locator("#newDlg")).to_be_visible()
@@ -554,8 +554,8 @@ def test_drop_folder_into_window_and_new_project_suggestions(page, app, tmp_path
 
 
 def test_exposure_is_real_time_effective_only_on_hover(page, app):
-    """Feedback 0.15.1: Stunden immer aus der Belichtungszeit der verwendeten Lights; die effektive Belichtung nur
-    noch als Tooltip."""
+    """Feedback 0.15.1: hours always from the exposure time of the used lights; the effective exposure only
+        as a tooltip."""
     pid = pid_of(app, "vdB 131")
     page.goto(app.url + "#/p/%d/overview" % pid)
     row = page.locator(".rstack .nrow").first
@@ -572,7 +572,7 @@ def test_exposure_is_real_time_effective_only_on_hover(page, app):
 
 
 def test_home_tile_shows_clear_state_and_accordion_heads_click_everywhere(page, app):
-    """Feedback 0.15.1: Kachel mit zusammengefasstem Status „geklärt“; Akkordeons auf ganzer Breite klickbar."""
+    """Feedback 0.15.1: tile with the summarized status "clear"; accordions clickable across the full width."""
     pid = pid_of(app, "vdB 131")
     page.goto(app.url + "#/")
     assert app.core.tasks.wait_idle(60)
@@ -591,5 +591,5 @@ def test_home_tile_shows_clear_state_and_accordion_heads_click_everywhere(page, 
     was = card.locator(".srcrow").count()
     box = card.locator(".ovh").bounding_box()
     head = card.locator(".ovh")
-    head.click(position={"x": box["width"] - 30, "y": box["height"] / 2})       # freie Stelle rechts im Kopf
+    head.click(position={"x": box["width"] - 30, "y": box["height"] / 2})       # free space on the right of the header
     expect(card.locator(".srcrow")).to_have_count(0 if was else 1)

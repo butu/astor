@@ -1,13 +1,13 @@
-"""Arbeitsverzeichnis des Neubaus (Konzept Abschnitt 3).
+"""Working directory (concept section 3).
 
 ```
 <workdir>/
-  projects/<projektname>/   Ergebnisse: ein Ordner je Stack, masters/, vom Nutzer abgelegte Dateien
-  temp/                     ein gemeinsamer Temp-Ordner, vor und nach jedem Stack geleert
-  system/                   b2stacker.db, backup/, previews/, logs/  – nicht von Hand bearbeiten
+  projects/<project name>/  results: one folder per stack, masters/, files placed there by the user
+  temp/                     one shared temp folder, emptied before and after every stack
+  system/                   b2stacker.db, backup/, previews/, logs/  – do not edit by hand
 ```
 
-Ordnernamen sind englisch und klein. Projektordner tragen den Projektnamen, bereinigt für Windows.
+Folder names are English and lower case. Project folders carry the project name, sanitized for Windows.
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ _RESERVED = {"con", "prn", "aux", "nul", *("com%d" % i for i in range(1, 10)), *
 
 
 def folder_name(name: str) -> str:
-    """Projektname → gültiger Windows-Ordnername (ohne Pfadtrenner, ohne reservierte Namen, max. 80 Zeichen)."""
+    """Project name → valid Windows folder name (no path separators, no reserved names, max. 80 characters)."""
     n = _BAD.sub("_", (name or "").strip())
     n = re.sub(r"\s+", " ", n).strip(" .")[:80].strip(" .")
     if not n:
@@ -58,7 +58,7 @@ class Workspace:
         return os.path.join(self.projects, folder)
 
     def unique_folder(self, name: str, taken: set[str] | None = None) -> str:
-        """Freier Ordnername für ein Projekt (Groß-/Kleinschreibung zählt nicht, wie unter Windows)."""
+        """Free folder name for a project (case-insensitive, as on Windows)."""
         base = folder_name(name)
         taken = {t.lower() for t in (taken or set())}
         try:
@@ -72,14 +72,14 @@ class Workspace:
         return cand
 
     def rename_folder(self, old: str, new: str, attempts: int = 3, wait_s: float = 0.5) -> None:
-        """Projektordner umbenennen. Ist eine Datei darin geöffnet (Windows sperrt dann), mehrfach versuchen;
-        scheitert es weiter, kommt ``PermissionError`` mit Klartext."""
+        """Rename a project folder. If a file in it is open (Windows then locks it), retry several times;
+        if it keeps failing, raise ``PermissionError`` with plain text."""
         src, dst = self.project_dir(old), self.project_dir(new)
         if not os.path.exists(src):
             os.makedirs(dst, exist_ok=True)
             return
         if os.path.normcase(src) == os.path.normcase(dst):
-            if src != dst:                                   # nur Groß-/Kleinschreibung: über Zwischennamen
+            if src != dst:                                   # case change only: via an intermediate name
                 tmp = dst + ".umbenennen"
                 os.rename(src, tmp)
                 os.rename(tmp, dst)
@@ -95,7 +95,7 @@ class Workspace:
         raise PermissionError(tr("The project folder cannot be renamed right now – a file in it is probably open. Please close it and try again. (%s)") % last)
 
     def clear_temp(self) -> int:
-        """Inhalt von temp/ löschen (vor und nach jedem Stack). → Anzahl entfernter Einträge"""
+        """Delete the contents of temp/ (before and after every stack). → number of removed entries"""
         n = 0
         try:
             entries = os.listdir(self.temp)
@@ -114,7 +114,7 @@ class Workspace:
         return n
 
     def usage(self, folder: str | None = None) -> dict:
-        """Belegter Platz in Bytes: temp/, Vorschauen und (wenn angegeben) ein Projektordner."""
+        """Used space in bytes: temp/, previews and (if given) a project folder."""
         out = dict(temp=_du(self.temp), previews=_du(self.previews))
         if folder:
             out["project"] = _du(self.project_dir(folder))

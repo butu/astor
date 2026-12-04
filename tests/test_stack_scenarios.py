@@ -1,8 +1,9 @@
-"""Stacking-Szenarien aus echten Windows-Berichten, mit nachgebautem PixInsight als eigenem Prozess.
+"""Stacking scenarios from real Windows reports, with the fake PixInsight as a separate process.
 
-Bericht 0.8: Kalibrierordner „Bias, Darks, Flats“ (Komma), Lights auf dem NAS, Kamera zwischen den Nächten gedreht
-(Flat-Gruppen), nur ein Teil der Lights gewählt. Auf Windows laufen dieselben Szenarien zusätzlich über eine echte
-Netzwerkfreigabe (\\\\localhost\\C$\\…), auf der Junctions scheitern wie auf einem NAS.
+Report 0.8: calibration folder "Bias, Darks, Flats" (comma), lights on the NAS, camera rotated between nights
+(flat groups), only part of the lights selected. On Windows the same scenarios also run over a real
+network share (\\\\localhost\\C$\\…), on which junctions fail as on a NAS.
+
 """
 import os
 import sys
@@ -41,7 +42,7 @@ def build(root, flat_sets="one", bias=5):
 
 
 def unc(path: str) -> str | None:
-    """C:\\x\\y → \\\\localhost\\C$\\x\\y (echte SMB-Freigabe auf Windows-Testrechnern)."""
+    """C:\\x\\y → \\\\localhost\\C$\\x\\y (real SMB share on Windows test machines)."""
     if sys.platform != "win32":
         return None
     drive, rest = os.path.splitdrive(os.path.abspath(path))
@@ -66,7 +67,7 @@ def where(request, tmp_path):
 
 
 def test_staging_invariants_unit(tmp_path):
-    """Gruppen auf Auswahl beschränken, gleiche Flats zusammenlegen, Sonderzeichen ersetzen – ohne PixInsight."""
+    """Restrict groups to the selection, merge identical flats, replace special characters – without PixInsight."""
     src = tmp_path / "a, b"
     files = {}
     for g in ("1", "2", "3"):
@@ -82,11 +83,11 @@ def test_staging_invariants_unit(tmp_path):
     run = dict(lights=files["1"][:1] + files["2"], flat_groups=[dict(key=g, lights=files[g], flats=flats, nights=[g])
                                                                  for g in ("1", "2", "3")])
     lay = staging.prepare(run, dict(flats=flats, bias=[]), None, str(tmp_path / "job"), str(tmp_path / "cache"), 30000)
-    assert len(lay.lights) == 3 and not lay.grouping           # gleiche Flats → zusammengelegt, kein Grouping
+    assert len(lay.lights) == 3 and not lay.grouping           # identical flats → merged, no grouping
     assert not any("," in p for p in lay.lights + lay.calib["flats"])
     assert lay.calib["flats"] and all(os.path.exists(p) for p in lay.lights + lay.calib["flats"])
     pi.remove_link_tree(str(tmp_path / "job" / "_grp"))
-    assert all(os.path.exists(p) for g in files.values() for p in g)   # Originale bleiben
+    assert all(os.path.exists(p) for g in files.values() for p in g)   # originals stay
 
 
 ASIAIR = {"IMAGETYP": "Light", "EXPTIME": 180.0, "GAIN": 120, "OFFSET": 30, "BAYERPAT": "RGGB", "XBINNING": 1,
@@ -110,7 +111,7 @@ def build_ic434(root, n=2):
 
 
 def _lock_once(monkeypatch, then_fail=False):
-    """Erster Versuch: „an Hotpixeln ausgerichtet“ (wie NGC 3486, Bericht 2 §13), danach normal."""
+    """First attempt: "registered on hot pixels" (as with NGC 3486, report 2 §13), then normal."""
     from astrostack import wbpplog
     calls = []
 
@@ -123,7 +124,7 @@ def _lock_once(monkeypatch, then_fail=False):
                         bad=[dict(file="L_%d.xisf" % i, why=["0,0 px"], lock=True) for i in range(2)])
         return dict(frames=3, reference=None, log=None, bad=[])
     monkeypatch.setattr(wbpplog, "check_registration", fake_check)
-    monkeypatch.setattr(pi, "_cosmetic", lambda plan, run, *a, **k: run)      # Hotpixel-Weg hier nicht Thema
+    monkeypatch.setattr(pi, "_cosmetic", lambda plan, run, *a, **k: run)      # the hot pixel path is not the topic here
     return calls
 
 
@@ -146,7 +147,7 @@ def test_calibration_substeps_from_wbpp_log():
     subs = {s["key"]: s for s in t.as_list()}
     assert subs["master_bias"]["state"] == "done"
     assert subs["cal_flat"]["done"] == 60 and subs["cal_flat"]["state"] == "done"
-    assert subs["master_flat"]["state"] == "done"            # vom nächsten Unterschritt abgelöst
+    assert subs["master_flat"]["state"] == "done"            # replaced by the next sub-step
     assert subs["cal_light"]["done"] == 5 and t.lights_done == 5 and subs["cal_light"]["state"] == "now"
     assert "unkritisch" in wbpplog.hint_text("** Warning: Diagnostics: Cannot create files with a path longer than 256 characters", 175)
 
@@ -154,4 +155,4 @@ def test_calibration_substeps_from_wbpp_log():
 def test_path_estimate_matches_report():
     out = "C:\\Users\\Martin\\AstroStack\\projects\\NGC3486\\runs\\20261103-184152\\IR"
     est = pi.estimate_max_path(out, ["\\\\JUPITER\\disk2\\Flat_35.0ms_Bin1_294MC_IR_gain120_20260215-220434_0009.fit"])
-    assert 170 <= est <= 215, est          # Lights bekommen längere Gruppenordner als die Flats im Bericht
+    assert 170 <= est <= 215, est          # lights get longer group folders than the flats in the report

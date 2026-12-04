@@ -1,12 +1,12 @@
-"""Kamera-Drehung je Nacht – entscheidet, ob Nächte eigene Flats brauchen.
+"""Camera rotation per night – decides whether nights need flats of their own.
 
-Flats bilden Staub und Vignettierung ab. Wird die Kamera gegenüber dem Teleskop gedreht (manueller oder
-motorischer Rotator), drehen sich Staubschatten auf Sensor/Filter mit – Flats einer anderen Stellung passen
-dann nicht mehr. Zwei Quellen:
+Flats record dust and vignetting. If the camera is rotated relative to the telescope (manual or motorised
+rotator), dust shadows on the sensor/filter rotate with it – flats of another orientation then no longer fit.
+Two sources:
 
-1. Rotator-Winkel im FITS-Header (ROTATOR/ROTATANG; NINA schreibt ihn auch für einen manuellen Rotator).
-2. Gemessene Drehung des Sternfelds zwischen den Nächten (aus den Vorschaubildern der Analyse).
-   Ein Meridian-Flip dreht das Bild um 180°, ändert aber nichts an Kamera ↔ Teleskop – daher modulo 180°.
+1. Rotator angle in the FITS header (ROTATOR/ROTATANG; NINA also writes it for a manual rotator).
+2. Measured rotation of the star field between nights (from the analysis thumbnails).
+   A meridian flip rotates the image by 180°, but changes nothing between camera and telescope – hence modulo 180°.
 """
 from __future__ import annotations
 
@@ -14,11 +14,11 @@ from __future__ import annotations
 import numpy as np
 from scipy import ndimage as ndi
 
-ROT_TOL_DEG = 2.0          # ab dieser Drehung gelten Nächte als verschiedene Stellung
+ROT_TOL_DEG = 2.0          # from this rotation on, nights count as a different camera orientation
 
 
 def stars_from_thumb(t: np.ndarray, n: int = 60) -> np.ndarray:
-    """Hellste Sterne eines Vorschaubilds → (N, 3): y, x, Fluss (subpixel)."""
+    """Brightest stars of a preview image → (N, 3): y, x, flux (subpixel)."""
     t = t.astype(np.float32)
     bg = ndi.median_filter(t, size=9) if t.size < 400_000 else np.median(t)
     d = t - bg
@@ -43,11 +43,11 @@ def stars_from_thumb(t: np.ndarray, n: int = 60) -> np.ndarray:
 
 
 def estimate_rotation(a: np.ndarray, b: np.ndarray, len_tol: float = 0.01) -> tuple[float | None, float]:
-    """Drehwinkel von Sternliste b gegenüber a (Grad, -180…180) über Paar-Vektoren.
+    """Rotation angle of star list b relative to a (degrees, -180…180) from pair vectors.
 
-    Für jedes Sternpaar in a und b: Länge und Richtung. Paare gleicher Länge (±1 %) stimmen im
-    Richtungsunterschied überein → Häufungspunkt = Drehung. Robust gegen Verschiebung (Dithering).
-    → (Winkel, Vertrauen 0…1)
+    For every star pair in a and b: length and direction. Pairs of equal length (±1 %) agree in their
+    direction difference → cluster point = rotation. Robust against shifts (dithering).
+    → (angle, confidence 0…1)
     """
     if len(a) < 8 or len(b) < 8:
         return None, 0.0
@@ -69,7 +69,7 @@ def estimate_rotation(a: np.ndarray, b: np.ndarray, len_tol: float = 0.01) -> tu
         if hi > lo:
             d = (Ab[lo:hi] - an + 180) % 360 - 180
             diffs.extend(d.tolist())
-            diffs.extend(((d + 360) % 360 - 180).tolist())   # Paar-Richtung ist mehrdeutig (±180°)
+            diffs.extend(((d + 360) % 360 - 180).tolist())   # pair direction is ambiguous (±180°)
     if len(diffs) < 20:
         return None, 0.0
     diffs = np.array(diffs)

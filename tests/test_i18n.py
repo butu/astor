@@ -74,6 +74,8 @@ def test_pages_in_english_show_no_german(tmp_path, monkeypatch):
 
     from .test_web_ui import App, pid_of
     monkeypatch.setenv("B2_LANG", "en")
+    from astrostack import settings as settings_mod
+    monkeypatch.setattr(settings_mod, "LOAD_PROBLEMS", [])
     a = App(str(tmp_path), monkeypatch)
     try:
         a.core.create_project("vdB 131", [a.data], "Iris nebula")
@@ -118,3 +120,16 @@ def _py_keys() -> set[str]:
 def test_every_server_text_has_a_german_translation():
     missing = sorted(k for k in _py_keys() if k not in CAT)
     assert not missing, missing[:20]
+
+
+def test_report_template_is_translated():
+    """Every text of the raw data report has a German translation and reaches the page."""
+    from astrostack.report import build
+    tpl = _read("report/template.html")
+    assert not re.search(r"[äöüÄÖÜß]", tpl)
+    strings = build.report_strings(tpl, "de")
+    keys = {re.sub(r"\\(.)", r"\1", m) for m in build._T_CALL.findall(tpl)}
+    assert not sorted(keys - set(strings)), sorted(keys - set(strings))[:20]
+    for k in ("Raw data report", "Star shape across the field", "Sky & moon", "Click: 100 % / fit", "Sky map: position of object and moon"):
+        assert k in strings, k
+    assert build.report_strings(tpl, "en") == {}

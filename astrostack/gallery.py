@@ -1,12 +1,12 @@
-"""Galerie eines Projekts: bearbeitete und fremde Bilder (JPEG, PNG, TIFF, PSD, XISF, FITS, alte Masters).
+"""Gallery of a project: processed and other images (JPEG, PNG, TIFF, PSD, XISF, FITS, old masters).
 
-- Hinzufügen per Auswahl (mehrere Dateien oder ganze Ordner auf einmal): die Dateien bleiben, wo sie sind;
-  b2stacker merkt sich nur den Pfad (``assets`` mit ``owned = 0``) und löscht oder verändert sie nie.
-- Was der Nutzer selbst in den Projektordner legt, findet der Watcher (``scan_project_dir``). Liegt die Datei in
-  einem Stack-Ordner, gehört sie zu diesem Stack, sonst zum ganzen Projekt.
-- „Aus der Galerie entfernen“ vergisst nur den Eintrag (``hidden = 1``); die Datei bleibt.
-- Vorschaubilder entstehen einmal im Cache (``system/previews/assets``): JPEG/PNG/TIFF/PSD über Pillow,
-  XISF/FITS über die eigenen Leser mit automatischem Strich. Ein unlesbares Format bekommt ein Symbol.
+- Adding by choice (several files or whole folders at once): the files stay where they are; b2stacker only
+  remembers the path (``assets`` with ``owned = 0``) and never deletes or changes them.
+- What the user puts into the project folder is found by the watcher (``scan_project_dir``). If the file lies in
+  a stack folder it belongs to that stack, otherwise to the whole project.
+- “Remove from the gallery” only forgets the entry (``hidden = 1``); the file stays.
+- Thumbnails are created once in the cache (``system/previews/assets``): JPEG/PNG/TIFF/PSD via Pillow,
+  XISF/FITS via the own readers with an automatic stretch. An unreadable format gets an icon.
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ IMAGE_EXT = (".jpg", ".jpeg", ".png", ".tif", ".tiff", ".psd", ".xisf", ".fit", 
 SKIP_DIRS = {"protokoll", "masters", "logs", ".git", "__pycache__"}
 THUMB_W = 640
 THUMB_VERSION = 1
-MAX_FILES = 2000                    # je Hinzufügen – schützt vor versehentlich gewähltem Laufwerk
+MAX_FILES = 2000                    # per add – protects against an accidentally chosen drive
 
 
 class GalleryError(ValueError):
@@ -53,10 +53,10 @@ def _walk(root: str, limit: int = MAX_FILES) -> list[str]:
 
 
 def stack_for(db: dbm.Database, pdir: str, pid: int, path: str) -> int | None:
-    """Liegt die Datei in einem Stack-Ordner dieses Projekts? → Stack-ID"""
+    """Does the file lie in a stack folder of this project? → stack ID"""
     try:
         rel = os.path.relpath(path, pdir)
-    except ValueError:                       # anderes Laufwerk
+    except ValueError:                       # other drive
         return None
     if rel.startswith(".."):
         return None
@@ -92,7 +92,7 @@ def _register(db: dbm.Database, pid: int, path: str, stack_id: int | None, reviv
 
 
 def add(db: dbm.Database, ws, pid: int, paths: list[str], origin: str = "ui") -> dict:
-    """Dateien und/oder ganze Ordner zur Galerie hinzufügen (die Dateien bleiben, wo sie sind)."""
+    """Add files and/or whole folders to the gallery (the files stay where they are)."""
     proj = db.one("SELECT folder FROM projects WHERE id = ?", (pid,))
     if not proj:
         raise GalleryError(tr("Project not found."))
@@ -124,7 +124,7 @@ def add(db: dbm.Database, ws, pid: int, paths: list[str], origin: str = "ui") ->
 
 
 def scan_project_dir(db: dbm.Database, ws, pid: int) -> dict:
-    """Projektordner nach neuen Bildern durchsuchen (Watcher) und fehlende markieren."""
+    """Search the project folder for new images (watcher) and mark missing ones."""
     proj = db.one("SELECT folder FROM projects WHERE id = ?", (pid,))
     if not proj:
         return dict(new=0, back=0, missing=0)
@@ -138,7 +138,7 @@ def scan_project_dir(db: dbm.Database, ws, pid: int) -> dict:
         inside = os.path.normcase(os.path.join(pdir, ""))
         for r in db.query("SELECT id, path FROM assets WHERE project_id = ? AND missing_since IS NULL", (pid,)):
             if not os.path.normcase(r["path"]).startswith(inside):
-                continue                                   # außerhalb: nur check_missing (kann offline sein)
+                continue                                   # outside: only check_missing (may be offline)
             if r["path"] not in found and not os.path.exists(r["path"]):
                 db.execute("UPDATE assets SET missing_since = ? WHERE id = ?", (now, r["id"]))
                 res["missing"] += 1
@@ -149,7 +149,7 @@ def scan_project_dir(db: dbm.Database, ws, pid: int) -> dict:
 
 
 def check_missing(db: dbm.Database, pid: int) -> int:
-    """Fremde Bilder außerhalb des Projektordners prüfen (nur Existenz). → Anzahl geänderter Einträge"""
+    """Check other images outside the project folder (existence only). → number of changed entries"""
     n = 0
     now = dbm.now()
     with db.transaction():
@@ -166,7 +166,7 @@ def check_missing(db: dbm.Database, pid: int) -> int:
 
 
 def listing(db: dbm.Database, pid: int, pdir: str | None = None) -> list[dict]:
-    """Galerie-Bilder (neueste zuerst) mit ``place``: Stack, Projektordner oder der Ordner, in dem das Bild liegt."""
+    """Gallery images (newest first) with ``place``: stack, project folder or the folder the image lies in."""
     inside = os.path.normcase(os.path.join(pdir, "")) if pdir else None
     rows = db.query("SELECT a.id, a.path, a.size, a.mtime_ns, a.added_at, a.missing_since, a.stack_id, "
                     "s.name AS stack_name, p.cover_asset_id = a.id AS cover FROM assets a "
@@ -208,7 +208,7 @@ def set_cover(db: dbm.Database, pid: int, aid: int | None) -> None:
         db.event("cover_set", pid, json.dumps(dict(asset=aid)))
 
 
-# ------------------------------------------------------------------ Vorschaubilder
+# ------------------------------------------------------------------ thumbnails
 
 def thumb_version(row) -> str:
     return hashlib.sha1(("%s|%s|%s|%d" % (row["path"], row["size"], row["mtime_ns"], THUMB_VERSION)).encode()
@@ -243,7 +243,7 @@ def _from_array(a: np.ndarray, width: int) -> bytes:
 
 
 def render(path: str, width: int = THUMB_W) -> bytes:
-    """Vorschau-JPEG einer Bilddatei. Wirft eine Ausnahme, wenn das Format nicht lesbar ist."""
+    """Preview JPEG of an image file. Raises an exception if the format is not readable."""
     ext = os.path.splitext(path)[1].lower()
     if ext == ".xisf":
         from . import xisf
@@ -254,7 +254,7 @@ def render(path: str, width: int = THUMB_W) -> bytes:
             data = next(h.data for h in hd if getattr(h, "data", None) is not None)
         return _from_array(np.asarray(data, dtype=np.float32), width)
     from PIL import Image
-    Image.MAX_IMAGE_PIXELS = 400_000_000          # große Panoramen sind kein Angriff
+    Image.MAX_IMAGE_PIXELS = 400_000_000          # large panoramas are not an attack
     with Image.open(path) as im:
         im.load()
         if im.mode in ("I", "I;16", "I;16B", "I;16L", "F") or im.mode.startswith("I;"):
@@ -271,13 +271,13 @@ VIEW_W = 1800
 
 
 def thumb(db: dbm.Database, ws, aid: int, width: int = THUMB_W) -> tuple[str, str]:
-    """Vorschaubild (``THUMB_W``) oder Großansicht (``VIEW_W``) eines Galerie-Bilds bzw. Stack-Masters aus dem
-    Cache. → (Pfad, Version)"""
+    """Thumbnail (``THUMB_W``) or large view (``VIEW_W``) of a gallery image or stack master from the cache.
+    → (path, version)"""
     from .previews import _atomic_write
     row = db.one("SELECT id, path, size, mtime_ns, missing_since, owned, stack_id FROM assets WHERE id = ?", (aid,))
     if row is None:
         raise FileNotFoundError(tr("Image not found."))
-    if row["owned"] and row["stack_id"]:                   # Stack-Master: die Stack-Vorschau nehmen
+    if row["owned"] and row["stack_id"]:                   # stack master: take the stack preview
         from . import stackview
         q = json.loads(db.value("SELECT quality_json FROM stacks WHERE id = ?", (row["stack_id"],)) or "null")
         p = stackview.preview_path(ws, q)
@@ -291,7 +291,7 @@ def thumb(db: dbm.Database, ws, aid: int, width: int = THUMB_W) -> tuple[str, st
         raise FileNotFoundError(tr("File missing: ") + row["path"])
     try:
         st = os.stat(row["path"])
-        if (st.st_size, st.st_mtime_ns) != (row["size"], row["mtime_ns"]):     # geändert → neue Version
+        if (st.st_size, st.st_mtime_ns) != (row["size"], row["mtime_ns"]):     # changed → new version
             with db.transaction():
                 db.execute("UPDATE assets SET size = ?, mtime_ns = ? WHERE id = ?", (st.st_size, st.st_mtime_ns, aid))
             return thumb(db, ws, aid, width)
@@ -302,7 +302,7 @@ def thumb(db: dbm.Database, ws, aid: int, width: int = THUMB_W) -> tuple[str, st
 
 
 def relocate(db: dbm.Database, pid: int, old_dir: str, new_dir: str) -> None:
-    """Projektordner umbenannt: gespeicherte Pfade darunter mitziehen (Galerie, Stack-Dateien, Masters)."""
+    """Project folder renamed: move the stored paths below it along (gallery, stack files, masters)."""
     old = os.path.join(old_dir, "")
     with db.transaction():
         for table in ("assets", "masters"):
@@ -312,7 +312,7 @@ def relocate(db: dbm.Database, pid: int, old_dir: str, new_dir: str) -> None:
                                (os.path.join(new_dir, r["path"][len(old):]), r["id"]))
 
 
-# ------------------------------------------------------------------ Bild-Infos für die Großansicht
+# ------------------------------------------------------------------ image info for the large view
 
 INFO_VERSION = 2                       # 2: labels in the UI language
 _EXIF = {306: "Date", 305: "Software", 271: "Make", 272: "Camera", 315: "Author", 270: "Description",
@@ -320,7 +320,7 @@ _EXIF = {306: "Date", 305: "Software", 271: "Make", 272: "Camera", 315: "Author"
 
 
 def _load_any(path: str) -> tuple[np.ndarray, dict, dict]:
-    """→ (Bild als float32 [K, H, W], Header, Format-Infos)"""
+    """→ (image as float32 [K, H, W], header, format info)"""
     ext = os.path.splitext(path)[1].lower()
     fmt: dict = {}
     if ext == ".xisf":
@@ -383,8 +383,8 @@ def _num(v):
 
 
 def info(db: dbm.Database, ws, aid: int, pixscale: float | None = None) -> dict:
-    """Alles zu einem Galerie-Bild: Pixelmaße, Kanäle, Bittiefe, Header bzw. EXIF und gemessene Werte (Sterne,
-    FWHM, Rundheit, Rauschen, Hintergrund). Ergebnis wird je Dateiversion zwischengespeichert."""
+    """Everything about a gallery image: pixel size, channels, bit depth, header or EXIF and measured values
+    (stars, FWHM, roundness, noise, background). The result is cached per file version."""
     row = db.one("SELECT id, path, size, mtime_ns, missing_since FROM assets WHERE id = ?", (aid,))
     if row is None:
         raise FileNotFoundError(tr("Image not found."))
@@ -417,7 +417,7 @@ def info(db: dbm.Database, ws, aid: int, pixscale: float | None = None) -> dict:
         out["measured"] = {x: q.get(x) for x in ("stars", "fwhm_px", "fwhm_as", "hfr_px", "ecc", "noise", "bg",
                                                  "snr_bg", "gradient_pct")}
         out["linear"] = bool(fmt.get("float") and (q.get("bg") or 0) < 0.25 * 65535)
-    except Exception as e:  # noqa: BLE001 – Messung ist ein Zusatz
+    except Exception as e:  # noqa: BLE001 – measuring is an extra
         out["measured"] = None
         out["measure_error"] = str(e)[:200]
     from .previews import _atomic_write

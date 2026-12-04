@@ -1,4 +1,4 @@
-"""Erzeugt synthetische NINA-Daten (Lights RGB/HaO3, Flats, Snapshot-Bias) für den Selbsttest der exe."""
+"""Creates synthetic NINA data (lights RGB/HaO3, flats, snapshot bias) for the self-test of the exe."""
 import sys
 
 import numpy as np

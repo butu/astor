@@ -1,4 +1,4 @@
-"""Höhe/Azimut von Objekt, Mond und Sonne pro Nacht (Abend bis Morgen, sommerzeitfest)."""
+"""Altitude/azimuth of object, moon and sun per night (evening to morning, daylight saving safe)."""
 import datetime
 import numpy as np
 
@@ -63,7 +63,7 @@ def sky_tracks(rows, meta0, tzname='Europe/Vienna'):
 
 
 def _cross(xs, ys, level, up):
-    """Erste Stelle (x, linear interpoliert), an der ``ys`` ``level`` nach oben (up) bzw. unten kreuzt."""
+    """First position (x, linearly interpolated) at which ``ys`` crosses ``level`` upwards (up) or downwards."""
     for i in range(1, len(ys)):
         a, b = float(ys[i - 1]) - level, float(ys[i]) - level
         if (up and a < 0 <= b) or (not up and a >= 0 > b):
@@ -73,8 +73,8 @@ def _cross(xs, ys, level, up):
 
 
 def tonight(lat, lon, elev, ra, dec, night=None, tzname='Europe/Vienna', min_alt=30.0):
-    """Sichtbarkeit in einer Nacht (Standard: die kommende) – Objekthöhe, Mond (Auf-/Untergang, Phase) und Dämmerung.
-    ``x`` sind Stunden ab Mittag Ortszeit (12 = Mittag, 24 = Mitternacht, sommerzeitfest wie ``sky_tracks``)."""
+    """Visibility in one night (default: the coming one) – object altitude, moon (rise/set, phase) and twilight.
+    ``x`` are hours from local noon (12 = noon, 24 = midnight, daylight saving safe like ``sky_tracks``)."""
     import warnings; warnings.filterwarnings('ignore')
     from astropy.time import Time
     from astropy.coordinates import EarthLocation, AltAz, SkyCoord, get_body
@@ -87,7 +87,7 @@ def tonight(lat, lon, elev, ra, dec, night=None, tzname='Europe/Vienna', min_alt
         tz = datetime.timezone(datetime.timedelta(hours=1))
     if night is None:
         now = datetime.datetime.now(tz)
-        night = (now - datetime.timedelta(hours=8)).date().isoformat()   # bis 8 Uhr früh zählt die laufende Nacht
+        night = (now - datetime.timedelta(hours=8)).date().isoformat()   # until 8 in the morning the current night counts
     loc = EarthLocation(lat=lat * u.deg, lon=lon * u.deg, height=(elev or 0) * u.m)
     tgt = SkyCoord(ra * u.deg, dec * u.deg)
     u0 = datetime.datetime.fromisoformat(night + 'T12:00:00').replace(tzinfo=tz).astimezone(datetime.timezone.utc)
@@ -103,20 +103,20 @@ def tonight(lat, lon, elev, ra, dec, night=None, tzname='Europe/Vienna', min_alt
     illum = (1 - np.cos(elong)) / 2
     xs = [round((x - u0).total_seconds() / 3600 + 12, 3) for x in utc]
     dark = np.nonzero(sun < -6)[0]
-    if len(dark) == 0:                                     # Mitternachtssonne
+    if len(dark) == 0:                                     # midnight sun
         i0, i1 = 0, len(xs) - 1
     else:
         i0, i1 = max(dark[0] - 6, 0), min(dark[-1] + 6, len(xs) - 1)
     sl = slice(i0, i1 + 1)
     x, o, m, s = xs[sl], [round(float(v), 1) for v in obj[sl]], [round(float(v), 1) for v in moon[sl]], \
         [round(float(v), 1) for v in sun[sl]]
-    # beste Zeit: astronomisch dunkel und Objekt über min_alt
+    # best time: astronomically dark and the object above min_alt
     good = [i for i in range(len(x)) if s[i] < -18 and o[i] >= min_alt]
     k = len(illum) // 2
     waxing = bool(illum[min(k + 6, len(illum) - 1)] > illum[k])
     return dict(night=night, t0=int(u0.timestamp() * 1000), x=x, obj=o, moon=m, sun=s,
                 illum=round(float(illum[k]) * 100), waxing=waxing,
-                # nur Auf-/Untergänge im gezeigten Nachtfenster – ein Monduntergang am Nachmittag davor verwirrt
+                # only rises/sets within the shown night window – a moonset in the afternoon before is confusing
                 moonrise=_cross(x, m, 0, True), moonset=_cross(x, m, 0, False),
                 moon_up=[bool(m[0] > 0), bool(m[-1] > 0)],
                 dusk=_cross(xs, list(sun), -18, False), dawn=_cross(xs, list(sun), -18, True),

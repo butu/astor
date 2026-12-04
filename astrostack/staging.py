@@ -1,18 +1,19 @@
-"""Dateien für PixInsight bereitstellen – an genau einer Stelle.
+"""Stage files for PixInsight – in exactly one place.
 
-WBPP bekommt alle Bilder über die Kommandozeile (``-r="WBPP.js,arg,arg,…"``). Daraus folgen drei Grenzen:
+WBPP gets all images through the command line (``-r="WBPP.js,arg,arg,…"``). Three limits follow from this:
 
-* **Komma** im Pfad trennt Argumente – PixInsight kennt kein Escaping.
-* **Länge**: Windows erlaubt rund 32 000 Zeichen; ``dir=`` geht nur, wenn ein Ordner genau die gewählten Bilder enthält.
-* **Flat-Gruppen** erkennt WBPP am Kennwort ``ASFLAT_<n>`` im Pfad (Grouping Keyword).
+* A **comma** in the path separates arguments – PixInsight knows no escaping.
+* **Length**: Windows allows about 32,000 characters; ``dir=`` only works when a folder contains exactly the chosen images.
+* **Flat groups** are recognised by WBPP by the keyword ``ASFLAT_<n>`` in the path (grouping keyword).
 
-Nur wenn eine dieser Grenzen greift, legt b2stacker eigene Ordner unter ``<lauf>/_grp`` an. Jede Datei darin ist,
-in dieser Reihenfolge: ein **Datei-Symlink** (PixInsight liest weiter direkt vom Original, auch vom NAS), ein
-**Hardlink** (gleiches lokales Laufwerk) oder eine **Kopie** aus einem Cache, der Kopien vom Netzlaufwerk über
-Läufe hinweg wiederverwendet. Originale werden nie verändert; aufgeräumt werden nur diese eigenen Einträge.
+Only when one of these limits applies does b2stacker create folders of its own under ``<run>/_grp``. Each file in
+them is, in this order: a **file symlink** (PixInsight keeps reading the original directly, also from the NAS), a
+**hard link** (same local drive) or a **copy** from a cache that reuses copies from the network drive across
+runs. Originals are never changed; only these own entries are cleaned up.
 
-Invarianten (getestet): es landen genau die gewählten Lights im Arbeitsordner, kein Pfad an PixInsight enthält
-ein Komma, Gruppen ohne gewählte Lights entfallen samt Flats, Gruppen mit demselben Flat-Satz werden zusammengelegt.
+Invariants (tested): exactly the chosen lights end up in the working folder, no path passed to PixInsight
+contains a comma, groups without chosen lights are dropped together with their flats, groups with the same
+flat set are merged.
 """
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ from dataclasses import dataclass, field
 from .i18n import tr
 
 GROUP_KEYWORD = "ASFLAT"
-UNSAFE = ',"'                 # trennt bzw. beendet das -r="…"-Argument; '=' ist ab WBPP 1.9 im Wert erlaubt
+UNSAFE = ',"'                 # separates or ends the -r="…" argument; '=' is allowed in the value from WBPP 1.9 on
 CACHE_DAYS = 21
 
 
@@ -55,13 +56,13 @@ def safe_name(name: str) -> str:
     return out or "bild"
 
 
-# ---------------------------------------------------------------- Fähigkeiten des Systems
+# ---------------------------------------------------------------- system capabilities
 
 _SYMLINK_OK: dict[str, bool] = {}
 
 
 def symlinks_allowed(base: str) -> bool:
-    """Darf dieser Benutzer Datei-Symlinks anlegen? (Windows: Entwicklermodus oder Adminrechte)"""
+    """May this user create file symlinks? (Windows: developer mode or administrator rights)"""
     base = os.path.abspath(base)
     if base in _SYMLINK_OK:
         return _SYMLINK_OK[base]
@@ -89,7 +90,7 @@ def symlinks_allowed(base: str) -> bool:
 
 
 def long_paths_enabled() -> bool | None:
-    """Windows: LongPathsEnabled in der Registry (None = unbekannt/anderes System)."""
+    """Windows: LongPathsEnabled in the registry (None = unknown/other system)."""
     if sys.platform != "win32":
         return None
     try:
@@ -100,7 +101,7 @@ def long_paths_enabled() -> bool | None:
         return False
 
 
-# ---------------------------------------------------------------- Plan: was wird wie bereitgestellt
+# ---------------------------------------------------------------- plan: what is staged how
 
 @dataclass
 class Group:
@@ -113,8 +114,8 @@ class Group:
 
 @dataclass
 class Layout:
-    lights: list                               # Pfade, die PixInsight bekommt (Reihenfolge = Auswahl)
-    calib: dict                                # bias/darks/darkflats/flats → Pfade für PixInsight
+    lights: list                               # paths PixInsight gets (order = selection)
+    calib: dict                                # bias/darks/darkflats/flats → paths for PixInsight
     reference: str | None
     grouping: bool = False
     groups: list = field(default_factory=list)
@@ -140,14 +141,14 @@ class Layout:
 
 
 def plan_groups(run: dict, lights: list) -> list[Group]:
-    """Flat-Gruppen auf die Auswahl beschränken und Gruppen mit gleichen Flats zusammenlegen."""
+    """Limit flat groups to the selection and merge groups with the same flats."""
     sel = {norm(p): p for p in lights}
     out: list[Group] = []
     by_flats: dict[tuple, Group] = {}
     for g in run.get("flat_groups") or []:
         gl = [sel[norm(p)] for p in g.get("lights", []) if norm(p) in sel]
         if not gl:
-            continue                                  # keine gewählten Lights → Gruppe samt Flats entfällt
+            continue                                  # no chosen lights → group and its flats are dropped
         fk = tuple(sorted(norm(p) for p in g.get("flats", [])))
         if fk in by_flats:
             m = by_flats[fk]
@@ -160,14 +161,14 @@ def plan_groups(run: dict, lights: list) -> list[Group]:
         out.append(grp)
     covered = {norm(p) for g in out for p in g.lights}
     rest = [p for p in lights if norm(p) not in covered]
-    if out and rest:                                  # Lights ohne Gruppe (z. B. neue Nacht): zur ersten Gruppe
+    if out and rest:                                  # lights without a group (e.g. a new night): to the first group
         out[0].lights += rest
-    for i, g in enumerate(out, 1):                    # fortlaufende Kennwörter
+    for i, g in enumerate(out, 1):                    # consecutive keywords
         g.key = str(i)
     return out
 
 
-# ---------------------------------------------------------------- Ausführung
+# ---------------------------------------------------------------- execution
 
 class Stager:
     def __init__(self, jobdir: str, cache_root: str, log=None, allow_symlinks: bool | None = None):
@@ -183,7 +184,7 @@ class Stager:
         dst = os.path.join(self.cache, h[:2], h + "_" + safe_name(os.path.basename(src)))
         if os.path.exists(dst) and os.path.getsize(dst) == st.st_size:
             self.stats["cached"] += 1
-            os.utime(dst)                              # zuletzt benutzt (für das Aufräumen nach Alter)
+            os.utime(dst)                              # last used (for cleaning up by age)
             return dst
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         tmp = dst + ".part"
@@ -201,7 +202,7 @@ class Stager:
         return dst
 
     def place(self, src: str, dst: str) -> str:
-        """Eine Datei unter dst erreichbar machen: Symlink → Hardlink → (Cache-)Kopie."""
+        """Make a file reachable under dst: symlink → hard link → (cache) copy."""
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         if os.path.lexists(dst):
             return dst
@@ -224,13 +225,13 @@ class Stager:
             pass
         cached = self._cache_copy(src)
         try:
-            os.link(cached, dst)                       # Cache liegt im Arbeitsverzeichnis → meist gleiches Laufwerk
+            os.link(cached, dst)                       # the cache lives in the working directory → usually the same drive
         except OSError:
             shutil.copy2(cached, dst)
         return dst
 
     def place_set(self, paths: list, folder: str) -> list:
-        """Mehrere Dateien in einen eigenen Ordner; Namen ohne Sonderzeichen, Kollisionen durchnummeriert."""
+        """Several files into a folder of their own; names without special characters, collisions numbered."""
         out, used = [], set()
         for p in paths:
             n = safe_name(os.path.basename(p))
@@ -247,7 +248,7 @@ class Stager:
 
 def prepare(run: dict, calib: dict, reference: str | None, jobdir: str, cache_root: str, max_cmdline: int,
             log=None, allow_symlinks: bool | None = None, cmd_len=None) -> Layout:
-    """Pfade für WBPP festlegen. Ohne Notwendigkeit bleiben Originale unangetastet (PixInsight liest direkt)."""
+    """Decide the paths for WBPP. Without need the originals stay untouched (PixInsight reads directly)."""
     log = log or (lambda *_a: None)
     lights = list(run["lights"])
     groups = plan_groups(run, lights)
@@ -259,7 +260,7 @@ def prepare(run: dict, calib: dict, reference: str | None, jobdir: str, cache_ro
         n = len([g for g in run.get("flat_groups") or [] if g.get("lights")])
         if n > 1:
             lay.notes.append(tr("Flat groups: all chosen lights use the same flat set – no grouping needed."))
-    if len(groups) == 1:                              # nur die Flats der verbleibenden Gruppe
+    if len(groups) == 1:                              # only the flats of the remaining group
         lay.calib["flats"] = list(groups[0].flats)
     if grouping:
         new_lights, new_flats = [], []
@@ -267,9 +268,9 @@ def prepare(run: dict, calib: dict, reference: str | None, jobdir: str, cache_ro
             gdir = os.path.join(stg.base, "%s_%s" % (GROUP_KEYWORD, g.key))
             new_lights += stg.place_set(g.lights, os.path.join(gdir, "L"))
             new_flats += stg.place_set(g.flats, os.path.join(gdir, "F"))
-        # Reihenfolge der Auswahl beibehalten (für Abbildungen Light → Original)
+        # keep the order of the selection (for mappings light → original)
         lay.lights, lay.calib["flats"] = new_lights, new_flats
-    # Sonderzeichen im Pfad: betroffene Sätze in eigene Ordner (gleiche Datei nur einmal)
+    # special characters in the path: affected sets into folders of their own (the same file only once)
     for kind in ("bias", "darks", "darkflats", "flats"):
         ps = lay.calib.get(kind) or []
         if ps and any(pi_unsafe(p) for p in ps) and not (grouping and kind == "flats"):
@@ -278,7 +279,7 @@ def prepare(run: dict, calib: dict, reference: str | None, jobdir: str, cache_ro
         lay.lights = stg.place_set(lay.lights, os.path.join(stg.base, "lights_" + _key(lay.lights)))
     if reference and pi_unsafe(reference):
         lay.reference = stg.place(reference, os.path.join(stg.base, "ref", safe_name(os.path.basename(reference))))
-    # Kommandozeile zu lang: Lights in einen Ordner, der genau die Auswahl enthält (→ ein dir=-Argument)
+    # command line too long: lights into a folder that contains exactly the selection (→ one dir= argument)
     if cmd_len and cmd_len(lay) > max_cmdline and not grouping:
         lay.lights = stg.place_set(lay.lights, os.path.join(stg.base, "lights_" + _key(lay.lights)))
         lay.notes.append(tr("Very many single files – lights passed through a folder of their own."))
@@ -290,7 +291,7 @@ def prepare(run: dict, calib: dict, reference: str | None, jobdir: str, cache_ro
         lay.notes.append(tr("%d files had to be copied (%.1f GB). With Windows developer mode (Settings → System → For developers) b2stacker links them instead – without a copy.")
                          % (stg.stats["copy"], stg.stats["bytes_copied"] / 1024 ** 3))
     for p in lay.lights + [x for v in lay.calib.values() for x in (v or [])]:
-        if pi_unsafe(p):                               # letzte Sicherung vor PixInsight
+        if pi_unsafe(p):                               # last safeguard before PixInsight
             raise StagingError(tr("Path with special characters could not be replaced: ") + p)
     return lay
 

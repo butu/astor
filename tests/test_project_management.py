@@ -1,4 +1,4 @@
-"""Projektverwaltung: Archivieren, Stack-Metadaten, Quellordner-Flag und Stack-Sperre."""
+"""Project management: archiving, stack metadata, source folder flag and stack lock."""
 import json
 import os
 
@@ -26,7 +26,7 @@ def test_create_with_roots_requires_analysis_and_rejects_duplicates(tmp_path):
     assert project.sources(pdir)["roots"] == [a]
     with pytest.raises(ValueError):
         project.create_project(s, "M42", [])
-    # ohne Namen kein Fehler mehr, sondern ein freier Standardname (Name ist optional)
+    # without a name no error any more, but a free default name (the name is optional)
     assert project.meta(project.create_project(s, "   ", []))["name"] == "Neues Projekt"
 
 
@@ -63,7 +63,7 @@ def test_project_name_is_optional(tmp_path):
 
 
 def test_image_picker_filter_is_valid_for_the_app_window():
-    # pywebview lehnt Filter mit Leerzeichen zwischen den Endungen ab → früher erschien ein Texteingabe-Notbehelf
+    # pywebview rejects filters with spaces between the extensions → a text input fallback used to appear
     import re
     from astrostack.web import desktop as server
     flt = "Bilder (%s)" % server.IMAGE_PATTERNS.replace(" ", ";")

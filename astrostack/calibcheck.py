@@ -1,10 +1,10 @@
-"""Kalibrierdaten prüfen und den Lights zuordnen.
+"""Check calibration data.
 
-Lehren aus vdB 131 (siehe docs/ERKENNTNISSE.md):
-  * Flats zu hell (hellster Kanal > ~48k ADU) → Grün wird nichtlinear gestaucht → runder Farbring.
-  * Auslesemodus/Gain/Offset müssen bei Lights, Flats, Bias, Darks identisch sein.
-  * Gemischte Serien in einem Ordner (andere Belichtung/Helligkeit) nicht zusammenwerfen.
-  * Jeder Filter braucht eigene Flats.
+Lessons from vdB 131 (see docs/FINDINGS.md):
+  * flats too bright (brightest channel > ~48k ADU) → green is compressed non-linearly → round colour ring.
+  * readout mode/gain/offset must be identical for lights, flats, bias, darks.
+  * do not throw mixed series in one folder (other exposure/brightness) together.
+  * every filter needs its own flats.
 """
 from __future__ import annotations
 
@@ -20,19 +20,19 @@ LEVEL = "level"  # good | info | warning | critical
 
 @dataclass
 class Thresholds:
-    flat_bright_warn: float = 0.66     # Anteil am Vollausschlag (~43k ADU)
-    flat_bright_crit: float = 0.73     # ~48k ADU: Knick bei IMX571/ToupTek
-    flat_dark_warn: float = 0.06       # dunkelster Kanal am Rand < ~4k ADU → verrauscht
-    color_falloff_warn: float = 2.0    # % Farbabfall Mitte→Rand
+    flat_bright_warn: float = 0.66     # fraction of full scale (~43k ADU)
+    flat_bright_crit: float = 0.73     # ~48k ADU: knee for IMX571/ToupTek
+    flat_dark_warn: float = 0.06       # darkest channel at the edge < ~4k ADU → noisy
+    color_falloff_warn: float = 2.0    # % colour falloff centre→edge
     color_falloff_crit: float = 4.0
-    series_spread_warn: float = 3.0    # % Helligkeitsstreuung innerhalb eines Satzes
-    rot_tol: float = 2.0               # Grad
-    focus_tol: float = 60.0            # Schritte
+    series_spread_warn: float = 3.0    # % brightness spread within one set
+    rot_tol: float = 2.0               # degrees
+    focus_tol: float = 60.0            # steps
     flat_max_age_days: int = 60
-    flat_min_frames: int = 5           # darunter unbrauchbar (Rauschen des Master-Flats)
+    flat_min_frames: int = 5           # below this unusable (noise of the master flat)
     flat_good_frames: int = 15
     dark_temp_tol: float = 2.0
-    sample_frames: int = 12            # pro Satz höchstens so viele Frames vermessen
+    sample_frames: int = 12            # measure at most this many frames per set
 
 
 @dataclass
@@ -50,7 +50,7 @@ class Finding:
 
 def flat_frame_stats(path: str, bayer: str | None, data: bytes | None = None) -> dict:
     a = imageio.load(path, data)
-    if a.ndim == 3:                                 # bereits debayerter Master (3 Kanäle)
+    if a.ndim == 3:                                 # already debayered master (3 channels)
         ch = {"R": a[0], "G": a[1], "B": a[2]} if a.shape[0] == 3 else {"L": a[0]}
         a = a.mean(axis=0)
     else:
@@ -78,7 +78,7 @@ def flat_frame_stats(path: str, bayer: str | None, data: bytes | None = None) ->
 
 
 def check_flat_set(cs, th: Thresholds, stats_cache: dict | None = None) -> dict:
-    """Vermisst (Stichprobe der) Frames eines Flat-Satzes und bewertet ihn."""
+    """Measures (a sample of) the frames of a flat set and rates it."""
     frames = [f for f in cs.frames if not f.excluded]
     if not frames:
         return dict(verdict="critical", findings=[Finding("critical", tr("Empty set"), tr("All frames excluded")).to_dict()])
@@ -92,7 +92,7 @@ def check_flat_set(cs, th: Thresholds, stats_cache: dict | None = None) -> dict:
             continue
         try:
             s = flat_frame_stats(f.path, f.bayer)
-        except Exception as ex:  # defekte Datei
+        except Exception as ex:  # defective file
             s = dict(path=f.path, error=str(ex))
         stats.append(s)
         if stats_cache is not None:
@@ -139,11 +139,11 @@ def check_flat_set(cs, th: Thresholds, stats_cache: dict | None = None) -> dict:
                 frames=stats, findings=[f.to_dict() for f in fs])
 
 
-# ----------------------------------------------------------------------------- Zuordnung
+# ----------------------------------------------------------------------------- assignment
 
 
 def public(obj):
-    """Entfernt interne Schlüssel (``_frames``) für die JSON-Ausgabe."""
+    """Removes internal keys (``_frames``) for the JSON output."""
     if isinstance(obj, dict):
         return {k: public(v) for k, v in obj.items() if not str(k).startswith("_")}
     if isinstance(obj, list):

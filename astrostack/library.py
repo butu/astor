@@ -1,8 +1,7 @@
-"""Projekte und Quellordner in der Datenbank (Konzept Abschnitt 8).
+"""Projects and source folders in the database.
 
-Ein Projekt hat einen Namen, eine optionale Beschreibung, beliebig viele Quellordner und genau ein Feld
-(Mosaik-Panels kommen später). Der Projektordner unter ``projects/`` wird beim Anlegen erzeugt und beim
-Umbenennen mit umbenannt.
+A project has a name, an optional description, any number of source folders and exactly one field (mosaic
+panels come later). The project folder under ``projects/`` is created with the project and renamed with it.
 """
 from __future__ import annotations
 
@@ -66,7 +65,7 @@ def add_folders(db: dbm.Database, pid: int, paths: list[str]) -> list[int]:
 
 
 def remove_folder(db: dbm.Database, pid: int, folder_id: int) -> None:
-    """Quellordner entfernen. Seine Dateien gehören dann nicht mehr zum Projekt; die Dateien selbst bleiben."""
+    """Remove a source folder. Its files then no longer belong to the project; the files themselves stay."""
     row = db.one("SELECT path FROM source_folders WHERE id = ? AND project_id = ?", (folder_id, pid))
     if not row:
         raise LibraryError(tr("Folder does not belong to this project."))
@@ -84,7 +83,7 @@ def get_project(db: dbm.Database, pid: int):
 
 
 def find_project(db: dbm.Database, key) -> int:
-    """Projekt über id, Name (ohne Groß-/Kleinschreibung) oder Objekt finden."""
+    """Find a project by id, name (case-insensitive) or object."""
     if isinstance(key, int) or (isinstance(key, str) and key.isdigit()):
         return int(get_project(db, int(key))["id"])
     k = (key or "").strip()
@@ -97,7 +96,7 @@ def find_project(db: dbm.Database, key) -> int:
 
 
 def rename_project(db: dbm.Database, ws: Workspace, pid: int, new_name: str) -> str:
-    """Projekt umbenennen, Ordner mit. → neuer Ordnername"""
+    """Rename a project, its folder too. → new folder name"""
     p = get_project(db, pid)
     new_name = (new_name or "").strip()
     if not new_name:
@@ -111,7 +110,7 @@ def rename_project(db: dbm.Database, ws: Workspace, pid: int, new_name: str) -> 
     from .workspace import folder_name
     wanted = folder_name(new_name)
     folder = wanted if wanted.lower() == p["folder"].lower() else ws.unique_folder(new_name, taken)
-    ws.rename_folder(p["folder"], folder)                     # zuerst der Ordner: scheitert er, bleibt alles
+    ws.rename_folder(p["folder"], folder)                     # the folder first: if it fails, everything stays
     with db.transaction():
         db.execute("UPDATE projects SET name = ?, folder = ? WHERE id = ?", (new_name, folder, pid))
         db.event("project_renamed", pid, json.dumps({"old": p["name"], "new": new_name}))
@@ -138,9 +137,9 @@ def list_projects(db: dbm.Database) -> list[dict]:
     return [dict(r) for r in rows]
 
 
-# ---------------------------------------------------------------- aus der Liste genommene Projekte
-# Bewusst eine kleine Datei statt einer Spalte: kein neues Schema, eine ältere Version öffnet die Datenbank weiterhin
-# (und zeigt dann einfach alle Projekte).
+# ---------------------------------------------------------------- projects taken off the list
+# deliberately a small file instead of a column: no new schema, an older version still opens the database
+# (and then simply shows all projects).
 
 def _hidden_file(ws: Workspace) -> str:
     return os.path.join(ws.system, "ausgeblendet.json")
@@ -156,8 +155,8 @@ def _hidden(ws: Workspace) -> dict:
 
 
 def hidden_ids(db: dbm.Database, ws: Workspace) -> set[int]:
-    """Ausgeblendete Projekte. Der Anlagezeitpunkt muss passen – nach dem Zurückspielen einer Sicherung kann dieselbe
-    Nummer ein anderes Projekt sein."""
+    """Hidden projects. The creation time must match – after restoring a backup the same number can be another
+    project."""
     h = _hidden(ws)
     if not h:
         return set()

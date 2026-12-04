@@ -1,4 +1,4 @@
-"""Fester Installationsort, Update an diesen Ort, Claude-Eintrag auf die installierte Datei."""
+"""Fixed install location, update to this location, Claude entry pointing to the installed file."""
 import json
 import os
 import sys
@@ -73,13 +73,13 @@ def test_update_script_targets_fixed_location(fake_win, monkeypatch):
                                    new_version="0.11.0", cur_exe=str(dl), old_alt="X.old-123.exe",
                                    failfile="F.txt")
     assert "wird auf Version 0.11.0 aktualisiert" in text
-    # alte exe noch von einem Prozess belegt (z. B. MCP-Server der Vorversion) → ausweichen statt scheitern
+    # old exe still held by a process (e.g. MCP server of the previous version) → move aside instead of failing
     assert 'if exist "%OLD%" set "OLD=X.old-123.exe"' in text
     assert '>"F.txt" echo %WHY%' in text
-    assert 'if not exist "%EXE%" goto place' in text                 # erste Installation über das Update
-    assert 'start "" "%CUR%"' in text and str(dl) in text            # Fehler: alte Version startet wieder
+    assert 'if not exist "%EXE%" goto place' in text                 # first installation via the update
+    assert 'start "" "%CUR%"' in text and str(dl) in text            # error: the old version starts again
     assert text.count("(") == text.count(")")
-    assert updater.SWAP_CMD.isascii()                                # cmd.exe liest OEM-Codepage: nur ASCII
+    assert updater.SWAP_CMD.isascii()                                # cmd.exe reads the OEM code page: ASCII only
 
 
 def test_claude_link_command_override(tmp_path, monkeypatch):
@@ -102,7 +102,7 @@ def test_cleanup_removes_all_old_exes_and_reports_failed_swap(tmp_path, monkeypa
 
 
 def test_cleanup_kills_processes_of_old_version(tmp_path, monkeypatch):
-    """0.12.2: nach dem Update liefen zwei Prozesse „b2stacker.old“ weiter (Claude-Verbindung der Vorversion)."""
+    """0.12.2: after the update two "b2stacker.old" processes kept running (Claude connection of the previous version)."""
     exe = tmp_path / "b2stacker.exe"
     exe.write_bytes(b"MZ")
     (tmp_path / "b2stacker.old-17.exe").write_bytes(b"MZ")

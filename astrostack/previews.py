@@ -1,8 +1,8 @@
-"""Vorschauen einzelner Rohbilder: dauerhafter, ortsunabhängiger Cache für Raster und Lightbox.
+"""Previews of single raw images: a permanent, location-independent cache for the grid and the lightbox.
 
-Die Analyse bereitet Thumbnails und Bildschirmvorschauen einmalig vor; cached_media liest danach nur
-noch das Projekt-Manifest und die JPEGs im lokalen Cache, nie das Original. Volle Auflösung entsteht
-erst auf ausdrückliche Anfrage (full_prepare).
+The analysis prepares thumbnails and screen previews once; cached_media afterwards only reads the project
+manifest and the JPEGs in the local cache, never the original. Full resolution is only created on explicit
+request (full_prepare).
 """
 from __future__ import annotations
 

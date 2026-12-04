@@ -1,4 +1,3 @@
-"""Neuer HTTP-Server des Neubaus (``server.py``) auf der Dienst-Schicht ``core.Core``.
-
-Läuft getrennt von der alten App (``astrostack/app``), bis die neue Oberfläche fertig ist.
+"""HTTP server (``server.py``) on the service layer ``core.Core``, program window, desktop dialogs,
+home-network access and MCP tools.
 """

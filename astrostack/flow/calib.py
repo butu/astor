@@ -1,16 +1,16 @@
-"""Schritt 4 (Teil Kalibrierung): Läufe bilden und Kalibrierframes zuordnen – nur über Header, nie über Ordnernamen.
+"""Step 4 (calibration): form runs and assign calibration frames – only by header, never by folder name.
 
-Ein **Lauf** sind alle verwendeten Lights mit gleichem Filter und gleichen Kamera-Einstellungen (Setup, Gain,
-Offset, Auslesemodus, Binning, Bildgröße, Bayer-Muster). Pro Lauf und Nacht wird ein Flat-Satz gewählt,
-pro Lauf ein Bias- und ggf. ein Dark-Satz. Jede Wahl und jedes Fehlen hat einen Grund in Klartext.
+A **run** is all used lights with the same filter and the same camera settings (setup, gain, offset,
+readout mode, binning, image size, Bayer pattern). Per run and night one flat set is chosen, per run one bias
+set and possibly one dark set. Every choice and every gap has a plain-language reason.
 
-Regeln (aus der Praxis, siehe docs/ERKENNTNISSE.md):
-- Flats: gleicher Filter (RGB-Lights nur mit RGB-Flats), gleiche Einstellungen, möglichst dieselbe Nacht,
-  sonst die zeitlich nächste. Der Abstand ist kein Befund (über ``FLAT_WARN_DAYS`` nur eine leise Zeile).
-  Qualität aus den gespeicherten Messwerten, mit Befund in Klartext.
-- Bias: gleiche Einstellungen, der neueste Satz.
-- Darks: gleiche Einstellungen, Belichtung ±1 s, Temperatur ±2 °C.
-- Master-Dateien zählen als vollständiger Satz.
+Rules (from practice, see docs/FINDINGS.md):
+- Flats: same filter (RGB lights only with RGB flats), same settings, preferably the same night, otherwise the
+  closest in time. The distance is not a finding (beyond ``FLAT_WARN_DAYS`` only a quiet line).
+  Quality from the stored measurements, with a plain-language finding.
+- Bias: same settings, the newest set.
+- Darks: same settings, exposure ±1 s, temperature ±2 °C.
+- Master files count as a complete set.
 """
 from __future__ import annotations
 
@@ -23,10 +23,10 @@ from .. import db as dbm
 from ..fmt import dm
 from ..i18n import tr
 
-FLAT_WARN_DAYS = 14               # bis 14 Tage Abstand nichts; darüber höchstens ein Hinweis, nie ein Fehler
+FLAT_WARN_DAYS = 14               # up to 14 days apart nothing; beyond that at most a note, never an error
 DARK_EXP_TOL = 1.0
 DARK_TEMP_TOL = 2.0
-MIN_FRAMES = 3                     # WBPP braucht mindestens 3 Rohframes für einen Master
+MIN_FRAMES = 3                     # WBPP needs at least 3 raw frames for a master
 
 SETTINGS = ("setup_id", "gain", "offset", "readout", "binning", "width", "height")
 
@@ -40,7 +40,7 @@ def _key(r, cols=SETTINGS) -> tuple:
 
 
 def _same_settings(a, b) -> list[str]:
-    """Unterschiede in Klartext (leer = passt). Unbekannte Werte (None) gelten als passend."""
+    """Differences in plain language (empty = fits). Unknown values (None) count as fitting."""
     names = dict(setup_id=tr("Camera/telescope"), gain="Gain", offset="Offset", readout="Auslesemodus",
                  binning="Binning", width=tr("Image size"), height=tr("Image size"))
     diff = []
@@ -61,7 +61,7 @@ def _day(s: str | None):
 
 
 def _flat_sets(rows) -> dict:
-    """Flats nach (Filter, Einstellungen, Nacht) gruppieren."""
+    """Group flats by (filter, settings, night)."""
     sets = defaultdict(list)
     for r in rows:
         sets[((r["filter"] or "").lower(), _key(r), r["night"] or "")].append(r)
@@ -97,7 +97,7 @@ def _label(frames) -> str:
 
 
 def match_project(db: dbm.Database, pid: int, th: calibcheck.Thresholds | None = None) -> list[dict]:
-    """Läufe des Projekts mit zugeordneten Kalibriersätzen. Liest keine Datei."""
+    """Runs of the project with assigned calibration sets. Reads no file."""
     th = th or calibcheck.Thresholds()
     base = ("SELECT f.id, f.path, f.type, f.is_master, f.filter, f.filter_kind, f.exposure, f.ccd_temp, f.night, f.date_obs, "
             "f.bayer, " + ", ".join("f.\"%s\"" % c for c in SETTINGS) + ", m.data_json, "
@@ -162,8 +162,8 @@ def _pick_flats(flt, settings, night, ref, flats, th) -> dict:
     days, n2, frames = min(cands, key=lambda c: (c[0], c[1]))
     ch = _flat_choice(frames, tr("flats from %s (%d day%s away)") % (dm(n2), days, "" if days == 1 else "e"), th)
     ch["days"] = days
-    # Abstand ist kein Befund (Feedback 0.13.1: „Ruhe, wenn alles passt“, nichts abhaken müssen). Über
-    # FLAT_WARN_DAYS steht nur eine leise Zeile in der Kalibrierung, nie eine Warnung oder ein Knopf.
+    # the distance is not a finding (“quiet when everything is fine”, nothing to tick off). Beyond
+    # FLAT_WARN_DAYS there is only a quiet line in the calibration, never a warning or a button.
     ch["far"] = days > FLAT_WARN_DAYS
     return ch
 
@@ -181,8 +181,8 @@ def _flat_choice(frames, why, th) -> dict:
 
 
 def flat_options(flats: dict, ref, th=None) -> list[dict]:
-    """Alle Flat-Sätze, die man für diesen Lauf von Hand wählen kann (gleiche Kamera-Einstellungen), passender
-    Filter zuerst – mit Qualität, damit auch eine Wahl von Hand ihre Befunde (als Hinweis) zeigt."""
+    """All flat sets that can be chosen by hand for this run (same camera settings), matching filter first – with
+    quality, so that a choice by hand also shows its findings (as a note)."""
     out = []
     for (f2, _s2, n2), frames in flats.items():
         if _same_settings(ref, frames[0]):

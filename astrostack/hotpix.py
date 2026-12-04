@@ -1,15 +1,15 @@
-"""Hotpixel-Entfernung vor dem Stacken (wenn keine passenden Darks da sind).
+"""Hot pixel removal before stacking (when no matching darks are available).
 
-Warum (NGC 1999, 2026-11-01): ohne Darks und ohne Dithering liegen ~4 500 Hotpixel pro 600-s-Bild immer an denselben
-Sensor-Stellen. StarAlignment hat diese Hotpixel für Sterne gehalten und die Bilder am *Sensor* statt am Himmel
-ausgerichtet (Verschiebung 0,00 px, Drehung 0,00° – auch für die Bilder nach dem Meridian-Flip, die in Wahrheit um
-180° gedreht sind). Ergebnis: eine um 180° gedrehte Geisterkopie der hellen Sterne im Stack.
+Why (NGC 1999, 2026-11-01): without darks and without dithering, ~4,500 hot pixels per 600 s frame always sit at the
+same sensor positions. StarAlignment took these hot pixels for stars and registered the frames on the *sensor*
+instead of the sky (shift 0.00 px, rotation 0.00° – even for the frames after the meridian flip, which are really
+rotated by 180°). Result: a ghost copy of the bright stars, rotated by 180°, in the stack.
 
-Vorgehen (wie CosmeticCorrection „Auto detect“, aber Bayer-bewusst):
-  * je Farbebene des Bayer-Musters: Abweichung jedes Pixels vom Median seiner 8 gleichfarbigen Nachbarn
-  * Hotpixel = Abweichung > K·σ UND alle 8 direkten Nachbarn (beliebige Farbe) nahezu unauffällig
-    (ein Stern ist immer mehrere Pixel breit, ein Hotpixel nicht)
-  * Ersatz durch den Median der gleichfarbigen Nachbarn. Header bleibt erhalten (+ HISTORY).
+Method (like CosmeticCorrection "Auto detect", but Bayer-aware):
+  * per colour plane of the Bayer pattern: deviation of each pixel from the median of its 8 same-colour neighbours
+  * hot pixel = deviation > K·σ AND all 8 direct neighbours (any colour) nearly inconspicuous
+    (a star is always several pixels wide, a hot pixel is not)
+  * replaced by the median of the same-colour neighbours. The header is kept (+ HISTORY).
 """
 from __future__ import annotations
 
@@ -21,9 +21,9 @@ import numpy as np
 from astropy.io import fits
 from scipy import ndimage as ndi
 
-K_SIGMA = 6.0          # Schwelle über dem Rauschen
-ISOLATION = 0.25       # Nachbarn dürfen höchstens 25 % der Hotpixel-Abweichung haben
-COLD_SIGMA = 8.0       # kalte (tote) Pixel
+K_SIGMA = 6.0          # threshold above the noise
+ISOLATION = 0.25       # neighbours may have at most 25 % of the hot pixel deviation
+COLD_SIGMA = 8.0       # cold (dead) pixels
 
 
 def _planes(is_cfa: bool):
@@ -31,7 +31,7 @@ def _planes(is_cfa: bool):
 
 
 def detect(data: np.ndarray, is_cfa: bool = True) -> tuple[np.ndarray, np.ndarray]:
-    """→ (Maske der Hot-/Kaltpixel, Ersatzwerte)."""
+    """→ (mask of hot/cold pixels, replacement values)."""
     d = data.astype(np.float32)
     step = 2 if is_cfa else 1
     resid = np.zeros_like(d)
@@ -45,7 +45,7 @@ def detect(data: np.ndarray, is_cfa: bool = True) -> tuple[np.ndarray, np.ndarra
         resid[oy::step, ox::step] = r
         med[oy::step, ox::step] = m
         sig[oy::step, ox::step] = s
-    # direkte Nachbarn (alle Farben) ohne das Pixel selbst
+    # direct neighbours (all colours) without the pixel itself
     fp = np.ones((3, 3), bool)
     fp[1, 1] = False
     nmax = ndi.maximum_filter(resid, footprint=fp, mode="reflect")
@@ -56,7 +56,7 @@ def detect(data: np.ndarray, is_cfa: bool = True) -> tuple[np.ndarray, np.ndarra
 
 
 def clean_file(src: str, dst: str, is_cfa: bool | None = None) -> dict:
-    """Eine FITS-Datei bereinigt nach dst schreiben. Gibt Statistik zurück."""
+    """Write a cleaned FITS file to dst. Returns statistics."""
     with fits.open(src, memmap=False) as hd:
         h = hd[0].header.copy()
         data = hd[0].data
@@ -75,7 +75,7 @@ def clean_file(src: str, dst: str, is_cfa: bool | None = None) -> dict:
     h.add_history("b2stacker: %d hot/cold pixels replaced (no darks available)" % n)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     tmp = dst + ".tmp"
-    for k in ("BZERO", "BSCALE", "BITPIX"):           # astropy setzt das passend zum Datentyp (uint16 → int16+32768)
+    for k in ("BZERO", "BSCALE", "BITPIX"):           # astropy sets this according to the data type (uint16 → int16+32768)
         h.remove(k, ignore_missing=True, remove_all=True)
     hdu = fits.PrimaryHDU(out, header=h)
     hdu.writeto(tmp, overwrite=True, output_verify="silentfix")
@@ -84,7 +84,7 @@ def clean_file(src: str, dst: str, is_cfa: bool | None = None) -> dict:
 
 
 def cleaned_path(cache: str, src: str) -> str:
-    """Eindeutiger Zielpfad: Unterordner je Quellordner, Dateiname bleibt (wichtig für Zuordnung)."""
+    """Unique target path: a subfolder per source folder, the file name stays (important for matching)."""
     d = hashlib.sha1(os.path.dirname(os.path.abspath(src)).lower().encode("utf-8")).hexdigest()[:10]
     base = os.path.splitext(os.path.basename(src))[0]
     return os.path.join(cache, d, base + ".fits")
@@ -92,9 +92,9 @@ def cleaned_path(cache: str, src: str) -> str:
 
 def clean_lights(paths: list[str], cache: str, is_cfa: bool | None = None, workers: int = 4,
                  log=lambda *a: None, progress=None, cancel=None) -> tuple[dict, list[dict]]:
-    """Alle Lights bereinigen (bereits bereinigte, aktuelle Dateien werden wiederverwendet).
+    """Clean all lights (already cleaned, up-to-date files are reused).
 
-    → ({original: bereinigt}, Statistik je Datei)."""
+    → ({original: cleaned}, statistics per file)."""
     mapping: dict[str, str] = {}
     todo = []
     for p in paths:

@@ -1,9 +1,9 @@
-"""Frame-Vermessung in einem Durchgang: Qualität (FWHM, Exzentrizität, Sterne, Hintergrund, Rauschen,
-Gradient, Farbverhältnisse) + Rig-Daten (Sternform im 3×3-Feld, Richtungskohärenz, radial/tangential)
-+ Mond (Phase, Höhe) + Vorschau-Thumbnail.
+"""Frame measurement in one pass: quality (FWHM, eccentricity, stars, background, noise, gradient, colour
+ratios) + rig data (star shape in a 3×3 grid, direction coherence, radial/tangential) + moon (phase,
+altitude) + preview thumbnail.
 
-FWHM wird in **nativen Pixeln** gespeichert (bei Farbkameras aus Superpixeln ×2 umgerechnet).
-Sternformen werden mit lokalem Hintergrund pro Stern gemessen (Nebel verfälscht sonst die Größe).
+FWHM is stored in **native pixels** (for colour cameras converted from superpixels ×2).
+Star shapes are measured with a local background per star (otherwise nebulae distort the size).
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ COLS = ["path", "night", "excluded", "filter", "filter_kind", "date_obs", "exp",
 METRIC_COLS = ["bg", "noise", "snr_proxy", "nstars", "fwhm", "ecc", "grad", "r_g", "b_g", "p001", "sat_frac",
                "fwhm_c", "fwhm_corner", "tiles_fwhm", "tiles_ecc", "tiles_ang", "tiles_n", "coherence", "coh_angle",
                "radial", "moon_illum", "moon_alt", "star_algo"]
-# 2 = Satelliten-/Flugzeugspuren werden aus der Sternmessung herausgerechnet (0.9.3)
+# 2 = satellite/aircraft trails are excluded from the star measurement (0.9.3)
 STAR_ALGO = 2
 ERRORS_FILE = "measure_errors.json"
 
@@ -92,23 +92,23 @@ def _stars(L, bg, noise, maxn=1500):
         out.append((y, x, 2.3548 * np.sqrt((l1 + l2) / 2), np.sqrt(1 - l2 / l1), 0.5 * np.arctan2(2 * sxy, sxx - syy)))
     S = np.array(out) if out else np.zeros((0, 5))
     trail = _trail_mask(S)
-    if trail.any():                     # Satelliten-/Flugzeugspur: keine Sterne, verfälscht sonst FWHM und Anzahl
+    if trail.any():                     # satellite/aircraft trail: no stars, otherwise distorts FWHM and count
         S = S[~trail]
         nstars = max(nstars - int(trail.sum()), len(S))
     return nstars, S
 
 
 def _trail_mask(S: np.ndarray, min_points: int = 4, ecc_min: float = 0.8) -> np.ndarray:
-    """Detektionen auf einer gemeinsamen Linie (Spur). Nachführfehler machen Sterne zwar ebenfalls parallel
-    länglich, sie liegen aber verstreut im Bild – nicht auf einer Geraden. Spalten: y, x, fwhm, ecc, winkel."""
+    """Detections on a common line (trail). Tracking errors also make stars elongated in parallel, but they are
+    scattered across the image – not on a straight line. Columns: y, x, fwhm, ecc, angle."""
     mask = np.zeros(len(S), bool)
     cand = np.nonzero(S[:, 3] > ecc_min)[0] if len(S) else np.zeros(0, int)
     if len(cand) < min_points:
         return mask
     y, x, th = S[cand, 0], S[cand, 1], S[cand, 4]
     for i in range(len(cand)):
-        d = np.abs(((th - th[i]) + np.pi / 2) % np.pi - np.pi / 2)        # Winkelabstand (Achse, mod 180°)
-        rho = -x * np.sin(th[i]) + y * np.cos(th[i])                     # Abstand zur Linie durch Punkt i
+        d = np.abs(((th - th[i]) + np.pi / 2) % np.pi - np.pi / 2)        # angular distance (axis, mod 180°)
+        rho = -x * np.sin(th[i]) + y * np.cos(th[i])                     # distance to the line through point i
         on = (d < 0.12) & (np.abs(rho - rho[i]) < 3.0)
         if on.sum() >= min_points:
             mask[cand[on]] = True
@@ -126,7 +126,7 @@ def context_row(meta) -> dict:
 
 
 def measure(meta) -> tuple[dict, np.ndarray]:
-    """Ein Light vermessen. → (Zeile, Thumbnail 1/8-Auflösung der Luminanz)"""
+    """Measure one light. → (row, thumbnail at 1/8 resolution of the luminance)"""
     return _measure_raw(meta, imageio.load(meta.path))
 
 
@@ -134,7 +134,7 @@ def _measure_raw(meta, raw) -> tuple[dict, np.ndarray]:
     """Measure from already loaded pixels so preview rendering can share the same read."""
     if raw.ndim == 3 and raw.shape[0] == 1:
         raw = raw[0]
-    if raw.ndim == 3:   # Farbbild/mehrere Ebenen: kein Rohbild – kann nicht mit Rohbildern kalibriert und gestackt werden
+    if raw.ndim == 3:   # colour image/several planes: not a raw image – cannot be calibrated and stacked with raw images
         raise fm.FrameUnusable(tr("File contains %d image planes (already debayered or processed?) – only raw images straight from the camera are stacked") % raw.shape[0])
     if raw.ndim != 2 or min(raw.shape) < 16:
         raise fm.FrameUnusable(tr("Image too small or not a single image (%s pixels) – not a raw image?") % "×".join(map(str, raw.shape)))
@@ -144,7 +144,7 @@ def _measure_raw(meta, raw) -> tuple[dict, np.ndarray]:
     if not np.isfinite(sample).all():
         raw = np.nan_to_num(raw, nan=float(np.nanmedian(sample)), posinf=65535.0, neginf=0.0)
     lo, hi = float(sample.min()), float(sample.max())
-    if lo == hi and (lo <= 0 or lo >= 65000):     # schwarzer/weißer Frame (USB-Aussetzer, Kamera-Fehler)
+    if lo == hi and (lo <= 0 or lo >= 65000):     # black/white frame (USB dropout, camera error)
         raise fm.FrameUnusable(tr("Image is empty (all pixels have the value %g) – camera or transfer error?") % lo)
     p001 = float(np.percentile(raw[::7, ::7], 0.01))
     sat = float((raw[::4, ::4] >= 65000).mean())

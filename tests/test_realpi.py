@@ -1,8 +1,8 @@
-"""Selbsttest mit dem installierten PixInsight – aus dem Quellcode, ohne App und ohne Release.
+"""Self-test with the installed PixInsight – from source, without app and without release.
 
-Läuft nur mit ``pytest --realpi`` (oder ``-m realpi``), nie in der CI. Prüft echtes WBPP: Entdecken bis Plan,
-zwei Stack-Durchläufe, Master wiederverwenden. Die zweite Variante startet aus ``C:\Windows\System32`` – so wie
-b2stacker, wenn die Claude-Desktop-App es über MCP startet (0.14.1: PixInsight stürzte dort sofort ab)."""
+Runs only with ``pytest --realpi`` (or ``-m realpi``), never in CI. Checks real WBPP: discovery to plan,
+two stacking passes, reusing masters. The second variant starts from ``C:\\Windows\\System32`` – like
+b2stacker when the Claude desktop app starts it via MCP (0.14.1: PixInsight crashed there immediately)."""
 import os
 import sys
 

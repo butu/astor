@@ -1,6 +1,6 @@
-"""Minimaler XISF-Leser/-Schreiber (monolithisch, unkomprimiert, Float32/UInt16).
+"""Minimal XISF reader/writer (monolithic, uncompressed, float32/uint16).
 
-Reicht für PixInsight-Masters und eigene Ausgaben; komprimierte XISF werden erkannt und abgelehnt.
+Enough for PixInsight masters and own output; compressed XISF files are detected and refused.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ _DTYPES = {"Float32": "<f4", "Float64": "<f8", "UInt16": "<u2", "UInt8": "u1", "
 
 
 def _open(src):
-    """Pfad oder bereits gelesener Inhalt (bytes) → Datei-Objekt."""
+    """Path or content already read (bytes) → file object."""
     return io.BytesIO(src) if isinstance(src, (bytes, bytearray, memoryview)) else open(src, "rb")
 
 
@@ -42,7 +42,7 @@ def _images(xml: str) -> list[dict]:
 
 
 def read_header(path) -> dict:
-    """FITS-Keywords + Geometrie des ersten Bildes als dict (wie ein FITS-Header)."""
+    """FITS keywords + geometry of the first image as a dict (like a FITS header)."""
     xml, _ = _xml(path)
     h: dict = {}
     for name, value in re.findall(r'<FITSKeyword name="([^"]+)" value="([^"]*)"', xml):
@@ -67,7 +67,7 @@ def read_header(path) -> dict:
 
 
 def read_image(path, index: int = 0) -> np.ndarray:
-    """Bild Nr. ``index`` als Array (Kanäle, Höhe, Breite). ``path`` darf auch der Dateiinhalt (bytes) sein."""
+    """Image no. ``index`` as an array (channels, height, width). ``path`` may also be the file content (bytes)."""
     xml, _ = _xml(path)
     imgs = _images(xml)
     a = imgs[index]
@@ -84,7 +84,7 @@ def read_image(path, index: int = 0) -> np.ndarray:
 
 
 def write_image(path: str, img: np.ndarray, keywords: dict | None = None, color: bool | None = None) -> None:
-    """Float32-Bild (H×W oder C×H×W) als XISF schreiben. Werte sollten in [0,1] liegen."""
+    """Write a float32 image (H×W or C×H×W) as XISF. Values should be in [0,1]."""
     a = np.asarray(img, dtype="<f4")
     if a.ndim == 2:
         a = a[None]

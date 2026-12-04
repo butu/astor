@@ -1,4 +1,4 @@
-"""Dienst-Schicht des Neubaus: Projekte, automatischer Ablauf als Auftrag, Plan, Stacken, History."""
+"""Service layer: projects, automatic pipeline as a job, plan, stacking, history."""
 import os
 import subprocess
 import sys
@@ -102,8 +102,8 @@ def test_events_are_published(c):
 
 
 def test_project_tile_shows_aggregated_clear_state(c, monkeypatch):
-    """Feedback 0.15.1: Die Startseite zeigt je Projekt, ob alle Nächte geklärt sind (grün), etwas zu prüfen ist
-    (gelb) oder Flats fehlen (rot) – dieselbe Regel wie der Status je Nacht in der Übersicht."""
+    """Feedback 0.15.1: the start page shows per project whether all nights are clear (green), something needs checking
+        (yellow) or flats are missing (red) – the same rule as the status per night in the overview."""
     co, data = c
     co.create_project("vdB 131", [data])
     assert co.tasks.wait_idle(60)
@@ -122,10 +122,10 @@ def test_project_tile_shows_aggregated_clear_state(c, monkeypatch):
         dict(level="err", problems=1, todo=1)
     assert state(dict(ok, file_ids=[], manual=True), flt="x")["level"] == "ok"
     assert state(dict(ok, file_ids=[], master_path="m.xisf"), flt="x")["level"] == "ok"
-    assert state(ok, enabled=False, flt="x") is None                  # kein aktiver Lauf: kein Symbol
+    assert state(ok, enabled=False, flt="x") is None                  # no active run: no symbol
     monkeypatch.setattr(fplan, "load_plan", lambda db, p: None)
     assert co._clear_state(pid) is None
-    # auffällige, noch verwendete Frames einer Nacht machen sie gelb (manuell entschiedene nicht)
+    # conspicuous frames of a night that are still used make it yellow (frames decided by hand do not)
     fid, flt, night = co.db.one("SELECT f.id, f.filter, f.night FROM files f JOIN file_status st ON st.file_id = f.id "
                                 "WHERE st.project_id = ? AND f.type = 'light' AND st.status = 'use'", (pid,))
     co.db.execute("UPDATE file_status SET reason = '' WHERE project_id = ? AND status = 'use'", (pid,))

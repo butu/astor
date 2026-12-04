@@ -30,12 +30,12 @@ NINA_LIGHT = {"IMAGETYP": "LIGHT", "EXPOSURE": 600.0, "EXPTIME": 600.0, "GAIN": 
 def mixed_tree(tmp_path):
     root = tmp_path / "data"
     r = str(root)
-    # NINA lights in Objekt/Datum/Filter
+    # NINA lights in object/date/filter
     for i in range(3):
         make_fits(f"{r}/vdB 131/2026-10-12/HaO3/2.6{i}_vdB 131_600.00sec_gain100_-9.90c_000{i}.fits", NINA_LIGHT)
     # ausgeschlossener Frame
     make_fits(f"{r}/vdB 131/_rejected/2026-10-12/HaO3/4.13_vdB 131_600.00sec_gain100_-9.90c_0024.fits", NINA_LIGHT)
-    # NINA RGB-Light anderer Nacht
+    # NINA RGB light from another night
     h = dict(NINA_LIGHT, FILTER="RGB", **{"DATE-OBS": "2026-07-20T21:00:00", "DATE-LOC": "2026-07-20T23:00:00"})
     make_fits(f"{r}/vdB 131/2026-07-20/RGB/2.40_vdB 131_600.00sec_gain100_-9.90c_0039.fits", h)
     # NINA Snapshot-Bias: IMAGETYP=LIGHT, 0.1 ms
@@ -48,7 +48,7 @@ def mixed_tree(tmp_path):
     hf.pop("OBJECT")
     for i in range(2):
         make_fits(f"{r}/FLAT/FLAT_2026-10-31/HaO3/0.00__1.00sec_gain100_13.10c_000{i}.fits", hf)
-    # ASIAIR-Light (andere Schreibweise, kein SWCREATE)
+    # ASIAIR light (different spelling, no SWCREATE)
     ha = {"IMAGETYP": "Light", "EXPTIME": 300.0, "GAIN": 100, "OFFSET": 30, "BAYERPAT": "RGGB",
           "INSTRUME": "ZWO ASI2600MC Pro", "CCD-TEMP": -10.0, "FILTER": "L-eXtreme", "OBJECT": "NGC 7000",
           "DATE-OBS": "2026-09-01T22:00:00", "FOCALLEN": 400.0, "XPIXSZ": 3.76}
@@ -61,20 +61,20 @@ def mixed_tree(tmp_path):
     hp = {"IMAGETYP": "Flat Frame", "EXPTIME": 2.0, "GAIN": 0, "FILTER": "Ha", "INSTRUME": "ASI1600MM",
           "SWCREATE": "Astro Photography Tool - APT v.4"}
     make_fits(f"{r}/apt/flat_Ha_001.fits", hp)
-    # Datei ohne Typ im Header, Typ nur aus Ordner
+    # file without type in the header, type only from the folder
     make_fits(f"{r}/misc/Darks/frame_0001.fits", {"EXPTIME": 120.0, "GAIN": 100})
-    # Snapshot-Ordner wird übersprungen
+    # snapshot folder is skipped
     make_fits(f"{r}/Snapshot/2026-04-14/RGB/x.fits", NINA_LIGHT)
     return r
 
 
-os.environ.setdefault("B2_NO_UPDATE_CHECK", "1")   # Tests nie gegen GitHub prüfen
-os.environ["B2_APP_URL"] = "http://127.0.0.1:9/"   # nie mit einer echten, laufenden b2stacker-App sprechen
+os.environ.setdefault("B2_NO_UPDATE_CHECK", "1")   # tests never check against GitHub
+os.environ["B2_APP_URL"] = "http://127.0.0.1:9/"   # never talk to a real, running b2stacker app
 
 
 @pytest.fixture(autouse=True)
 def _wbpp_types(monkeypatch):
-    """Das nachgebaute PixInsight prüft die Art jeder WBPP-Einstellung so streng wie das echte WBPP 3.2.0."""
+    """The fake PixInsight checks the type of every WBPP setting as strictly as the real WBPP 3.2.0."""
     monkeypatch.setenv("FAKE_WBPP_TYPES", os.path.join(os.path.dirname(__file__), "wbpp_engine_types.json"))
 
 
@@ -86,8 +86,8 @@ def _isolated_preview_cache(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _no_installed_pixinsight(monkeypatch, request):
-    """Tests sehen nie das auf dem Rechner installierte PixInsight (sonst hängt „gefunden/nicht gefunden“ vom PC ab).
-    Ausnahme: Tests mit echtem PixInsight (Marker ``realpi``)."""
+    """Tests never see the PixInsight installed on the computer (otherwise "found/not found" depends on the PC).
+        Exception: tests with the real PixInsight (marker ``realpi``)."""
     if request.node.get_closest_marker("realpi"):
         return
     from astrostack import settings
@@ -101,7 +101,7 @@ def pytest_addoption(parser):
 
 
 def pytest_collection_modifyitems(config, items):
-    """realpi-Tests laufen nur mit --realpi (oder -m realpi) – nie in der CI, nie nebenbei."""
+    """realpi tests only run with --realpi (or -m realpi) – never in CI, never by accident."""
     if config.getoption("--realpi") or "realpi" in (config.getoption("-m") or ""):
         return
     skip = pytest.mark.skip(reason="echtes PixInsight: nur mit --realpi")
@@ -112,8 +112,8 @@ def pytest_collection_modifyitems(config, items):
 
 @pytest.fixture(autouse=True)
 def _neutral_stack_options(monkeypatch, request):
-    """Neue App: Stacken liest RAM-Grenze, Wachhalten und „Ergebnis öffnen“ aus den echten Einstellungen. In Tests
-    neutral (kein RAM-Minimum, nichts öffnen) – außer ein Test prüft genau das (Marker ``stack_options``)."""
+    """Stacking reads the RAM limit, keep-awake and "open result" from the real settings. In tests these are
+        neutral (no RAM minimum, nothing opened) – unless a test checks exactly that (marker ``stack_options``)."""
     if request.node.get_closest_marker("stack_options"):
         return
     from astrostack import core

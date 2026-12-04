@@ -1,5 +1,5 @@
-"""Neue Oberfläche, Teil 3: Frames löschen, Kalibrier-Bibliothek, Selbsttest/PixInsight/Einstellungen in der neuen App,
-Sternmarkierung und Ausrichten mit Drehung."""
+"""User interface, part 3: deleting frames, calibration library, self-test/PixInsight/settings in the app,
+star marking and registration with rotation."""
 import os
 import sys
 
@@ -26,7 +26,7 @@ def _lights(co, pid):
     return co.frames(pid)["frames"]
 
 
-# ---------------------------------------------------------------- Frames löschen
+# ---------------------------------------------------------------- deleting frames
 
 def test_mark_for_deletion_is_separate_from_skip(proj):
     co, pid, _ = proj
@@ -35,7 +35,7 @@ def test_mark_for_deletion_is_separate_from_skip(proj):
     co.decide(pid, [used[0]["id"]], "delete")
     f = next(x for x in _lights(co, pid) if x["id"] == used[0]["id"])
     assert f["status"] == "delete" and f["origin"] == "manual" and f["reason"] == "zum Löschen vorgemerkt"
-    assert os.path.isfile(f["path"])                                  # vormerken löscht nichts
+    assert os.path.isfile(f["path"])                                  # marking deletes nothing
     plan = co.plan(pid)
     assert all(used[0]["id"] not in r["light_ids"] for r in plan["runs"])
     d = co.deletion_list(pid)
@@ -57,7 +57,7 @@ def test_delete_needs_matching_confirmation_and_goes_to_trash(proj, tmp_path):
     assert r["deleted"] == 2 and r["trash"] == 2 and r["permanent"] == 0 and not r["failed"]
     for f in fr:
         assert not os.path.exists(f["path"])
-        if sys.platform != "win32":                                  # Windows: echter Papierkorb
+        if sys.platform != "win32":                                  # Windows: real recycle bin
             assert os.path.isfile(tmp_path / "xdg" / "Trash" / "files" / os.path.basename(f["path"]))
     assert all(f["id"] not in ids for f in _lights(co, pid))
     tl = history.timeline(co.db, pid)
@@ -88,7 +88,7 @@ def test_file_used_by_another_project_is_blocked(proj):
     assert d["count"] == 0 and "Zweites" in d["frames"][0]["blocked"]
     with pytest.raises(ValueError):
         co.delete_frames(pid, [f["id"]], confirm_count=1)
-    co.decide(other["id"], [f["id"]], "delete")                      # dort auch vorgemerkt → frei
+    co.decide(other["id"], [f["id"]], "delete")                      # marked there too → free
     assert co.deletion_list(pid)["count"] == 1
 
 
@@ -114,7 +114,7 @@ def test_http_deletion_and_mcp_cannot_mark(proj, tmp_path, monkeypatch):
         _stop(srv)
 
 
-# ---------------------------------------------------------------- Kalibrier-Bibliothek
+# ---------------------------------------------------------------- calibration library
 
 def _stack_ha(co, pid):
     plan = co.plan(pid)
@@ -138,17 +138,17 @@ def test_masters_are_shared_across_projects(proj, tmp_path, monkeypatch):
     assert co.tasks.wait_idle(60)
     res2 = _stack_ha(co, other["id"])
     m2 = res2[0]["masters"]
-    assert m2 and all(m["reused"] for m in m2)                       # Master aus dem ersten Projekt
+    assert m2 and all(m["reused"] for m in m2)                       # master from the first project
     lib = co.calibration_library()
-    assert len(lib) == len(kept)                                     # keine Kopie im zweiten Projekt
+    assert len(lib) == len(kept)                                     # no copy in the second project
     b = next(m for m in lib if m["type"] == "bias")
     assert b["stacks"] == 2 and {p["name"] for p in b["projects"]} == {"vdB 131", "Zweites Projekt"}
 
 
 def test_plan_names_master_flat_in_one_place_and_library_choice(proj):
-    """Feedback 0.13.1: Oben „68 Flats“, unten „Master wird wiederverwendet“ war widersprüchlich. Jetzt steht bei der
-    Nacht und in der Auswahl „Master Flat TT.MM. (aus N Flats)“. Master aus der Bibliothek lassen sich je Nacht
-    wählen und gehen genau so in den Auftrag."""
+    """Feedback 0.13.1: "68 flats" at the top and "master is reused" at the bottom contradicted each other. Now the
+        night and the selection say "Master flat DD.MM. (from N flats)". Masters from the library can be chosen per
+        night and go into the job exactly like that."""
     from astrostack import handover
     co, pid, data = proj
     _stack_ha(co, pid)
@@ -157,8 +157,8 @@ def test_plan_names_master_flat_in_one_place_and_library_choice(proj):
     assert fl and all(f["master"]["label"].startswith("Master Flat ") and "(aus %d Flats)" % len(f["file_ids"])
                       in f["master"]["label"] for f in fl)
     assert any(o.get("reuse") and o["label"].startswith("Master Flat") for o in run["flat_options"])
-    assert not any(m["kind"] == "flat" and "-" in m["label"] for m in run["masters"])     # TT.MM., nicht MM.TT
-    # zweites Projekt nur mit Lights und Bias: keine eigenen Flats → der Master aus der Bibliothek wird angeboten
+    assert not any(m["kind"] == "flat" and "-" in m["label"] for m in run["masters"])     # DD.MM., not MM.DD
+    # second project only with lights and bias: no own flats → the master from the library is offered
     other = co.create_project("Zweites Projekt", [os.path.join(data, "vdB 131"), os.path.join(data, "Bias")])
     assert co.tasks.wait_idle(60)
     run2 = next(r for r in co.plan(other["id"])["runs"] if r["filter"] == "HaO3")
@@ -187,7 +187,7 @@ def test_delete_master_from_library(proj):
     co.delete_master(m["id"])
     assert not os.path.exists(m["path"]) and all(x["id"] != m["id"] for x in co.calibration_library())
     assert history.timeline(co.db, pid)[0]["kind"] == "master_deleted"
-    res = _stack_ha(co, pid)                                         # entsteht neu aus den Rohframes
+    res = _stack_ha(co, pid)                                         # created anew from the raw frames
     assert any(not x["reused"] for x in res[0]["masters"])
 
 
@@ -208,7 +208,7 @@ def test_library_http_and_mcp(proj, tmp_path, monkeypatch):
         _stop(srv)
 
 
-# ---------------------------------------------------------------- Selbsttest, PixInsight öffnen, Einstellungen per MCP
+# ---------------------------------------------------------------- self-test, open in PixInsight, settings via MCP
 
 def test_selftest_runs_twice_and_reuses_masters(c, tmp_path):  # noqa: F811
     co, _ = c
@@ -232,7 +232,7 @@ def test_selftest_runs_twice_and_reuses_masters(c, tmp_path):  # noqa: F811
     assert {m["kind"] for m in second if m["reused"]} >= {"bias", "dark", "flat"}, second
     assert res["ok"] and os.path.isfile(res["report"])
     assert os.path.isdir(folder / "b2stacker-selbsttest, mit Komma")
-    assert co.projects() == []                                       # Testprojekt bleibt unsichtbar
+    assert co.projects() == []                                       # the test project stays invisible
     rep = co.selftest_reports()
     assert rep and rep[0]["ok"] and rep[0]["kind"] == "neu"
 
@@ -268,7 +268,7 @@ def test_mcp_settings_selftest_tools(proj, tmp_path, monkeypatch):
         _stop(srv)
 
 
-# ---------------------------------------------------------------- Vergleich mit Drehung, Sternmarkierung
+# ---------------------------------------------------------------- comparison with rotation, star marking
 
 @pytest.mark.parametrize("deg", [3.0, -12.0, 178.0])
 def test_rotation_between_finds_angle_and_side(deg):
@@ -352,7 +352,7 @@ def test_update_and_install_endpoints(proj, tmp_path, monkeypatch):
         st, r, _ = call(srv, "GET", "/api/update")
         assert st == 200 and "current" in r
         st, r, _ = call(srv, "POST", "/api/update/install")
-        assert st == 400 and "Quellcode" in r["error"]                     # nicht als exe gestartet
+        assert st == 400 and "Quellcode" in r["error"]                     # not started as an exe
         st, r, _ = call(srv, "POST", "/api/install")
         assert st == 400 and "exe" in r["error"]
         monkeypatch.setattr(install, "install", lambda quit_fn=None: dict(text="Installiert nach X"))
@@ -382,7 +382,7 @@ def test_stack_options_ram_limit_and_open_results(proj, tmp_path, monkeypatch):
     assert opened and opened[0][0] == co.pixinsight
 
 
-# ---------------------------------------------------------------- Handy im Heimnetz
+# ---------------------------------------------------------------- phone in the home network
 
 def _lan_call(port, method, path, body=None, cookie=None, follow=False):
     import http.client
@@ -418,10 +418,10 @@ def test_lan_pairing_and_restrictions(proj, tmp_path, monkeypatch):
         key = web.Settings.load().lan_key
         assert key and "lan_key" not in web.public_settings(web.Settings.load())
         st, _d, _ = _lan_call(port, "GET", "/api/projects")
-        assert st == 401                                                     # nicht gekoppelt
+        assert st == 401                                                     # not paired
         assert _lan_call(port, "GET", "/pair?k=falsch")[0] == 401
         st, _d, h = _lan_call(port, "GET", "/pair?k=" + key)
-        assert st == 200 and "HttpOnly" in h["Set-Cookie"] and "SameSite=Lax" in h["Set-Cookie"]   # kein 302 (s. _pair)
+        assert st == 200 and "HttpOnly" in h["Set-Cookie"] and "SameSite=Lax" in h["Set-Cookie"]   # no 302 (see _pair)
         ck = h["Set-Cookie"].split(";")[0]
         st, boot, _ = _lan_call(port, "GET", "/api/bootstrap", cookie=ck)
         assert st == 200 and boot["remote"] is True and "lan_key" not in boot["settings"]
@@ -430,14 +430,14 @@ def test_lan_pairing_and_restrictions(proj, tmp_path, monkeypatch):
         f = [x for x in _lights(co, pid) if x["status"] == "use"][0]
         st, r, _ = _lan_call(port, "POST", "/api/projects/%d/decide" % pid,
                              {"file_ids": [f["id"]], "decision": "delete"}, cookie=ck)
-        assert st == 200                                                     # vormerken geht
+        assert st == 200                                                     # marking works
         for path, body in (("/api/projects/%d/delete-frames" % pid, {"file_ids": [f["id"]], "confirm_count": 1}),
                            ("/api/settings", {"analysis_workers": 3}), ("/api/quit", {}), ("/api/lan", {"enabled": False}),
                            ("/api/mcp-info", {}), ("/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}),
                            ("/api/backups/restore", {"name": "x"}), ("/api/library/1/delete", {})):
             assert _lan_call(port, "POST", path, body, cookie=ck)[0] == 403, path
         assert os.path.isfile(f["path"])
-        # lokal: Info mit QR-Code, neuer Schlüssel meldet ab
+        # local: info with QR code, a new key signs out
         st, li, _ = call(srv, "POST", "/api/lan-info")
         assert st == 200 and li["running"] and li["qr"] is None or li["qr"].startswith("<svg")
         st, li, _ = call(srv, "POST", "/api/lan-key")
@@ -464,16 +464,16 @@ def test_failed_stack_explains_cause_and_keeps_log(proj, monkeypatch):
     st = co.stacks(pid)[0]
     assert st["status"] == "failed" and st["folder"].endswith("fehlgeschlagen")
     pdir = co.ws.project_dir(co.db.value("SELECT folder FROM projects WHERE id = ?", (pid,)))
-    prot = os.path.join(pdir, st["folder"], "protokoll")
+    prot = os.path.join(pdir, st["folder"], "logs")
     assert sorted(os.listdir(prot)) == ["20261105120000.log", "b2-result.json", "b2-status.json", "b2job.json"]
     opened = []
     assert co.open_stack_folder(pid, st["id"], opener=opened.append) == os.path.join(pdir, st["folder"])
     assert opened
-    co.delete_stack(pid, st["id"])                                     # Protokoll-Ordner verschwindet mit
+    co.delete_stack(pid, st["id"])                                     # the logs folder disappears with it
     assert not os.path.exists(os.path.join(pdir, st["folder"]))
 
 
-# ---------------------------------------------------------------- Nachtübersicht, Rig-Hinweise, Bericht
+# ---------------------------------------------------------------- night overview, rig notes, report
 
 def test_insights_nights_rig_and_report(proj):
     co, pid, _ = proj
@@ -484,16 +484,16 @@ def test_insights_nights_rig_and_report(proj):
     assert isinstance(ins["checks"], list)
     for chk in ins["checks"]:
         assert chk["level"] in ("good", "warning", "critical", "info") and chk["title"] and chk["text"]
-    again = co.insights(pid)                                      # zwischengespeichert
+    again = co.insights(pid)                                      # cached
     assert again["nights"] == ins["nights"]
     used = [f for f in _lights(co, pid) if f["status"] == "use"]
-    co.decide(pid, [f["id"] for f in used], "skip")               # Entscheidung → neu gerechnet
+    co.decide(pid, [f["id"] for f in used], "skip")               # decision → recomputed
     assert sum(x["n_used"] for x in co.insights(pid)["nights"]) == 0
     html = co.report_html(pid)
     assert html.startswith("<!") and "vdB 131" in html and "/*__DATA__*/null" not in html
 
 
-# ---------------------------------------------------------------- Stacks übernehmen
+# ---------------------------------------------------------------- importing stacks
 
 def test_import_old_and_pixinsight_stacks(proj, tmp_path):
     import json as _json
@@ -511,12 +511,12 @@ def test_import_old_and_pixinsight_stacks(proj, tmp_path):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         xisf.write_image(path, img, {"FILTER": filt, "NCOMBINE": n, "EXPTIME": 600.0, "DATE": "2026-08-01T22:00:00"})
         return path
-    # 1) WBPP-Ausgabe: masterLight + Autocrop-Variante (nur eine zählt), Zwischenordner werden ignoriert
+    # 1) WBPP output: masterLight + autocrop variant (only one counts), intermediate folders are ignored
     wb = tmp_path / "WBPP"
     master(str(wb / "master" / "masterLight_BIN-1_6224x4168_FILTER-Ha_mono.xisf"), "Ha")
     master(str(wb / "master" / "masterLight_BIN-1_6224x4168_FILTER-Ha_mono_autocrop.xisf"), "Ha")
     master(str(wb / "registered" / "masterLight_x.xisf"), "Ha")
-    # 2) 0.10-Projektordner mit stacks.json
+    # 2) 0.10 project folder with stacks.json
     old = tmp_path / "alt"
     f = master(str(old / "stacks" / "2026-07-01" / "RGB.xisf"), "RGB")
     (old / "stacks.json").write_text(_json.dumps([dict(id="a", date="2026-07-01T23:00:00Z", hours=4.5, note="erster Versuch",
@@ -529,18 +529,18 @@ def test_import_old_and_pixinsight_stacks(proj, tmp_path):
     ha, rgb = st["Ha"], st["RGB"]
     assert ha["imported"] and ha["frames"] == 20 and abs(ha["hours"] - 20 * 600 / 3600) < 0.01
     assert rgb["note"] == "erster Versuch" and rgb["hours"] == 4.5 and rgb["created_at"].startswith("2026-07-01")
-    assert ha["preview_url"] and ha["quality"] and not ha["quality"].get("error")    # Vorschau + Qualität
-    again = co.import_stacks(pid, [str(wb)])                                           # doppelt: übersprungen
+    assert ha["preview_url"] and ha["quality"] and not ha["quality"].get("error")    # preview + quality
+    again = co.import_stacks(pid, [str(wb)])                                           # twice: skipped
     assert again["added"] == [] and again["skipped"][0]["why"] == "schon übernommen"
     src = ha["files"][0]
-    co.delete_stack(pid, ha["id"])                                                     # Eintrag weg, Datei bleibt
+    co.delete_stack(pid, ha["id"])                                                     # entry gone, file stays
     assert os.path.isfile(src) and os.path.isdir(os.path.dirname(src))
 
 
 def test_imported_stack_total_exposure_from_history_name_or_by_hand(proj, tmp_path):
-    """Feedback 0.13.1 (NGC 1999): übernommene Stacks ohne Gesamtbelichtung. Der echte WBPP-/0.10-Master trägt nur
-    EXPTIME = 600 s. Jetzt: NCOMBINE oder HISTORY „ImageIntegration.numberOfImages“, sonst der Dateiname von 0.10
-    („…_4.7h.xisf“), sonst von Hand am Stack."""
+    """Feedback 0.13.1 (NGC 1999): imported stacks without total exposure. The real WBPP/0.10 master only carries
+        EXPTIME = 600 s. Now: NCOMBINE or HISTORY "ImageIntegration.numberOfImages", otherwise the 0.10 file name
+        ("…_4.7h.xisf"), otherwise by hand on the stack."""
     import numpy as np
 
     from astrostack import stackimport, xisf
@@ -561,7 +561,7 @@ def test_imported_stack_total_exposure_from_history_name_or_by_hand(proj, tmp_pa
     assert stackimport.hours_from_name("2026-11-05 RGB 8h30.xisf") == 8.5
     assert stackimport.hours_from_name("masterLight_BIN-1_6224x4168_EXPOSURE-600.00s.xisf") is None
     co.import_stacks(pid, [b, c])
-    # vor 0.14 übernommen (ohne Belichtung): wird beim nächsten Anzeigen nachgetragen
+    # imported before 0.14 (without exposure): filled in the next time it is shown
     co.db.execute("UPDATE stacks SET exposure_s = NULL")
     co.__dict__.pop("_exposure_filled", None)
     st = {os.path.basename(s["files"][0]): s for s in co.stacks(pid, measure=False) if s["imported"]}
@@ -625,8 +625,8 @@ def test_lan_vpn_addresses_and_windows_firewall_diagnosis(monkeypatch):
 
 
 def test_insights_rows_have_fields_of_old_report(proj, monkeypatch):
-    """0.12.0 auf echten Daten: „Rig-Hinweise konnten nicht berechnet werden: 'frame'“ – die alte Diagnose braucht
-    Felder aus metrics.csv, die die neuen Messwerte anders nennen."""
+    """0.12.0 on real data: "Rig notes could not be computed: 'frame'" – the old diagnosis needs
+        fields from metrics.csv that the new measurements name differently."""
     from astrostack.flow import insights
     from astrostack.report import diag
     co, pid, _ = proj
@@ -644,8 +644,8 @@ def test_insights_rows_have_fields_of_old_report(proj, monkeypatch):
 
 
 def test_insights_real_rig_hints_with_float16_thumbs(proj):
-    """0.13.0 auf echten Daten: „array type dtype('float16') not supported“ – die Thumbnails sind float16, scipy rechnet
-    damit nicht. Hier ohne Attrappe: die echte Diagnose läuft über die echten Thumbnails."""
+    """0.13.0 on real data: "array type dtype('float16') not supported" – the thumbnails are float16, scipy cannot
+        compute with that. Here without a dummy: the real diagnosis runs over the real thumbnails."""
     import glob
     import numpy as np
     from astrostack.flow import insights
@@ -656,12 +656,12 @@ def test_insights_real_rig_hints_with_float16_thumbs(proj):
     assert "Fehler" not in (d.get("diag_note") or ""), d.get("diag_note")
     from astrostack.web.server import _json_bytes
     import json
-    json.loads(_json_bytes(d), parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))  # kein NaN zum Browser
+    json.loads(_json_bytes(d), parse_constant=lambda c: (_ for _ in ()).throw(ValueError(c)))  # no NaN to the browser
     th = glob.glob(os.path.join(co.ws.previews, "thumbs", "*.npy"))
     assert th and np.load(th[0]).dtype == np.float16
     t = diag._thumb(th[0])
     assert t.dtype == np.float32 and np.isfinite(t).all()
-    rng = np.random.default_rng(1)                  # Sternfeld wie ein echtes Thumbnail, gesättigter Stern = inf
+    rng = np.random.default_rng(1)                  # star field like a real thumbnail, saturated star = inf
     f = rng.normal(1000, 20, (120, 160))
     f[rng.integers(0, 120, 40), rng.integers(0, 160, 40)] = 70000
     p = os.path.join(co.ws.previews, "star.npy")
@@ -672,7 +672,7 @@ def test_insights_real_rig_hints_with_float16_thumbs(proj):
 
 
 def test_lan_connection_test_page_and_arrivals(proj, tmp_path, monkeypatch):
-    """Eingebauter Verbindungstest: /test geht ohne Koppeln und wird als „angekommen“ vermerkt."""
+    """Built-in connection test: /test works without pairing and is recorded as "arrived"."""
     co, pid, _ = proj
     from astrostack.web import lan
     from astrostack.web import server as web
@@ -687,15 +687,15 @@ def test_lan_connection_test_page_and_arrivals(proj, tmp_path, monkeypatch):
         lan.LanServer.seen.clear()
         st, body, _ = _lan_call(port, "GET", "/test")
         assert st == 200 and "klappt" in (body.decode("utf-8") if isinstance(body, bytes) else str(body))
-        assert "127.0.0.1" in lan.LanServer.seen                       # Ankunft vermerkt
-        assert _lan_call(port, "GET", "/api/projects")[0] == 401        # alles andere bleibt gesperrt
+        assert "127.0.0.1" in lan.LanServer.seen                       # arrival recorded
+        assert _lan_call(port, "GET", "/api/projects")[0] == 401        # everything else stays locked
     finally:
         web.set_lan(srv, False)
         _stop(srv)
 
 
 def test_plan_shows_master_reuse(proj):
-    """Feedback 0.12.2: Der Plan zeigt, welcher Master wiederverwendet wird – oder warum nicht."""
+    """Feedback 0.12.2: the plan shows which master is reused – or why not."""
     co, pid, _ = proj
     plan = co.plan(pid)
     ha = next(r for r in plan["runs"] if r["filter"] == "HaO3")
@@ -707,7 +707,7 @@ def test_plan_shows_master_reuse(proj):
 
 
 def test_found_master_lights_are_offered(proj, tmp_path):
-    """Neue Idee: masterLight-Dateien in den Quellordnern werden zum Übernehmen angeboten (bestätigen oder ablehnen)."""
+    """New idea: masterLight files in the source folders are offered for import (confirm or reject)."""
     import numpy as np
 
     from astrostack import xisf
@@ -722,11 +722,11 @@ def test_found_master_lights_are_offered(proj, tmp_path):
     assert [x["name"] for x in f] == [os.path.basename(m)]
     co.ignore_found_stacks(pid, [m])
     assert co.found_stacks(pid) == []
-    assert all(r["light_ids"] for r in co.plan(pid)["runs"])               # Master zählt nicht als Light
+    assert all(r["light_ids"] for r in co.plan(pid)["runs"])               # a master does not count as a light
 
 
 def test_old_stack_named_like_its_folder(proj):
-    """Stacks vor 0.13.0 heißen in der Datenbank nur „HaO3“ – angezeigt wird der Ordnername; umbenannt bleibt."""
+    """Stacks before 0.13.0 are only called "HaO3" in the database – the folder name is shown; a rename stays."""
     co, pid, _ = proj
     _stack_ha(co, pid)
     s = co.stacks(pid, measure=False)[0]
@@ -740,21 +740,21 @@ def test_old_stack_named_like_its_folder(proj):
 
 
 def test_tonight_visibility(proj, tmp_path, monkeypatch):
-    """Feedback 0.13.1: Sichtbarkeit heute Nacht – Objekthöhe, Mond (Auf-/Untergang, Phase), Dämmerung, beste Zeit.
-    Ohne Koordinaten im Header: Klartext statt Diagramm."""
+    """Feedback 0.13.1: visibility tonight – object altitude, moon (rise/set, phase), twilight, best time.
+        Without coordinates in the header: plain text instead of a chart."""
     from astrostack.report.sky import tonight
     from .conftest import NINA_LIGHT, make_fits
     co, pid, _ = proj
     assert co.tonight(pid)["available"] is False and "koordinaten" in co.tonight(pid)["why"]
-    d = tonight(48.86, 15.0, 400, 314.0, 68.2, night="2026-11-06")      # vdB 131 im Kepheus, Waldviertel
+    d = tonight(48.86, 15.0, 400, 314.0, 68.2, night="2026-11-06")      # vdB 131 in Cepheus, Waldviertel
     assert d["dusk"] and d["dawn"] and 17 < d["dusk"] < 20 and 28 < d["dawn"] < 31
     assert d["best"] and d["best_h"] > 6 and d["obj_max"] > 60 and 0 <= d["illum"] <= 100
     assert len(d["x"]) == len(d["obj"]) == len(d["moon"]) == len(d["sun"])
     assert isinstance(d["dusk"], float) and isinstance(d["waxing"], bool)
-    for k in ("moonrise", "moonset"):                                # nur im gezeigten Fenster (nicht nachmittags)
+    for k in ("moonrise", "moonset"):                                # only in the shown window (not in the afternoon)
         assert d[k] is None or d["x"][0] <= d[k] <= d["x"][-1]
-    assert d["moonset"] is None and d["moonrise"] and 28 < d["moonrise"] < 30          # 06.11.2026: Aufgang ~05 Uhr
-    # Projekt mit RA/DEC im Header: Standort aus den Aufnahmen
+    assert d["moonset"] is None and d["moonrise"] and 28 < d["moonrise"] < 30          # 06.11.2026: rise ~05:00
+    # project with RA/DEC in the header: location from the frames
     folder = tmp_path / "mitkoord"
     for i in range(3):
         make_fits(str(folder / ("L_%d.fits" % i)), dict(NINA_LIGHT, RA=314.0, DEC=68.2,
@@ -766,7 +766,7 @@ def test_tonight_visibility(proj, tmp_path, monkeypatch):
 
 
 def test_reveal_in_explorer_only_known_files(proj, tmp_path, monkeypatch):
-    """Feedback 0.13.1: „Im Explorer zeigen“ – nur für Dateien, die b2stacker kennt; vom Handy gesperrt."""
+    """Feedback 0.13.1: "Show in Explorer" – only for files b2stacker knows; blocked from the phone."""
     co, pid, _ = proj
     f = co.frames(pid)["frames"][0]
     seen = []
@@ -778,8 +778,8 @@ def test_reveal_in_explorer_only_known_files(proj, tmp_path, monkeypatch):
 
 
 def test_source_folders_many_at_once_suggestions_and_drop(proj, tmp_path, monkeypatch):
-    """Feedback 0.13.1: mehrere Ordner auf einmal, häufig verwendete Ordner als Vorschläge, hineingezogene Dateien
-    stehen für ihren Ordner."""
+    """Feedback 0.13.1: several folders at once, frequently used folders as suggestions, dropped files
+        stand for their folder."""
     from types import SimpleNamespace
 
     from astrostack.web import server as web
@@ -791,15 +791,15 @@ def test_source_folders_many_at_once_suggestions_and_drop(proj, tmp_path, monkey
     assert co.tasks.wait_idle(60)
     sug = co.folder_suggestions(third["id"])
     assert any(x["path"] == calib and x["kind"] == "Kalibrierung" for x in sug)
-    assert not any(x["path"] == os.path.join(data, "vdB 131") for x in sug)        # schon im Projekt
+    assert not any(x["path"] == os.path.join(data, "vdB 131") for x in sug)        # already in the project
     assert co.project(third["id"])["folder_suggestions"] == sug
-    # Datei statt Ordner (Drag & Drop) → ihr Ordner; doppelt → einmal
+    # file instead of folder (drag & drop) → its folder; twice → once
     one = next(os.path.join(r, f) for r, _d, fs in os.walk(os.path.join(data, "Bias")) for f in fs)
     co.add_folders(third["id"], [one, os.path.dirname(one) + os.sep])
     assert co.tasks.wait_idle(60)
     paths = [f["path"] for f in co.project(third["id"])["folders"]]
     assert sum(1 for p in paths if os.path.normpath(p) == os.path.dirname(one)) == 1
-    # Dialog mit Mehrfachauswahl
+    # dialog with multiple selection
     s = _settings(tmp_path, monkeypatch, co.ws.root, co.pixinsight)
     srv = _serve(co, s)
     try:

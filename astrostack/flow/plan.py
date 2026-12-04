@@ -1,11 +1,11 @@
-"""Schritt 5: Plan aktualisieren – Läufe, WBPP-Einstellungen mit Begründung, Platz- und Speicherbedarf.
+"""Step 5: update the plan – runs, WBPP settings with reasons, space and memory needed.
 
-Grundsatz (Konzept Abschnitt 10): b2stacker gibt WBPP **alle** Einstellungen explizit mit, jede mit einem Grund
-in Klartext. Gespeicherte WBPP-Dialogeinstellungen gelten im Automatik-Modus ohnehin nicht.
+Principle: b2stacker passes **all** settings to WBPP explicitly, each with a plain-language reason. Stored
+WBPP dialog settings do not apply in automation mode anyway.
 
-Der Plan liegt in ``plans.plan_json``. Änderungen des Nutzers stehen getrennt in ``plans.edits_json``
-(``{"options": {...}, "runs": {"<run-id>": {"enabled": false, ...}}}``) und werden nach jeder Neuberechnung
-wieder angewendet – eine Neuberechnung überschreibt nie, was der Nutzer eingestellt hat.
+The plan is stored in ``plans.plan_json``. The user's changes are kept separately in ``plans.edits_json``
+(``{"options": {...}, "runs": {"<run-id>": {"enabled": false, ...}}}``) and applied again after every
+recalculation – a recalculation never overwrites what the user has set.
 """
 from __future__ import annotations
 
@@ -21,12 +21,12 @@ from .calib import match_project
 from ..i18n import tr
 
 PLAN_VERSION = 1
-MIN_LIGHTS = 3                 # darunter entfernt keine Rejection Satelliten und Hotpixel
-DRIZZLE_MAX_SAMPLING = 2.0     # FWHM in Pixeln: darunter ist das Bild unterabgetastet → Drizzle lohnt
-FEW_STARS = 80                 # Median der Sterne darunter → Verzerrungskorrektur aus (zu wenig Stützpunkte)
-HOT_PIXELS_CC = 200            # Hotpixel je Frame darüber → Cosmetic Correction, wenn keine Darks da sind
+MIN_LIGHTS = 3                 # below this, rejection removes no satellites and hot pixels
+DRIZZLE_MAX_SAMPLING = 2.0     # FWHM in pixels: below this the image is undersampled → drizzle pays off
+FEW_STARS = 80                 # median number of stars below this → distortion correction off (too few anchor points)
+HOT_PIXELS_CC = 200            # hot pixels per frame above this → cosmetic correction when there are no darks
 
-# WBPP-Nummern (BPP-automation.js, WBPP 3.2.0)
+# WBPP numbers (BPP-automation.js, WBPP 3.2.0)
 REJECTION = {"percentile": 0, "winsorized": 1, "linear_fit": 2, "esd": 3, "rcr": 4, "auto": 5}
 WEIGHTS = {"psf_signal": 0, "psf_snr": 1, "snr": 2}
 
@@ -41,7 +41,7 @@ def _med(vals):
 
 
 def rejection_for(n: int) -> tuple[str, str]:
-    """Pixel-Rejection passend zur Frameanzahl (wie WBPP 3.1.1 automatisch, aber ausdrücklich gesetzt)."""
+    """Pixel rejection matching the frame count (as WBPP 3.1.1 does automatically, but set explicitly)."""
     if n <= 6:
         return "percentile", tr("%d frames: Percentile Clipping (for very few frames)") % n
     if n <= 14:
@@ -66,8 +66,8 @@ def _lights(db: dbm.Database, ids: list[int]) -> list[dict]:
 
 
 def rank_lights(lights: list[dict]) -> list[dict]:
-    """Lights nach Qualität, beste zuerst: Signal/Rauschen (Hintergrund ÷ Rauschen) mal Schärfe (1/FWHM²) –
-    wie „nur die besten X %“ in 0.10. Frames ohne Messwerte kommen ans Ende."""
+    """Lights by quality, best first: signal/noise (background ÷ noise) times sharpness (1/FWHM²) – like
+    “only the best X %” in 0.10. Frames without measurements come last."""
     def score(x):
         if not x.get("fwhm") or not x.get("snr"):
             return -1.0
@@ -76,23 +76,23 @@ def rank_lights(lights: list[dict]) -> list[dict]:
 
 
 def top_keep(n: int, percent: float) -> int:
-    """Wie viele Lights „die besten X %“ behalten (mindestens 3, sofern vorhanden)."""
+    """How many lights “the best X %” keep (at least 3, if available)."""
     if percent >= 100:
         return n
     return min(n, max(min(n, MIN_LIGHTS), int(-(-n * percent // 100))))
 
 
 def _ref_choices(lights: list[dict], auto_ref) -> list[dict]:
-    """Kandidaten fürs Referenzbild: die automatische Wahl und die schärfsten mit vielen Sternen (höchstens 12)."""
+    """Candidates for the reference image: the automatic choice and the sharpest ones with many stars (at most 12)."""
     cand = [x for x in lights if x["nstars"] and x["fwhm"]]
     cand.sort(key=lambda x: (x["id"] != auto_ref, x["fwhm"] / max(1, x["nstars"]) ** 0.5))
     return cand[:12]
 
 
 def _apply_calib_edits(run: dict, ed: dict, lights: list[dict], lib: dict | None = None) -> None:
-    """Kalibrierung von Hand: je Nacht einen anderen Flat-Satz, einen Master aus der Kalibrier-Bibliothek
-    (``m:<id>``) oder keine Flats; Bias/Darks aus. Von Hand gewählte Nächte gelten als bestätigt: ihre Befunde
-    erscheinen nur noch als Hinweis, nicht als Warnung."""
+    """Calibration by hand: per night another flat set, a master from the calibration library (``m:<id>``) or no
+    flats; bias/darks off. Nights chosen by hand count as confirmed: their findings only appear as a note, not
+    as a warning."""
     opts = {o["key"]: o for o in run.get("flat_options") or []}
     lib = lib or {}
     for n in run["nights"]:
@@ -122,14 +122,14 @@ def _apply_calib_edits(run: dict, ed: dict, lights: list[dict], lib: dict | None
 
 
 def flat_sig(f: dict) -> str:
-    """Kennung der Flats einer Nacht: „Passt so“ gilt nur für genau diese Flats – kommen andere, wird neu gefragt."""
+    """Key of a night's flats: “Looks good” only applies to exactly these flats – if others come, it asks again."""
     import hashlib
     src = f.get("master_path") or ",".join(str(i) for i in sorted(f.get("file_ids") or []))
     return hashlib.sha1(src.encode("utf-8")).hexdigest()[:12] if src else ""
 
 
 def best_reference(lights: list[dict]) -> tuple[int | None, str]:
-    """Referenzbild: unter den 25 % mit den meisten Sternen der schärfste Frame."""
+    """Reference image: the sharpest frame among the 25 % with the most stars."""
     cand = [x for x in lights if x["nstars"] and x["fwhm"]]
     if not cand:
         return None, tr("no measurements – WBPP chooses itself")
@@ -163,15 +163,15 @@ def build_plan(db: dbm.Database, pid: int, workdir: str, edits: dict | None = No
         try:
             from ..handover import library_flat_masters
             lib = library_flat_masters(db, run)
-        except Exception:  # noqa: BLE001 – Zusatzangebot, darf den Plan nicht verhindern
+        except Exception:  # noqa: BLE001 – an extra, must not prevent the plan
             import logging
             logging.getLogger(__name__).exception("Master flats from the library")
             lib = {}
         _apply_calib_edits(run, run_edit, lights, lib)
         is_osc = bool(run.get("bayer"))
         proc = flt.processing_for(run.get("filter_kind") or flt.UNKNOWN, is_osc)
-        # Dualband/Schmalband an Farbkamera: WBPP 3.2.0 trennt die Kanäle selbst und registriert jeden einzeln
-        # (getrenntes Debayern; in 2.7.8 war das im Automatik-Modus defekt, siehe ERKENNTNISSE.md).
+        # dual-band/narrowband on a colour camera: WBPP 3.2.0 separates the channels itself and registers each one
+        # (separated debayering; in 2.7.8 this was broken in automation mode, see FINDINGS.md).
         mode = "separated" if (is_osc and proc.mode == "extract") else \
             "debayer" if (is_osc and proc.mode == "debayer") else proc.mode
         w = run["settings"].get("width") or 6000
@@ -188,7 +188,7 @@ def build_plan(db: dbm.Database, pid: int, workdir: str, edits: dict | None = No
         stars_med = stats["nstars_med"] if stats else None
         hot_med = _med([x["hot"] for x in lights])
         rej, rej_why = rejection_for(n)
-        s = []                                   # (Schlüssel, Wert, Grund)
+        s = []                                   # (key, value, reason)
         s.append(("fast_integration", False, tr("Full integration in best quality. Otherwise WBPP would silently switch groups of 200 lights or more to fast integration.")))
         s.append(("rejection", rej, rej_why))
         s.append(("large_scale_rejection", True, tr("Removes satellite and aircraft trails.")))
@@ -217,7 +217,7 @@ def build_plan(db: dbm.Database, pid: int, workdir: str, edits: dict | None = No
         settings = []
         for key, value, why in s:
             user = run_edit.get(key, opt_edit.get(key))
-            if key == "star_detection":                 # einzelne Werte überschreibbar, der Rest bleibt automatisch
+            if key == "star_detection":                 # single values can be overridden, the rest stays automatic
                 user = {k: v for k, v in (user or {}).items() if v not in (None, "")}
                 merged = dict(value, **user)
                 changed = bool(user) and merged != value
@@ -225,13 +225,13 @@ def build_plan(db: dbm.Database, pid: int, workdir: str, edits: dict | None = No
                                      edited_keys=sorted(user)))
                 continue
             changed = user is not None and user != value
-            # fest = vom Nutzer gewählt (auch wenn gleich der Automatik) – bleibt, wenn die Automatik umschlägt
+            # fixed = chosen by the user (even if equal to the automatic) – stays when the automatic changes
             settings.append(dict(key=key, value=user if user is not None else value, auto=value, why=why,
                                  edited=changed, fixed=user is not None))
         disk = system.estimate_disk_gb(n, w, h, is_osc, mode)
         ram = system.estimate_ram_gb(n, w, h, 3 if mode == "debayer" else 1)
         no_flats = run["nights"] and not any(x["flats"]["file_ids"] or x["flats"].get("manual") for x in run["nights"])
-        # einzelne Nächte ohne Flats: Hinweis; gar keine Flats: Lauf bleibt aus, bis man ihn bewusst einschaltet
+        # single nights without flats: note; no flats at all: the run stays off until switched on deliberately
         blocking = [p for p in run["problems"] if not p.startswith(tr("Night ")) or no_flats]
         enabled = run_edit.get("enabled", n >= MIN_LIGHTS and not blocking)
         why_off = None
@@ -271,16 +271,16 @@ def build_plan(db: dbm.Database, pid: int, workdir: str, edits: dict | None = No
             bias=run["bias"], darks=run["darks"], problems=run["problems"], settings=settings,
             enabled=bool(enabled), why_off=why_off, disk_gb=round(disk, 1), ram_gb=round(ram, 1),
             light_stats=stats))
-    try:                                                        # Master-Wiederverwendung sichtbar machen
+    try:                                                        # make master reuse visible
         from ..handover import annotate_flat_masters, masters_plan
         for r in runs:
             r["masters"] = masters_plan(db, pid, r)
             annotate_flat_masters(db, pid, r)
-    except Exception:  # noqa: BLE001 – Zusatzinfo, darf den Plan nicht verhindern
+    except Exception:  # noqa: BLE001 – extra info, must not prevent the plan
         import logging
         logging.getLogger(__name__).exception("Master preview")
     names = [r["name"] for r in runs]
-    for r in runs:                                              # gleicher Filter, andere Einstellungen
+    for r in runs:                                              # same filter, other settings
         if names.count(r["name"]) > 1:
             r["name"] = "%s (Gain %s)" % (r["name"], r["id"].split("|")[2])
     first = next((r for r in runs if r["enabled"] and r["mode"] in ("debayer", "mono")), None)
@@ -305,7 +305,7 @@ def build_plan(db: dbm.Database, pid: int, workdir: str, edits: dict | None = No
 
 
 def update_plan(db: dbm.Database, pid: int, workdir: str, progress=None) -> dict:
-    """Plan neu berechnen (mit den gespeicherten Änderungen) und speichern."""
+    """Recalculate the plan (with the stored changes) and store it."""
     if progress:
         progress(step=tr("Update plan"))
     edits = load_edits(db, pid)
@@ -328,7 +328,7 @@ def load_edits(db: dbm.Database, pid: int) -> dict:
 
 
 def _star_edit(old: dict | None, new: dict) -> dict:
-    """Von Hand eingegebene Sternerkennungs-Werte prüfen und als Zahlen speichern (leer = zurück auf Automatik)."""
+    """Check star detection values entered by hand and store them as numbers (empty = back to automatic)."""
     from ..wbppschema import star_values
     if not isinstance(new, dict):
         raise ValueError(tr("star_detection: values expected as an object"))
@@ -343,7 +343,7 @@ def _star_edit(old: dict | None, new: dict) -> dict:
 
 def edit_plan(db: dbm.Database, pid: int, workdir: str, options: dict | None = None,
               runs: dict | None = None, reset: bool = False) -> dict:
-    """Änderungen des Nutzers speichern (``None`` als Wert = zurück zur Automatik) und den Plan neu berechnen."""
+    """Store the user's changes (``None`` as value = back to automatic) and recalculate the plan."""
     known = set(DEFAULT_OPTIONS) | {"star_detection", "enabled", "top_percent", "reference", "label", "flats",
                                     "bias", "darks", "flat_ok", "ignored_stacks"}
     before = load_edits(db, pid)
@@ -390,7 +390,7 @@ def edit_plan(db: dbm.Database, pid: int, workdir: str, options: dict | None = N
 
 
 def plan_changes(before: dict, after: dict) -> list[dict]:
-    """Was sich an den Änderungen des Nutzers geändert hat – für den Verlauf („alt → neu“). ``None`` = Automatik."""
+    """What changed in the user's changes – for the history (“old → new”). ``None`` = automatic."""
     out = []
     for scope in ("options", "runs"):
         b, a = before.get(scope) or {}, after.get(scope) or {}
@@ -406,7 +406,7 @@ def plan_changes(before: dict, after: dict) -> list[dict]:
 
 
 def channels(run: dict) -> set[str]:
-    """Welche Bayer-Kanäle ein getrennt debayerter Lauf braucht (z. B. HaO3: R, G, B; Ha-Filter: nur R)."""
+    """Which Bayer channels a separately debayered run needs (e.g. HaO3: R, G, B; Ha filter: only R)."""
     out = set()
     for src in (run.get("channel_map") or {}).values():
         out |= {c for c in src if c in "RGB"}
@@ -414,7 +414,7 @@ def channels(run: dict) -> set[str]:
 
 
 def wbpp_values(run: dict) -> dict:
-    """Die Einstellungen eines Laufs als WBPP-Parameter (Namen und Werte wie in BPP-automation.js)."""
+    """The settings of a run as WBPP parameters (names and values as in BPP-automation.js)."""
     v = {s["key"]: s["value"] for s in run["settings"]}
     p = {
         "autoIntegrationMode": False,
@@ -436,8 +436,8 @@ def wbpp_values(run: dict) -> dict:
         p.update(debayerOutputMethod=1, recombineRGB=False, debayerActiveChannelR="R" in ch,
                  debayerActiveChannelG="G" in ch, debayerActiveChannelB="B" in ch)
     if v.get("fast_integration"):
-        p["autoIntegrationMode"] = True              # bewusste Wahl für einen schnellen Probe-Stack
-    p.update(v.get("star_detection") or {})       # Arten prüft und wandelt ``wbppschema`` in handover._check
+        p["autoIntegrationMode"] = True              # deliberate choice for a quick test stack
+    p.update(v.get("star_detection") or {})       # types are checked and converted by ``wbppschema`` in handover._check
     return p
 
 

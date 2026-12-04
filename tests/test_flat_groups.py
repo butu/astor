@@ -1,4 +1,4 @@
-"""Kamera zwischen Nächten gedreht → je Nachtgruppe eigene Flats (WBPP Grouping Keyword über Verknüpfungen)."""
+"""Camera rotated between nights → own flats per night group (WBPP grouping keyword via links)."""
 
 from astrostack.engines import pixinsight as pi
 

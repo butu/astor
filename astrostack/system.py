@@ -1,4 +1,4 @@
-"""Systemzustand: freier Arbeitsspeicher/Plattenplatz, Energiesparmodus, PixInsight-Prozesse."""
+"""System state: free memory/disk space, sleep mode, PixInsight processes."""
 from __future__ import annotations
 
 import ctypes
@@ -19,7 +19,7 @@ def free_disk_gb(path: str) -> float | None:
 
 
 def ram_gb() -> tuple[float | None, float | None]:
-    """(frei, gesamt) in GiB."""
+    """(free, total) in GiB."""
     if sys.platform == "win32":
         class MEMORYSTATUSEX(ctypes.Structure):
             _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
@@ -42,7 +42,7 @@ def ram_gb() -> tuple[float | None, float | None]:
 
 
 class KeepAwake:
-    """Verhindert den Energiesparmodus, solange der Block läuft (Windows)."""
+    """Prevents sleep mode while the block runs (Windows)."""
 
     ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
 
@@ -58,7 +58,7 @@ class KeepAwake:
 
 
 def _decode(b: bytes) -> str:
-    """Konsolen-Ausgabe von Windows-Programmen: OEM-Codepage (deutsch meist cp850), nie abstürzen."""
+    """Console output of Windows programs: OEM code page (German usually cp850), never crash."""
     if not b:
         return ""
     for enc in ("utf-8", "oem" if sys.platform == "win32" else "latin-1", "cp850"):
@@ -83,33 +83,33 @@ def parse_tasklist(out: str) -> list[dict]:
 
 
 def pixinsight_cwd(exe: str) -> str | None:
-    r"""Arbeitsordner für jeden PixInsight-Start: der Programmordner von PixInsight.
+    r"""Working folder for every PixInsight start: PixInsight's program folder.
 
-    PixInsight 1.9.6 stürzt beim Start sofort ab (QtWebEngine, ``user_agent_utils.cc NOTREACHED``, Code 0x80000003),
-    wenn der Arbeitsordner ``C:\Windows\System32`` ist. Den erbt b2stacker, sobald es von einem Prozess mit diesem
-    Arbeitsordner gestartet wird – z. B. über die MCP-Brücke aus der Claude-Desktop-App. Deshalb nie den eigenen
-    Arbeitsordner weitergeben. → Ordner oder None (unbekannt; dann wie bisher)"""
+    PixInsight 1.9.6 crashes at start (QtWebEngine, ``user_agent_utils.cc NOTREACHED``, code 0x80000003) when
+    the working folder is ``C:\Windows\System32``. b2stacker inherits it as soon as it is started by a process
+    with this working folder – e.g. through the MCP bridge from the Claude desktop app. So never pass on the own
+    working folder. → folder or None (unknown; then as before)"""
     d = os.path.dirname(os.path.abspath(exe)) if exe and os.path.dirname(exe) else ""
     return d if d and os.path.isdir(d) else None
 
 
 def pixinsight_processes() -> list[dict]:
-    """Laufende PixInsight-Prozesse (Windows: tasklist). → [{pid, mem_mb}]"""
+    """Running PixInsight processes (Windows: tasklist). → [{pid, mem_mb}]"""
     if sys.platform != "win32":
         return []
     try:
         out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq PixInsight.exe", "/FO", "CSV", "/NH"],
                              capture_output=True, timeout=15, creationflags=0x08000000).stdout
         return parse_tasklist(_decode(out))
-    except Exception:  # noqa: BLE001 – Statusabfrage darf nie die Oberfläche blockieren
+    except Exception:  # noqa: BLE001 – a status query must never block the user interface
         return []
 
 
 def estimate_disk_gb(n_frames: int, width: int, height: int, osc: bool, mode: str) -> float:
-    """Zwischendateien eines WBPP-Laufs (kalibriert + debayert/extrahiert + registriert, Float32)."""
+    """Intermediate files of a WBPP run (calibrated + debayered/extracted + registered, float32)."""
     px = width * height
     cal = px * 4
-    if mode in ("debayer", "separated"):          # getrennt: debayert + je Kanal registriert = gleich viel
+    if mode in ("debayer", "separated"):          # separated: debayered + registered per channel = the same amount
         per = cal + 2 * px * 3 * 4
     elif mode == "extract":
         per = cal + 2 * (px / 4) * 4 * 2
@@ -119,5 +119,5 @@ def estimate_disk_gb(n_frames: int, width: int, height: int, osc: bool, mode: st
 
 
 def estimate_ram_gb(n_frames: int, width: int, height: int, channels: int) -> float:
-    """Grobe Schätzung für ImageIntegration (Puffer + Rejection) – lieber großzügig."""
+    """Rough estimate for ImageIntegration (buffers + rejection) – rather generous."""
     return 4 + n_frames * channels * width * height * 4 / 1024 ** 3 * 0.25

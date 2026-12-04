@@ -1,12 +1,12 @@
-"""Stacking mit PixInsight WBPP im Automationsmodus.
+"""Stacking with PixInsight WBPP in automation mode.
 
-Erprobter Ablauf (siehe docs/ERKENNTNISSE.md):
-- PixInsight.exe -n --automation-mode -r="WBPP.js,automationMode=true,param=wert,…,dir=…,file=…" --force-exit
-- WBPP lädt im Automationsmodus KEINE gespeicherten GUI-Einstellungen – alles kommt über Parameter.
-- Dualband an Farbkamera: "separated" debayern ist in WBPP 2.7.8 (Automation) defekt → Farbbild stacken,
-  danach Kanäle per PixelMath aufteilen (Ha = R, OIII = (G+B)/2).
-- Nur eine PixInsight-Instanz gleichzeitig (alte Instanzen fressen RAM → Absturz 0xC000041D).
-- Energiesparmodus während des Laufs verhindern (sonst stundenlange Pausen).
+Proven flow (see docs/FINDINGS.md):
+- PixInsight.exe -n --automation-mode -r="WBPP.js,automationMode=true,param=value,…,dir=…,file=…" --force-exit
+- In automation mode WBPP loads NO stored GUI settings – everything comes through parameters.
+- Dual-band on a colour camera: "separated" debayering is broken in WBPP 2.7.8 (automation) → stack the colour
+  image, then split the channels with PixelMath (Ha = R, OIII = (G+B)/2).
+- Only one PixInsight instance at a time (old instances eat RAM → crash 0xC000041D).
+- Prevent sleep mode during the run (otherwise hours of pauses).
 """
 from __future__ import annotations
 
@@ -45,14 +45,14 @@ WBPP_DEFAULTS = {
     "platesolve": "false",
     "generateRejectionMaps": "true",
     "saveFrameGroups": "false",
-    # WBPP schaltet Light-Gruppen ab 200 Frames (vor 3.2.0: ab 150) sonst still auf Fast Integration um –
-    # schwächere Ausrichtung und Rejection. b2stacker stackt immer in voller Qualität.
+    # WBPP otherwise silently switches light groups of 200 frames or more (before 3.2.0: 150) to fast integration –
+    # weaker alignment and rejection. b2stacker always stacks in full quality.
     "autoIntegrationMode": "false",
 }
 
 
-# Gültige Wertebereiche von WBPP-Parametern, die b2stacker selbst setzt (PixInsight 1.9 / WBPP 2.7–3.2).
-# Ein Wert außerhalb lässt WBPP mitten im Lauf scheitern („Numeric parameter value out of range“).
+# valid value ranges of WBPP parameters that b2stacker sets itself (PixInsight 1.9 / WBPP 2.7–3.2).
+# a value outside makes WBPP fail in the middle of the run (“Numeric parameter value out of range”).
 WBPP_RANGES = {
     "hotPixelFilterRadius": (0, 2, int),
     "noiseReductionFilterRadius": (0, 50, int),
@@ -65,7 +65,7 @@ WBPP_RANGES = {
 
 
 def check_wbpp_params(p: dict) -> tuple[dict, list[str]]:
-    """Bekannte Parameter auf ihren gültigen Bereich begrenzen → (Parameter, Hinweise)."""
+    """Limit known parameters to their valid range → (parameters, notes)."""
     out, notes = dict(p), []
     for k, (lo, hi, typ) in WBPP_RANGES.items():
         if k not in out:
@@ -104,18 +104,18 @@ class Status:
     finals: list = field(default_factory=list)
     runs: dict = field(default_factory=dict)
     error: str = ""
-    step: str = ""                    # Schlüssel aus steps.STACK
+    step: str = ""                    # key from steps.STACK
     step_started: float = 0.0
     eta_s: float | None = None
     run_index: int = 0
     runs_total: int = 0
     run_steps: list = field(default_factory=list)
     steps_done: list = field(default_factory=list)
-    alert: str = ""                   # letzte Fehlermeldung von PixInsight (live)
-    alert_raw: str = ""               # Originalzeile zur Meldung (zum Aufklappen)
-    hints: list = field(default_factory=list)      # Hinweise (WBPP-Vorab-Diagnose) – kein Fehler
-    substeps: list = field(default_factory=list)   # Unterschritte des aktuellen Schritts (aus dem WBPP-Protokoll)
-    causes: list = field(default_factory=list)    # verständliche Ursachen bei Fehlschlag
+    alert: str = ""                   # latest error message from PixInsight (live)
+    alert_raw: str = ""               # original line of the message (to expand)
+    hints: list = field(default_factory=list)      # notes (WBPP pre-run diagnosis) – not an error
+    substeps: list = field(default_factory=list)   # sub-steps of the current step (from the WBPP log)
+    causes: list = field(default_factory=list)    # understandable causes on failure
     failed_step: str = ""
     logdir: str = ""
 
@@ -156,7 +156,7 @@ def _images_below(d: str) -> set[str]:
 
 
 def compress_paths(paths: list[str]) -> list[str]:
-    """Pfade → WBPP-Argumente. Ganzer Ordner als dir=, wenn genau alle Bilder darin (rekursiv) gewählt sind."""
+    """Paths → WBPP arguments. A whole folder as dir= when exactly all images in it (recursively) are chosen."""
     by_dir: dict[str, list[str]] = {}
     for p in paths:
         by_dir.setdefault(os.path.dirname(os.path.abspath(p)), []).append(p)
@@ -171,15 +171,15 @@ def compress_paths(paths: list[str]) -> list[str]:
 
 
 def fix_calibration(paths: list[str], ftype: str, cache_dir: str) -> list[str]:
-    """Kalibrierframes so bereitstellen, dass WBPP sie richtig erkennt – WBPP richtet sich nur nach dem Header:
-    * falscher IMAGETYP (z. B. NINA-Snapshot-Bias mit IMAGETYP=LIGHT) → korrigierte Kopie
-    * fertige Masters ohne „Master“ im IMAGETYP (z. B. masterBias.fits mit IMAGETYP=BIAS) → „Master Bias“,
-      sonst würde WBPP sie als einzelnes Rohbild behandeln."""
+    """Stage calibration frames so that WBPP recognises them correctly – WBPP only goes by the header:
+    * wrong IMAGETYP (e.g. NINA snapshot bias with IMAGETYP=LIGHT) → corrected copy
+    * finished masters without “Master” in IMAGETYP (e.g. masterBias.fits with IMAGETYP=BIAS) → “Master Bias”,
+      otherwise WBPP would treat them as a single raw image."""
     import hashlib
     from astropy.io import fits
     want = {BIAS: "Bias Frame", DARK: "Dark Frame", FLAT: "Flat Frame"}[ftype]
     want_master = {BIAS: "Master Bias", DARK: "Master Dark", FLAT: "Master Flat"}[ftype]
-    # eigener Ordner je Satz (Hash über die Pfade), damit dir= nie fremde Dateien mitnimmt
+    # own folder per set (hash over the paths) so that dir= never picks up foreign files
     cache_dir = os.path.join(cache_dir, ftype + "_" + hashlib.sha1(
         "|".join(sorted(os.path.abspath(p) for p in paths)).encode()).hexdigest()[:12])
     out = []
@@ -226,21 +226,21 @@ def _header(p: str) -> dict:
 
 
 def find_master(outdir: str, since: float | None = None) -> str | None:
-    """Master-Light dieses Laufs. ``since``: nur Dateien, die nach dem Start dieses Versuchs entstanden sind –
-    nie auf ein Ergebnis eines früheren (verworfenen) Versuchs zurückfallen (Bericht 2 §13)."""
+    """Master light of this run. ``since``: only files created after the start of this attempt – never fall back to a
+    result of an earlier (discarded) attempt."""
     ms = sorted(glob.glob(os.path.join(outdir, "master", "masterLight*.xisf")), key=os.path.getmtime)
     if since is not None:
         ms = [m for m in ms if os.path.getmtime(m) >= since - 2]
     if not ms:
         return None
     combined = [m for m in ms if not any(m.endswith(s) for s in ("_R.xisf", "_G.xisf", "_B.xisf"))]
-    # Drizzle- / Autocrop-Varianten bevorzugt nicht nehmen: die "normale" Master-Datei
+    # prefer not to take the drizzle/autocrop variants: the "normal" master file
     plain = [m for m in combined if "drizzle" not in os.path.basename(m).lower() and "autocrop" not in os.path.basename(m).lower()]
     return (plain or combined or ms)[-1]
 
 
 def stage_progress(outdir: str, n_lights: int) -> tuple[str, int, int]:
-    """Fortschritt aus den Zwischenordnern von WBPP ablesen → (Schritt-Schlüssel, erledigt, gesamt)."""
+    """Read the progress from WBPP's intermediate folders → (step key, done, total)."""
     if glob.glob(os.path.join(outdir, "master", "masterLight*.xisf")):
         return "integrate", 1, 1
     last = ("calibrate", 0, n_lights)
@@ -250,14 +250,14 @@ def stage_progress(outdir: str, n_lights: int) -> tuple[str, int, int]:
             n = sum(1 for _r, _d, fs in os.walk(d) for f in fs if f.lower().endswith(".xisf"))
             last = (key, min(n, n_lights), n_lights)
     if last[0] == "register" and last[1] >= n_lights * 0.9:
-        return "integrate", 0, 0        # Registrieren fertig → Local Normalization + Integration
+        return "integrate", 0, 0        # registration done → local normalization + integration
     return last
 
 
 def estimate_max_path(outdir: str, lights: list[str]) -> int:
-    """Längster Pfad, den WBPP beim Kalibrieren/Debayern/Registrieren erzeugt (Schätzung):
-    Lauf-Ordner + Zwischenordner + Gruppenordner (z. B. ``Light_BIN-1_4144x2822_EXPOSURE-180.00s_FILTER-IR_CFA``,
-    ~52 Zeichen) + längster Dateiname + Suffix (``_c_cc_d_r.xisf``). Bericht 2: geschätzt 183, tatsächlich 175."""
+    """Longest path WBPP creates while calibrating/debayering/registering (estimate):
+    run folder + intermediate folder + group folder (e.g. ``Light_BIN-1_4144x2822_EXPOSURE-180.00s_FILTER-IR_CFA``,
+    ~52 characters) + longest file name + suffix (``_c_cc_d_r.xisf``). Measured once: estimated 183, actually 175."""
     if not lights:
         return 0
     longest = max(len(os.path.splitext(re.split(r"[\\/]", p)[-1])[0]) for p in lights)
@@ -273,10 +273,10 @@ def crash_text(code: int) -> str:
 
 
 def safe_file(name: str) -> str:
-    return "".join(ch for ch in name if ch.isalnum() or ch in "-_") or "Ziel"
+    return "".join(ch for ch in name if ch.isalnum() or ch in "-_") or "target"
 
 
-# ---------------------------------------------------------------- Ausführung
+# ---------------------------------------------------------------- execution
 
 
 def wbpp_items(plan: dict, run: dict, outdir: str, reference: str | None, calib: dict,
@@ -292,14 +292,14 @@ def wbpp_items(plan: dict, run: dict, outdir: str, reference: str | None, calib:
         "subframesWeightsMethod": {"psf_signal": "0", "psf_snr": "1", "snr": "2"}.get(opt.get("weighting", "psf_signal"), "0"),
     })
     if run["mode"] in ("debayer", "extract"):
-        p["debayerOutputMethod"] = "0"      # combined (separated ist in Automation defekt)
+        p["debayerOutputMethod"] = "0"      # combined (separated is broken in automation)
     if reference:
-        p["bestFrameRefernceMethod"] = "0"  # (sic) Schreibweise wie in WBPP
+        p["bestFrameRefernceMethod"] = "0"  # (sic) spelling as in WBPP
         p["referenceImage"] = pi_path(reference)
     else:
         p["bestFrameRefernceMethod"] = "1"
     p.update({k: str(v) for k, v in ((run.get("star_detection") or {}).get("params") or {}).items()})
-    p.update({k: str(v) for k, v in (run.get("wbpp") or {}).items()})   # Experten-Überschreibungen
+    p.update({k: str(v) for k, v in (run.get("wbpp") or {}).items()})   # expert overrides
     p, fixes = check_wbpp_params(p)
     if notes is not None:
         notes += fixes
@@ -330,7 +330,7 @@ def _is_link(p: str) -> bool:
 
 
 def is_remote_path(path: str) -> bool:
-    """UNC-Freigabe (\\\\server\\share) oder verbundenes Netzlaufwerk – dorthin darf keine Junction zeigen."""
+    """UNC share (\\\\server\\share) or mapped network drive – no junction may point there."""
     if str(path).startswith(("\\\\", "//")):
         return True
     p = os.path.abspath(path)
@@ -346,7 +346,7 @@ def is_remote_path(path: str) -> bool:
 
 
 def remove_link_tree(root: str):
-    """Ordnerbaum mit Verknüpfungen entfernen, OHNE je in die Ziele hineinzulöschen (Originaldaten!)."""
+    """Remove a folder tree with links WITHOUT ever deleting into the targets (original data!)."""
     if not os.path.isdir(root) and not _is_link(root):
         return
     for dirpath, dirnames, filenames in os.walk(root, topdown=True, followlinks=False):
@@ -356,14 +356,14 @@ def remove_link_tree(root: str):
                 (os.rmdir if sys.platform == "win32" else os.unlink)(p)
                 dirnames.remove(d)
     for dirpath, dirnames, filenames in os.walk(root, topdown=False, followlinks=False):
-        for f in filenames:                      # sollte leer sein – nur eigene Dateien
+        for f in filenames:                      # should be empty – only own files
             os.unlink(os.path.join(dirpath, f))
         os.rmdir(dirpath)
 
 
 class WbppTail:
-    """Neue Zeilen aus dem WBPP-Protokoll mitlesen, damit das b2stacker-Protokoll während PixInsight nicht stillsteht.
-    Nur aussagekräftige Zeilen, gedrosselt (PixInsight schreibt sehr viel)."""
+    """Follow new lines of the WBPP log so that the b2stacker log does not stand still while PixInsight runs.
+    Only meaningful lines, throttled (PixInsight writes a lot)."""
     KEEP = ("error", "warning", "fehler", "**", "master", "calibrat", "register", "integrat", "debayer", "normaliz", "measur",
             "weight", "master", "cosmetic", "drizzle", "* ", "frames", "completed", "processing")
 
@@ -371,7 +371,7 @@ class WbppTail:
         self.logdir, self.limit, self.file, self.pos = logdir, limit, None, 0
 
     def read_all(self) -> list[str]:
-        """Alle neuen vollständigen Zeilen (ungefiltert, ungekürzt) – für Fortschritt und Fehlererkennung."""
+        """All new complete lines (unfiltered, not shortened) – for progress and error detection."""
         try:
             f = wbpplog.newest_log(self.logdir)
         except Exception:  # noqa: BLE001
@@ -389,7 +389,7 @@ class WbppTail:
             return []
         data = getattr(self, "rest", b"") + chunk
         lines = data.split(b"\n")
-        self.rest = lines.pop()                        # unvollständige letzte Zeile beim nächsten Mal
+        self.rest = lines.pop()                        # incomplete last line next time
         out = []
         for raw in lines:
             line = " ".join(raw.decode("utf-8", "replace").split())
@@ -398,7 +398,7 @@ class WbppTail:
         return out
 
     def flush(self) -> list[str]:
-        """Nach dem Ende: auch die letzte Zeile ohne Zeilenumbruch."""
+        """After the end: also the last line without a line break."""
         out = self.read_all()
         rest = " ".join(getattr(self, "rest", b"").decode("utf-8", "replace").split())
         self.rest = b""
@@ -422,7 +422,7 @@ def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, canc
     missing = [p for p in run["lights"] if not os.path.exists(p)]
     if missing:
         raise StackError(tr("%d lights missing, e.g. %s") % (len(missing), missing[0]))
-    # Platz + RAM + andere PixInsight-Instanzen
+    # space + RAM + other PixInsight instances
     free = system.free_disk_gb(outdir)
     need = run.get("gb") or 0
     if free is not None and free < need:
@@ -437,7 +437,7 @@ def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, canc
         raise StackError(tr("Only %.1f GB of memory free (at least %.0f GB needed). Close other programs.") % (fr, want))
     log("  Space: %s GB free / ~%.0f GB needed · RAM: %s GB free" % (
         "%.0f" % free if free is not None else "?", need, "%.1f" % fr if fr is not None else "?"))
-    # Referenz
+    # reference
     ref = None
     r = run.get("reference") or "auto"
     if r.startswith("master:"):
@@ -452,7 +452,7 @@ def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, canc
         ref = r[5:]
         if not os.path.exists(ref):
             raise StackError(tr("Reference image not found: ") + ref)
-    # Kalibrierung (Header-Typ ggf. korrigieren)
+    # calibration (correct the header type if needed)
     cache = os.path.join(settings.workdir, "cache", "calib_fixed")
     calib = dict(bias=fix_calibration(run.get("bias", []), BIAS, cache),
                  darks=fix_calibration(run.get("darks", []), DARK, cache),
@@ -463,8 +463,8 @@ def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, canc
     run = _cosmetic(plan, run, settings, jobdir, calib, st, log, save, cancel)
     script = settings.wbpp_script
     _preflight_calibration(run, calib, log)
-    # Bereitstellen (Auswahl, Flat-Gruppen, Sonderzeichen, Länge) – zentral in staging.prepare.
-    # Reste eines vorherigen Versuchs (Wiederholung ohne fehlregistrierte Frames) zuerst entfernen.
+    # staging (selection, flat groups, special characters, length) – centrally in staging.prepare.
+    # remove the remains of a previous attempt (repetition without misregistered frames) first.
     remove_link_tree(os.path.join(jobdir, "_grp"))
     fg = [dict(g, flats=fix_calibration(g.get("flats", []), FLAT, cache)) for g in (run.get("flat_groups") or [])]
     lay = staging.prepare(dict(run, flat_groups=fg), calib, ref, jobdir, os.path.join(settings.workdir, "cache"),
@@ -482,7 +482,7 @@ def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, canc
         log("  " + note)
     log("  " + lay.summary())
     logbook.event("staging", run=name, grouping=lay.grouping, lights=len(lay.lights), **lay.stats)
-    if len(lay.lights) != n:                       # Invariante: genau die gewählten Lights
+    if len(lay.lights) != n:                       # invariant: exactly the chosen lights
         raise StackError(tr("Internal error: %d lights staged, %d chosen.") % (len(lay.lights), n))
     run = dict(run, lights=lay.lights)
     calib, ref = lay.calib, lay.reference
@@ -517,7 +517,7 @@ def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, canc
     def read_lines(final=False):
         lines = tail.flush() if final else tail.read_all()
         shown = [x for x in lines if tail.keep(x)]
-        quiet = set(shown[:-(40 if final else tail.limit)])            # Protokoll gedrosselt, Erkennung vollständig
+        quiet = set(shown[:-(40 if final else tail.limit)])            # log throttled, detection complete
         for line in lines:
             kind = wbpplog.classify(line)
             tracker.feed(line)
@@ -543,7 +543,7 @@ def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, canc
             _set_step(st, key, d, total)
             log("  → %s" % steps.BY_KEY[key]["title"])
         read_lines()
-        if key == "calibrate":                  # Zählung aus dem Protokoll – Ordner enthalten auch kalibrierte Flats
+        if key == "calibrate":                  # count from the log – the folders also contain calibrated flats
             d, total = tracker.lights_done, n
             st.substeps = tracker.as_list()
         else:
@@ -552,7 +552,7 @@ def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, canc
         st.eta_s = _eta(st, n, timing)
         st.stage = steps.BY_KEY[key]["title"]
         st.message = "%s · run running since %s" % (st.stage, _elapsed(time.time() - t0))
-        save()                                  # alle 3 s: Fortschritt + Restzeit aktuell halten
+        save()                                  # every 3 s: keep progress + remaining time current
         last = (key, d)
         if code is not None:
             break
@@ -562,7 +562,7 @@ def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, canc
     st.message = "PixInsight finished – evaluating the result …"
     st.logdir = os.path.join(outdir, "logs")
     save()
-    read_lines(final=True)                      # letzte Zeilen nach dem Ende
+    read_lines(final=True)                      # last lines after the end
     _finish_step(st, settings.workdir, n)
     logbook.event("pixinsight_exit", run=name, code=code, code_hex="0x%08X" % (code & 0xFFFFFFFF) if code else "0",
                   duration_s=round(time.time() - t0, 1), command=cmd[:3000], wbpp_logs=os.path.join(outdir, "logs"),
@@ -640,7 +640,7 @@ def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, canc
             full = os.path.join(outdir, d)
             if os.path.isdir(full) and d not in ("master", "logs"):
                 shutil.rmtree(full, ignore_errors=True)
-        for old in glob.glob(glob.escape(outdir) + ".versuch-*"):      # frühere Versuche: nur Protokolle behalten
+        for old in glob.glob(glob.escape(outdir) + ".versuch-*"):      # earlier attempts: only keep the logs
             for d in os.listdir(old):
                 full = os.path.join(old, d)
                 if d != "logs" and os.path.isdir(full):
@@ -659,7 +659,7 @@ CC_COLD_SIGMA = 3.0
 
 
 def cc_builder_script(workdir: str, hot: float = CC_HOT_SIGMA, cold: float = CC_COLD_SIGMA) -> str:
-    """WBPP-Pipeline-Builder-Script (PixInsight CosmeticCorrection, Auto Detect) in den Cache schreiben → Pfad."""
+    """Write the WBPP pipeline builder script (PixInsight CosmeticCorrection, Auto Detect) into the cache → path."""
     src = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pjsr", "cc_builder.js")
     code = open(src, encoding="utf-8").read().replace("__HOT__", "%.2f" % hot).replace("__COLD__", "%.2f" % cold)
     d = os.path.join(workdir, "cache", "pjsr")
@@ -672,7 +672,7 @@ def cc_builder_script(workdir: str, hot: float = CC_HOT_SIGMA, cold: float = CC_
 
 
 def cc_check(outdir: str) -> dict:
-    """Hat WBPP unsere CosmeticCorrection wirklich ausgeführt? (Protokoll des letzten Laufs)"""
+    """Did WBPP really run our CosmeticCorrection? (log of the latest run)"""
     log = wbpplog.newest_log(os.path.join(outdir, "logs"))
     text = ""
     if log:
@@ -691,7 +691,7 @@ CALIB_NAMES = {"bias": "Bias", "darks": "Darks", "darkflats": "Dark-Flats", "fla
 
 
 def _preflight_calibration(run: dict, calib: dict, log) -> None:
-    """Vor PixInsight prüfen: Roh-Kalibrierbilder unter 3 Stück kann WBPP nicht integrieren (Bericht 0.8 §8)."""
+    """Check before PixInsight: WBPP cannot integrate fewer than 3 raw calibration images."""
     from .. import fitsmeta
     if not run.get("lights"):
         raise StackError(tr("Run “%s” has no lights – include some under Frames or switch the run off.")
@@ -719,7 +719,7 @@ def _cc_marker(settings) -> str:
 
 
 def pi_cosmetic_broken(settings) -> bool:
-    """Hat die Hotpixel-Korrektur in genau dieser PixInsight-Installation schon einmal versagt?"""
+    """Has the hot pixel correction already failed once in exactly this PixInsight installation?"""
     try:
         d = json.load(open(_cc_marker(settings), encoding="utf-8"))
         return d.get("pixinsight") == settings.pixinsight and d.get("mtime") == _pi_mtime(settings)
@@ -745,12 +745,12 @@ def mark_pi_cosmetic_broken(settings, reason: str) -> None:
 
 
 def _cosmetic(plan, run, settings, jobdir, calib, st, log, save, cancel) -> dict:
-    """Ohne Darks: Hotpixel entfernen.
+    """Without darks: remove hot pixels.
 
-    Normalfall: PixInsight selbst (CosmeticCorrection, Auto Detect) – per WBPP-Kommandozeile
-    usePipelineBuilderScript/pipelineBuilderScriptFile eingeschleust, läuft als WBPP-Schritt nach dem Kalibrieren.
-    Notfall (_force_cosmetic, z. B. wenn PixInsight die Bilder trotzdem am Sensor ausgerichtet hat): eigene
-    Bereinigung der Rohbilder in Python vor WBPP."""
+    Normal case: PixInsight itself (CosmeticCorrection, Auto Detect) – injected through the WBPP command line
+    usePipelineBuilderScript/pipelineBuilderScriptFile, runs as a WBPP step after calibration.
+    Emergency (_force_cosmetic, e.g. when PixInsight still aligned the images on the sensor): own cleaning of the
+    raw images in Python before WBPP."""
     if not run.get("_force_cosmetic") and (calib.get("darks") or plan.get("options", {}).get("hot_pixels", True) is False):
         return run
     if not run.get("_force_cosmetic") and pi_cosmetic_broken(settings):
@@ -761,7 +761,7 @@ def _cosmetic(plan, run, settings, jobdir, calib, st, log, save, cancel) -> dict
         st.run_steps = steps.stack_steps(run["mode"], run.get("is_osc", True), cosmetic="after")
         log("  No darks → PixInsight removes hot pixels (CosmeticCorrection, Auto Detect) after calibration")
         wb = dict(run.get("wbpp") or {}, usePipelineBuilderScript="true", pipelineBuilderScriptFile=pi_path(script))
-        wb.setdefault("hotPixelFilterRadius", "2")      # zusätzliche Sicherheit bei der Sternerkennung
+        wb.setdefault("hotPixelFilterRadius", "2")      # extra safety for star detection
         return dict(run, wbpp=wb, _cc_pixinsight=True)
     fits_l = [p for p in run["lights"] if p.lower().endswith((".fits", ".fit", ".fts"))]
     if not fits_l:
@@ -795,17 +795,17 @@ def _cosmetic(plan, run, settings, jobdir, calib, st, log, save, cancel) -> dict
     m = lambda ps: [mapping.get(p, p) for p in ps]                     # noqa: E731
     fg = [dict(g, lights=m(g.get("lights", []))) for g in run.get("flat_groups") or []]
     wb = dict(run.get("wbpp") or {})
-    wb.setdefault("hotPixelFilterRadius", "2")          # zusätzliche Sicherheit bei der Sternerkennung
+    wb.setdefault("hotPixelFilterRadius", "2")          # extra safety for star detection
     return dict(run, lights=m(run["lights"]), flat_groups=fg or run.get("flat_groups"), wbpp=wb)
 
 
 def _check_registration(run: dict, outdir: str, master: str, notes: list, log) -> dict | None:
-    """Registrierung im WBPP-Protokoll prüfen. Falsch registrierte Frames → Lauf ohne sie wiederholen (einmal).
+    """Check registration in the WBPP log. Wrongly registered frames → repeat the run without them (once).
 
-    Gibt den Lauf für die Wiederholung zurück oder None (alles gut bzw. keine Wiederholung möglich)."""
+    Returns the run for the repetition or None (all good or no repetition possible)."""
     try:
         chk = wbpplog.check_registration(outdir, wbpplog.light_info(run["lights"]))
-    except Exception as e:  # noqa: BLE001 – Prüfung darf das Ergebnis nicht gefährden
+    except Exception as e:  # noqa: BLE001 – the check must not endanger the result
         log("  Note: registration not checked (%s)" % e)
         return None
     bad = chk["bad"]
@@ -853,8 +853,8 @@ def _check_registration(run: dict, outdir: str, master: str, notes: list, log) -
 
 
 def _discard(master: str):
-    """Verworfenes Ergebnis umbenennen – **alle** Varianten (normal, _autocrop, Drizzle, Kanäle), damit keine davon
-    später als Ergebnis gefunden wird (Bericht 2 §13)."""
+    """Rename a discarded result – **all** variants (normal, _autocrop, drizzle, channels), so that none of them is
+    found as a result later."""
     for m in glob.glob(os.path.join(os.path.dirname(master), "masterLight*.xisf")):
         try:
             os.replace(m, m + ".verworfen")
@@ -870,8 +870,8 @@ def _discard_file(path: str):
 
 
 def fwhm_implausible(stats: dict | None, outputs: list) -> str | None:
-    """Plausibilität nach dem Lauf (Bericht 2 §14): Sterne im Stack sind viel kleiner als in den Einzelbildern →
-    ausgerichtet an Hotpixeln. Gibt eine Begründung zurück oder None."""
+    """Plausibility after the run: stars in the stack are much smaller than in the single frames → aligned on hot
+    pixels. Returns a reason or None."""
     ref = (stats or {}).get("fwhm_med")
     if not ref:
         return None
@@ -884,8 +884,8 @@ def fwhm_implausible(stats: dict | None, outputs: list) -> str | None:
 
 
 def _isolate_attempt(outdir: str, log) -> None:
-    """Jeder Versuch bekommt einen leeren Ausgabeordner. Ein vorheriger Versuch wandert nach
-    ``<Lauf>.versuch-<n>`` (Protokolle bleiben für die Fehlersuche erhalten)."""
+    """Every attempt gets an empty output folder. A previous attempt moves to ``<run>.versuch-<n>`` (logs are kept
+    for troubleshooting)."""
     if not os.path.isdir(outdir) or not os.listdir(outdir):
         return
     k = 1
@@ -895,7 +895,7 @@ def _isolate_attempt(outdir: str, log) -> None:
     try:
         os.replace(outdir, dst)
         log("  Previous attempt moved to %s" % os.path.basename(dst))
-    except OSError as e:                         # z. B. Datei noch gesperrt – dann wenigstens den Master verwerfen
+    except OSError as e:                         # e.g. file still locked – then at least discard the master
         for m in glob.glob(os.path.join(outdir, "master", "masterLight*.xisf")):
             _discard(m)
             break
@@ -920,12 +920,12 @@ def _finish_step(st: Status, workdir: str, n: int):
 
 
 def _eta(st: Status, n: int, timing: dict) -> float | None:
-    """Restzeit des aktuellen Schritts: aus dem Tempo (gezählte Schritte) oder aus Erfahrungswerten."""
+    """Remaining time of the current step: from the pace (counted steps) or from experience."""
     el = time.time() - st.step_started
     if st.total and st.done >= 3 and el > 20:
         return max(1.0, (st.total - st.done) * el / st.done)
     per = timing.get(st.step)
-    if per and per * n - el > 5:            # Erfahrungswert überschritten → ehrlich „wird geschätzt …“ statt 0 s
+    if per and per * n - el > 5:            # experience value exceeded → honestly “estimating …” instead of 0 s
         return per * n - el
     return None
 

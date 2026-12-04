@@ -1,13 +1,13 @@
-// b2stacker – WBPP "Pipeline Builder Script": CosmeticCorrection (Auto Detect) ohne Darks und ohne Prozess-Icon.
+// b2stacker – WBPP "pipeline builder script": CosmeticCorrection (auto detect) without darks and without a process icon.
 //
-// WBPP wendet CosmeticCorrection nur über ein Prozess-Icon an; im Automationsmodus (-n) gibt es keine Icons.
-// Dieses Script wird von WBPP selbst ausgeführt (Parameter usePipelineBuilderScript / pipelineBuilderScriptFile,
-// eval im Kontext der WBPP-Engine: "this" = engine). Es
-//   1. liefert für den Icon-Namen "b2stacker_CC" eine fertig eingestellte CosmeticCorrection-Instanz,
-//   2. setzt diesen Namen bei allen Light-Gruppen (= WBPP-eigener Schritt „Cosmetic Correction“ nach dem
-//      Kalibrieren, mit Cache, Protokoll und Dateizuordnung wie gewohnt),
-//   3. baut danach die normale Light-Pipeline von WBPP.
-// Schlägt etwas fehl, baut WBPP die Standard-Pipeline (ohne Korrektur) – b2stacker erkennt das im Protokoll.
+// WBPP applies CosmeticCorrection only through a process icon; in automation mode (-n) there are no icons.
+// This script is run by WBPP itself (parameters usePipelineBuilderScript / pipelineBuilderScriptFile,
+// eval in the context of the WBPP engine: "this" = engine). It
+//   1. returns a ready-configured CosmeticCorrection instance for the icon name "b2stacker_CC",
+//   2. sets this name on all light groups (= WBPP's own "Cosmetic Correction" step after
+//      calibration, with cache, log and file mapping as usual),
+//   3. then builds WBPP's normal light pipeline.
+// If something fails, WBPP builds the standard pipeline (without correction) – b2stacker detects that in the log.
 {
    let B2_ICON = "b2stacker_CC";
    let B2_HOT = __HOT__;
@@ -41,6 +41,6 @@
          b2Groups[ i ].setCcTemplate( B2_ICON );
          b2Count++;
       }
-   console.noteln( "b2stacker: CosmeticCorrection (Auto Detect, hot " + B2_HOT + " sigma) fuer " + b2Count + " Light-Gruppe(n) aktiviert" );
+   console.noteln( "b2stacker: CosmeticCorrection (Auto Detect, hot " + B2_HOT + " sigma) enabled for " + b2Count + " light group(s)" );
    this.buildPipelineForLight();
 }

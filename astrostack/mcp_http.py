@@ -1,15 +1,15 @@
-"""MCP über HTTP („Streamable HTTP“) direkt in der laufenden App – für OpenCode, Claude Code und andere Agenten.
+"""MCP over HTTP ("Streamable HTTP") directly in the running app – for OpenCode, Claude Code and other agents.
 
-- Adresse: ``http://127.0.0.1:<port>/mcp`` (nur dieser Rechner).
-- Jeder Aufruf braucht ``Authorization: Bearer <schlüssel>``; der Schlüssel steht in den Einstellungen
-  (KI-Bedienung) und lässt sich dort neu erzeugen. Ohne Schlüssel kann keine Webseite und kein fremdes
-  Programm b2stacker steuern; Anfragen mit fremder ``Origin`` werden zusätzlich abgelehnt.
-- Antworten kommen als einfaches JSON (keine Server-Sent Events nötig): eine JSON-RPC-Nachricht oder eine
-  Liste davon rein, die Antwort(en) zurück. Benachrichtigungen → 202 ohne Inhalt.
-- Dieselben Werkzeuge und Regeln wie beim stdio-Server (``mcp.Tools``); Aufträge tragen „· per Claude“.
+- Address: ``http://127.0.0.1:<port>/mcp`` (this computer only).
+- Every call needs ``Authorization: Bearer <key>``; the key is shown in the settings
+  (AI control) and can be regenerated there. Without the key no web page and no foreign
+  program can control b2stacker; requests with a foreign ``Origin`` are rejected as well.
+- Responses are plain JSON (no server-sent events needed): one JSON-RPC message or a
+  list of them in, the response(s) back. Notifications → 202 without content.
+- The same tools and rules as the stdio server (``mcp.Tools``); jobs are marked "· via Claude".
 
-Der stdio-Server, den die Claude-Desktop-App startet, leitet an diesen Endpunkt weiter: Werkzeugliste und
-Verhalten kommen so immer von der laufenden App, auch wenn die eingetragene exe älter ist.
+The stdio server that the Claude desktop app starts forwards to this endpoint: the tool list and
+behaviour therefore always come from the running app, even if the registered exe is older.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ PATH = "/mcp"
 
 
 def ensure_token(settings) -> str:
-    """Schlüssel aus den Einstellungen; beim ersten Mal erzeugen und speichern."""
+    """Key from the settings; created and saved the first time."""
     tok = getattr(settings, "mcp_token", "") or ""
     if len(tok) < 24:
         tok = secrets.token_urlsafe(32)
@@ -45,7 +45,7 @@ def authorized(headers, token: str) -> bool:
 
 
 def origin_ok(headers) -> bool:
-    """Schutz gegen DNS-Rebinding: Browser senden Origin – erlaubt sind nur lokale Seiten (oder keine)."""
+    """Protection against DNS rebinding: browsers send Origin – only local pages (or none) are allowed."""
     o = (headers.get("Origin") or "").lower()
     if not o:
         return True
@@ -54,7 +54,7 @@ def origin_ok(headers) -> bool:
 
 
 def info(base_url: str, token: str) -> dict:
-    """Alles, was die Einstellungen anzeigen: URL, Schlüssel und fertige Konfig-Schnipsel."""
+    """Everything the settings show: URL, key and ready-made config snippets."""
     url = base_url.rstrip("/") + PATH
     header = {"Authorization": "Bearer " + token}
     return dict(
@@ -67,7 +67,7 @@ def info(base_url: str, token: str) -> dict:
 
 
 class Handler:
-    """Verarbeitet einen HTTP-Body mit JSON-RPC – synchron, ohne eigenen Thread-Pool."""
+    """Processes an HTTP body with JSON-RPC – synchronously, without its own thread pool."""
 
     def __init__(self, server):
         self.server = server                      # mcp.Server (liefert handle/call_tool)

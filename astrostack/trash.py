@@ -1,9 +1,9 @@
-"""Dateien in den Papierkorb legen – oder, wo es keinen gibt (NAS, USB-Stick), ausdrücklich endgültig löschen.
+"""Move files to the recycle bin – or, where there is none (NAS, USB stick), delete them permanently on explicit request.
 
-Windows: Papierkorb nur auf lokalen Festplatten (``DRIVE_FIXED``); Netzlaufwerke und UNC-Pfade haben keinen,
-Windows würde dort stillschweigend endgültig löschen. Deshalb entscheidet ``can_trash`` vorher, und das
-endgültige Löschen braucht eine eigene Bestätigung.
-Linux/macOS: Papierkorb nach freedesktop.org im Home-Verzeichnis (gleiches Laufwerk), sonst keiner.
+Windows: recycle bin only on local hard disks (``DRIVE_FIXED``); network drives and UNC paths have none,
+and Windows would silently delete permanently there. That is why ``can_trash`` decides beforehand, and
+permanent deletion needs its own confirmation.
+Linux/macOS: freedesktop.org trash in the home directory (same drive), otherwise none.
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def _home_trash() -> str:
 
 
 def can_trash(path: str) -> bool:
-    """Gibt es für diese Datei einen Papierkorb?"""
+    """Is there a recycle bin for this file?"""
     try:
         if sys.platform == "win32":
             p = os.path.abspath(path)
@@ -76,7 +76,7 @@ def _fd_trash(path: str) -> None:
 
 
 def remove(path: str, permanent: bool) -> str:
-    """Datei löschen. → ``trash`` oder ``permanent``. Wirft OSError mit dem Grund."""
+    """Delete a file. → ``trash`` or ``permanent``. Raises OSError with the reason."""
     if not os.path.isfile(path):
         raise FileNotFoundError(tr("File not found"))
     if not permanent:

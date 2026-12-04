@@ -1,17 +1,17 @@
-"""Hintergrund-Aufträge mit Live-Rückmeldung (Konzept Abschnitt 6).
+"""Background jobs with live feedback (concept section 6).
 
-Alles, was länger als etwa 0,5 s dauern kann, läuft als Auftrag (``Task``) und meldet laufend, was passiert,
-wie weit es ist und wie lange es noch dauert. Jede Änderung geht als Ereignis an den ``EventHub``; die
-Oberfläche bekommt sie per Server-Sent Events sofort, CLI und MCP lesen denselben Stand.
+Everything that can take longer than about 0.5 s runs as a job (``Task``) and continuously reports what is
+happening, how far along it is and how long it will take. Every change goes as an event to the ``EventHub``; the
+user interface gets it immediately via server-sent events, CLI and MCP read the same state.
 
-Spuren (``lanes``) laufen unabhängig voneinander, innerhalb einer Spur immer nur ein Auftrag:
+Lanes (``lanes``) run independently of each other, within a lane only one job at a time:
 
-- ``stack``: Stacken mit PixInsight – nie zwei PixInsight gleichzeitig.
-- ``analysis``: automatischer Ablauf (Entdecken, Header, Vermessen, Zuordnen, Plan).
-- ``misc``: alles andere (Vorschauen, Aufräumen, Sicherung).
+- ``stack``: stacking with PixInsight – never two PixInsight instances at once.
+- ``analysis``: automatic pipeline (discovery, headers, measuring, matching, plan).
+- ``misc``: everything else (previews, cleanup, backup).
 
-Automatische Aufträge mit gleichem ``key`` werden nicht doppelt eingereiht. Aufträge des geöffneten
-Projekts kommen in ihrer Spur zuerst dran (``prefer_project``).
+Automatic jobs with the same ``key`` are not queued twice. Jobs of the open
+project go first in their lane (``prefer_project``).
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ FINAL = ("done", "failed", "cancelled")
 
 
 class Cancelled(Exception):
-    """Wird aus ``Task.check_cancel()`` geworfen, wenn der Auftrag abgebrochen werden soll."""
+    """Raised from ``Task.check_cancel()`` when the job is to be cancelled."""
 
 
 def _iso(t: float | None) -> str | None:
@@ -38,10 +38,10 @@ def _iso(t: float | None) -> str | None:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
 
 
-# ---------------------------------------------------------------- Ereignisse
+# ---------------------------------------------------------------- events
 
 class EventHub:
-    """Verteilt Ereignisse an Abonnenten; die letzten ``keep`` werden für Wiederverbindungen aufgehoben."""
+    """Distributes events to subscribers; the last ``keep`` are kept for reconnects."""
 
     def __init__(self, keep: int = 500):
         self._cond = threading.Condition()
@@ -61,14 +61,14 @@ class EventHub:
             return self._seq
 
     def since(self, last_id: int) -> tuple[list[tuple[int, str, dict]], bool]:
-        """Ereignisse nach ``last_id`` → (Ereignisse, lückenlos?). Nicht lückenlos = Stand neu laden."""
+        """Events after ``last_id`` → (events, complete?). Not complete = reload the state."""
         with self._cond:
             items = [e for e in self._buf if e[0] > last_id]
             complete = last_id >= self._seq or (bool(self._buf) and self._buf[0][0] <= last_id + 1)
             return items, complete
 
     def wait(self, last_id: int, timeout: float) -> tuple[list[tuple[int, str, dict]], bool]:
-        """Wie ``since``, wartet aber höchstens ``timeout`` Sekunden auf das nächste Ereignis."""
+        """Like ``since``, but waits at most ``timeout`` seconds for the next event."""
         with self._cond:
             if self._seq <= last_id:
                 self._cond.wait(timeout)
@@ -76,16 +76,16 @@ class EventHub:
 
 
 def sse_format(seq: int, kind: str, data: str) -> bytes:
-    """Ein Ereignis im Server-Sent-Events-Format (``data`` ist bereits JSON)."""
+    """An event in server-sent events format (``data`` is already JSON)."""
     lines = ["id: %d" % seq, "event: %s" % kind]
     lines += ["data: " + part for part in data.split("\n")]
     return ("\n".join(lines) + "\n\n").encode("utf-8")
 
 
-# ---------------------------------------------------------------- Aufträge
+# ---------------------------------------------------------------- jobs
 
 class Task:
-    """Ein Auftrag. Die Arbeitsfunktion bekommt ihn als einziges Argument und meldet darüber Fortschritt."""
+    """A job. The work function receives it as its only argument and reports progress through it."""
 
     _ids = itertools.count(1)
 
@@ -99,11 +99,11 @@ class Task:
         self.kind, self.title, self.fn = kind, title, fn
         self.lane, self.project_id, self.key, self.origin = lane, project_id, key, origin
         self.state = "queued"
-        self.step = ""                  # was gerade passiert, in Klartext
+        self.step = ""                  # what is happening right now, in plain text
         self.done = 0
         self.total = 0
         self.message = ""
-        self.detail: dict = {}          # Zusatzinfos für die Anzeige (z. B. WBPP-Schritte beim Stacken)
+        self.detail: dict = {}          # extra info for the display (e.g. WBPP steps while stacking)
         self.eta_s: int | None = None
         self.result: Any = None
         self.error = ""
@@ -111,15 +111,15 @@ class Task:
         self.started: float | None = None
         self.finished: float | None = None
         self.cancel_event = threading.Event()
-        self._rate: float | None = None     # geglättete Einheiten je Sekunde im aktuellen Schritt
+        self._rate: float | None = None     # smoothed units per second in the current step
         self._step_t = 0.0
         self._step_done = 0
         self._last_pub = 0.0
 
-    # ------------------------------------------------------------ für die Arbeitsfunktion
+    # ------------------------------------------------------------ for the work function
     def progress(self, step: str | None = None, done: int | None = None, total: int | None = None,
                  message: str | None = None, detail: dict | None = None) -> None:
-        """Fortschritt melden. Ein neuer ``step`` setzt Zähler und Restzeit-Schätzung zurück."""
+        """Report progress. A new ``step`` resets the counter and the remaining time estimate."""
         now = time.monotonic()
         if step is not None and step != self.step:
             self.step, self.done, self.total = step, 0, 0
@@ -134,7 +134,7 @@ class Task:
             self.message = message
         if detail is not None:
             self.detail = dict(self.detail, **detail)
-        # Höchstens etwa 5 Meldungen je Sekunde; Schrittwechsel und Ende immer sofort.
+        # at most about 5 messages per second; step changes and the end always immediately.
         if step is not None or self.done >= self.total or now - self._last_pub >= 0.2:
             self._last_pub = now
             self._m._publish(self)
@@ -160,7 +160,7 @@ class Task:
     def cancelled(self) -> bool:
         return self.cancel_event.is_set()
 
-    # ------------------------------------------------------------ Darstellung
+    # ------------------------------------------------------------ display
     def as_dict(self) -> dict:
         return dict(id=self.id, kind=self.kind, title=self.title, lane=self.lane, project_id=self.project_id,
                     key=self.key, origin=self.origin, state=self.state, step=self.step, done=self.done,
@@ -169,7 +169,7 @@ class Task:
 
 
 class TaskManager:
-    """Verwaltet die Spuren und ihre Arbeiter-Threads."""
+    """Manages the lanes and their worker threads."""
 
     def __init__(self, hub: EventHub | None = None, keep_finished: int = 50):
         self.hub = hub or EventHub()
@@ -184,10 +184,10 @@ class TaskManager:
         for t in self._threads:
             t.start()
 
-    # ------------------------------------------------------------ Einreihen
+    # ------------------------------------------------------------ queueing
     def submit(self, kind: str, title: str, fn: Callable[[Task], Any], **kw) -> Task:
-        """Auftrag einreihen. Gibt es schon einen wartenden oder laufenden mit gleichem ``key``, wird
-        dieser zurückgegeben und nichts Neues eingereiht."""
+        """Queue a job. If there is already a waiting or running one with the same ``key``,
+        that one is returned and nothing new is queued."""
         with self._lock:
             key = kw.get("key")
             if key:
@@ -201,7 +201,7 @@ class TaskManager:
         return task
 
     def prefer_project(self, project_id: int | None) -> None:
-        """Wartende Aufträge dieses Projekts zuerst ausführen (das gerade geöffnete Projekt)."""
+        """Run waiting jobs of this project first (the currently open project)."""
         with self._lock:
             self._preferred = project_id
 
@@ -215,10 +215,10 @@ class TaskManager:
                 self._queues[task.lane].remove(task)
                 self._finish(task, "cancelled")
                 return task
-        self._publish(task)            # läuft: die Arbeitsfunktion beendet sich beim nächsten check_cancel
+        self._publish(task)            # running: the work function ends at the next check_cancel
         return task
 
-    # ------------------------------------------------------------ Abfragen
+    # ------------------------------------------------------------ queries
     def _all_active(self) -> list[Task]:
         out = [t for t in self._running.values() if t is not None]
         for q in self._queues.values():
@@ -241,7 +241,7 @@ class TaskManager:
         return [t for t in tasks if project_id is None or t.project_id == project_id]
 
     def snapshot(self) -> dict:
-        """Gesamter Stand für einen neu verbundenen Client, mit Ereignisnummer zum Weiterlesen."""
+        """Full state for a newly connected client, with the event number to continue reading from."""
         with self._lock:
             last = self.hub.last_id
             return dict(last_event=last,
@@ -250,7 +250,7 @@ class TaskManager:
                         finished=[t.as_dict() for t in reversed(self._finished)])
 
     def wait_idle(self, timeout: float = 10.0) -> bool:
-        """Warten, bis alle Spuren leer sind (für Tests und CLI)."""
+        """Wait until all lanes are empty (for tests and CLI)."""
         end = time.monotonic() + timeout
         with self._lock:
             while self._all_active():
@@ -312,7 +312,7 @@ class TaskManager:
                     state = "cancelled"
             except Cancelled:
                 state = "cancelled"
-            except Exception as e:  # noqa: BLE001 – jeder Fehler landet sichtbar im Auftrag
+            except Exception as e:  # noqa: BLE001 – every error ends up visibly in the job
                 state = "failed"
                 task.error = "%s: %s" % (type(e).__name__, e) if str(e) else type(e).__name__
                 task.message = traceback.format_exc(limit=8)

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -156,48 +156,48 @@ pre{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;p
 <div class="wrap">
   <header>
     <div>
-      <div class="sub" id="eyebrow">Rohdaten-Report</div>
+      <div class="sub" id="eyebrow">Raw data report</div>
       <h1 id="title"></h1>
       <div class="sub" id="meta"></div>
     </div>
-    <button class="theme" id="themeBtn" type="button">Hell/Dunkel</button>
+    <button class="theme" id="themeBtn" type="button">Light/dark</button>
   </header>
 
   <div class="grid kpis" id="kpis"></div>
 
   <div class="card section" id="diagCard" style="margin:0 0 16px">
     <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
-      <h2>Rig-Diagnose</h2><div id="diagSum" class="legend" style="margin:0"></div>
+      <h2>Rig diagnosis</h2><div id="diagSum" class="legend" style="margin:0"></div>
     </div>
     <div class="diaglist" id="diagList"></div>
     <div class="grid diagviz section">
-      <div><div class="sub">Sternform im Bildfeld <span class="muted">(Ellipse = Form ×3 überzeichnet, % = Größe zur Mitte)</span></div><div id="fieldMaps" class="fieldmaps"></div></div>
-      <div><div class="sub">HFR (NINA) pro Frame · senkrechte Linie = Autofokus</div><div class="chartbox" style="height:190px"><canvas id="cHfr"></canvas></div>
-           <div class="sub" style="margin-top:12px">Versatz zum vorherigen Frame (Dithering, px)</div><div class="chartbox" style="height:150px"><canvas id="cDither"></canvas></div></div>
+      <div><div class="sub">Star shape across the field <span class="muted">(ellipse = shape exaggerated ×3, % = size relative to the centre)</span></div><div id="fieldMaps" class="fieldmaps"></div></div>
+      <div><div class="sub">HFR (NINA) per frame · vertical line = autofocus</div><div class="chartbox" style="height:190px"><canvas id="cHfr"></canvas></div>
+           <div class="sub" style="margin-top:12px">Offset from the previous frame (dithering, px)</div><div class="chartbox" style="height:150px"><canvas id="cDither"></canvas></div></div>
     </div>
-    <div class="section"><div class="sub" style="margin-bottom:6px">Vor und nach dem Meridian Flip</div><div class="scroll" style="max-height:none"><table id="tPier" style="max-width:560px"></table></div></div>
+    <div class="section"><div class="sub" style="margin-bottom:6px">Before and after the meridian flip</div><div class="scroll" style="max-height:none"><table id="tPier" style="max-width:560px"></table></div></div>
   </div>
 
   <div class="grid two">
-    <div class="card"><h2>Empfehlungen</h2><ul class="rec" id="rec"></ul></div>
-    <div class="card"><h2>Kalibrierung</h2><div class="checks" id="checks"></div></div>
+    <div class="card"><h2>Recommendations</h2><ul class="rec" id="rec"></ul></div>
+    <div class="card"><h2>Calibration</h2><div class="checks" id="checks"></div></div>
   </div>
 
   <div class="card section" id="planCard">
-    <h2>Stacking-Plan <span class="muted" style="font-weight:400">· PixInsight WBPP</span></h2>
+    <h2>Stacking plan <span class="muted" style="font-weight:400">· PixInsight WBPP</span></h2>
     <div class="grid plan">
       <div>
         <div class="scroll" style="max-height:none"><table id="tSettings"></table></div>
       </div>
       <div class="planside">
-        <div class="sub" style="margin-bottom:6px">Speicher auf G:</div>
+        <div class="sub" style="margin-bottom:6px">Disk space</div>
         <div class="meter"><div class="fill" id="mFill"></div></div>
         <div class="meterlbl"><span id="mNeed"></span><span id="mFree"></span></div>
         <div id="mStatus" style="margin:8px 0 16px"></div>
-        <div class="sub" style="margin-bottom:6px">Läufe</div>
+        <div class="sub" style="margin-bottom:6px">Runs</div>
         <div id="runs" class="checks"></div>
-        <details class="section"><summary>Auftrag (JSON) anzeigen</summary>
-          <div style="position:relative"><button class="theme copy" type="button" id="copyJob">Kopieren</button><pre id="jobJson"></pre></div>
+        <details class="section"><summary>Show job (JSON)</summary>
+          <div style="position:relative"><button class="theme copy" type="button" id="copyJob">Copy</button><pre id="jobJson"></pre></div>
         </details>
       </div>
     </div>
@@ -205,42 +205,42 @@ pre{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;p
 
   <div class="grid two section">
     <div class="card">
-      <h2>Belichtung pro Nacht</h2>
+      <h2>Exposure per night</h2>
       <div class="legend" id="lg1"></div>
       <div class="chartbox"><canvas id="cNights"></canvas></div>
     </div>
     <div class="card">
-      <h2>Effektiver Beitrag pro Nacht <span class="muted" style="font-weight:400">(Stunden gewichtet nach Rauschen)</span></h2>
+      <h2>Effective contribution per night <span class="muted" style="font-weight:400">(hours weighted by noise)</span></h2>
       <div class="legend" id="lg2"></div>
       <div class="chartbox"><canvas id="cEff"></canvas></div>
     </div>
   </div>
 
   <div class="card section">
-    <h2>Qualität pro Frame</h2>
+    <h2>Quality per frame</h2>
     <div class="legend" id="lg3"></div>
     <div class="grid two">
-      <div><div class="sub">FWHM (Bogensekunden)</div><div class="chartbox sm"><canvas id="cFwhm"></canvas></div></div>
-      <div><div class="sub">Rauschen (ADU)</div><div class="chartbox sm"><canvas id="cNoise"></canvas></div></div>
-      <div><div class="sub">Sterne erkannt</div><div class="chartbox sm"><canvas id="cStars"></canvas></div></div>
-      <div><div class="sub">Mond beleuchtet (%) · über dem Horizont</div><div class="chartbox sm"><canvas id="cMoon"></canvas></div></div>
+      <div><div class="sub">FWHM (arcseconds)</div><div class="chartbox sm"><canvas id="cFwhm"></canvas></div></div>
+      <div><div class="sub">Noise (ADU)</div><div class="chartbox sm"><canvas id="cNoise"></canvas></div></div>
+      <div><div class="sub">Stars detected</div><div class="chartbox sm"><canvas id="cStars"></canvas></div></div>
+      <div><div class="sub">Moon illuminated (%) · above the horizon</div><div class="chartbox sm"><canvas id="cMoon"></canvas></div></div>
     </div>
   </div>
 
   <div class="card section" id="skyCard">
-    <h2>Himmel &amp; Mond</h2>
+    <h2>Sky &amp; moon</h2>
     <div class="legend" id="lg4"></div>
     <div class="grid sky">
       <div class="domebox">
-        <svg id="dome" viewBox="0 0 400 400" role="img" aria-label="Himmelskarte: Position von Objekt und Mond"></svg>
-        <div class="muted" style="font-size:12px;text-align:center">Blick nach oben · Zenit in der Mitte · Ringe bei 30° und 60° Höhe</div>
+        <svg id="dome" viewBox="0 0 400 400" role="img" aria-label="Sky map: position of object and moon"></svg>
+        <div class="muted" style="font-size:12px;text-align:center">Looking up · zenith in the centre · rings at 30° and 60° altitude</div>
       </div>
       <div class="nightgrid" id="nightGrid"></div>
     </div>
   </div>
 
   <div class="card section">
-    <h2>Nächte</h2>
+    <h2>Nights</h2>
     <div class="scroll"><table id="tNights"></table></div>
   </div>
 
@@ -253,7 +253,7 @@ pre{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;p
     </div>
     <div class="stlegend" id="stLegend"></div>
     <div class="gallery" id="gallery"></div>
-    <details class="section"><summary>Alle Messwerte als Tabelle</summary>
+    <details class="section"><summary>All measurements as a table</summary>
       <div class="scroll section"><table id="tFrames"></table></div>
     </details>
   </div>
@@ -261,25 +261,36 @@ pre{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;p
   <footer id="foot"></footer>
 </div>
 
-<dialog id="dlg"><button class="close" type="button" onclick="dlg.close()">✕</button><div class="imgwrap"><img id="dImg" alt="" onclick="this.classList.toggle('zoom')" title="Klicken: 100 % / einpassen"></div><div class="meta" id="dMeta"></div></dialog>
+<dialog id="dlg"><button class="close" type="button" onclick="dlg.close()">✕</button><div class="imgwrap"><img id="dImg" alt="" onclick="this.classList.toggle('zoom')" title="Click: 100 % / fit"></div><div class="meta" id="dMeta"></div></dialog>
 
+<script>/*__I18N__*/</script>
 <script>
 const D = /*__DATA__*/null;
+const I18N=window.B2_I18N||{lang:'en',strings:{}};
+const LANG=I18N.lang||'en', LOCALE=LANG==='de'?'de-AT':'en-GB';
+// translate English text; {name} placeholders are filled from vars; "OK (report)": the part in brackets only
+// tells translations apart and is dropped in English
+function _t(s,vars){let r=I18N.strings[s];if(r==null)r=s.replace(/ \((report|compass)\)$/,'');return vars?r.replace(/\{(\w+)\}/g,(m,k)=>vars[k]!=null?vars[k]:m):r;}
+(function(){document.documentElement.lang=LANG;if(LANG==='en')return;
+  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
+  while((n=w.nextNode())){const v=n.nodeValue,k=v.trim();if(k&&I18N.strings[k]!=null)n.nodeValue=v.replace(k,I18N.strings[k]);}
+  for(const el of document.querySelectorAll('[title],[aria-label]'))for(const a of ['title','aria-label']){const v=el.getAttribute(a);if(v&&I18N.strings[v]!=null)el.setAttribute(a,I18N.strings[v]);}
+})();
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const SLOTS = ['--s1','--s2','--s3','--s4','--s5'];
 const fcolor = f => css(SLOTS[Math.max(0,D.filters.indexOf(f)) % SLOTS.length]);
-const STATUS = {ok:['OK','b-good'], warn:['Hinweis','b-warning'], suggest:['Automatisch ausgeschlossen','b-serious'], rejected:['Manuell/über Ordner ausgeschlossen','b-muted'], error:['Messung fehlgeschlagen','b-critical']};
+const STATUS = {ok:[_t('OK (report)'),'b-good'], warn:[_t('Hint'),'b-warning'], suggest:[_t('Excluded automatically'),'b-serious'], rejected:[_t('Excluded by hand/by folder'),'b-muted'], error:[_t('Measurement failed'),'b-critical']};
 // unknown statuses from newer analyses must render as text instead of crashing the report
-const st = s => STATUS[s] || [String(s||'unbekannt'),'b-muted'];
+const st = s => STATUS[s] || [String(s||_t('unknown')),'b-muted'];
 const flagTxt = x => x&&typeof x==='object' ? x.text : x;
-const fmt = (v,d=1) => v==null||v===''||isNaN(v) ? '–' : Number(v).toLocaleString('de-AT',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmt = (v,d=1) => v==null||v===''||isNaN(v) ? '–' : Number(v).toLocaleString(LOCALE,{minimumFractionDigits:d,maximumFractionDigits:d});
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // theme toggle (per viewer, optional)
 (function(){
   let t=null; try{t=localStorage.getItem('astro-theme')}catch(e){}
   const q=new URLSearchParams(location.search);
-  if(q.get('theme')) t=q.get('theme');                       // in der App: Theme des Programms
+  if(q.get('theme')) t=q.get('theme');                       // inside the app: the program's theme
   if(q.has('embed')) document.documentElement.classList.add('embedded');
   if(t) document.documentElement.dataset.theme=t;
   window.setTheme=x=>{document.documentElement.dataset.theme=x;drawCharts();drawSky();drawDiag();};
@@ -293,58 +304,57 @@ const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>
 
 // header
 document.getElementById('title').textContent = D.meta.target;
-document.getElementById('meta').textContent = [D.meta.camera, D.meta.scale? D.meta.scale+'"/px':'' , D.meta.first+' bis '+D.meta.last].filter(Boolean).join(' · ');
-document.getElementById('foot').textContent = 'Erzeugt am '+D.meta.generated+' · FWHM aus Sternmomenten (relativ vergleichbar) · Effektive Zeit = Belichtung × (Rauschen der besten Nacht / Rauschen)²';
+document.getElementById('meta').textContent = [D.meta.camera, D.meta.scale? D.meta.scale+'"/px':'' , _t('{a} to {b}',{a:D.meta.first,b:D.meta.last})].filter(Boolean).join(' · ');
+document.getElementById('foot').textContent = _t('Generated on {date} · FWHM from star moments (comparable relative to each other) · effective time = exposure × (noise of the best night / noise)²',{date:D.meta.generated});
 
 // KPIs
 const kp=document.getElementById('kpis');
 D.kpi.forEach(k=>{
-  kp.insertAdjacentHTML('beforeend',`<div class="card kpi"><div class="label"><span class="dot" style="background:${fcolor(k.filter)}"></span>${esc(k.filter)} · verwendbar</div>
+  kp.insertAdjacentHTML('beforeend',`<div class="card kpi"><div class="label"><span class="dot" style="background:${fcolor(k.filter)}"></span>${esc(k.filter)} · ${_t('usable')}</div>
   <div class="value">${fmt(k.used_h)} <small>h</small></div>
-  <div class="foot">${k.n_used} von ${k.n} Frames · ${k.nights} Nächte · effektiv ${fmt(k.eff_h)} h</div></div>`);
+  <div class="foot">${_t('{a} of {b} frames · {n} nights · effective {h} h',{a:k.n_used,b:k.n,n:k.nights,h:fmt(k.eff_h)})}</div></div>`);
 });
 const fr=D.frames.filter(f=>f.status!=='rejected'&&f.fwhm_as);
 const fw=fr.map(f=>f.fwhm_as).sort((a,b)=>a-b);
 const tot=D.kpi.reduce((a,k)=>a+k.total_h,0);
-kp.insertAdjacentHTML('beforeend',`<div class="card kpi"><div class="label">Gesamt aufgenommen</div><div class="value">${fmt(tot)} <small>h</small></div><div class="foot">${D.frames.length} Frames · ${new Set(D.frames.map(f=>f.night)).size} Nächte</div></div>`);
-if(fw.length) kp.insertAdjacentHTML('beforeend',`<div class="card kpi"><div class="label">FWHM Median</div><div class="value">${fmt(fw[Math.floor(fw.length/2)],1)} <small>"</small></div><div class="foot">beste ${fmt(fw[0],1)}" · schlechteste ${fmt(fw[fw.length-1],1)}"</div></div>`);
+kp.insertAdjacentHTML('beforeend',`<div class="card kpi"><div class="label">${_t('Total captured')}</div><div class="value">${fmt(tot)} <small>h</small></div><div class="foot">${_t('{a} frames · {n} nights',{a:D.frames.length,n:new Set(D.frames.map(f=>f.night)).size})}</div></div>`);
+if(fw.length) kp.insertAdjacentHTML('beforeend',`<div class="card kpi"><div class="label">FWHM Median</div><div class="value">${fmt(fw[Math.floor(fw.length/2)],1)} <small>"</small></div><div class="foot">${_t('best {a}" · worst {b}"',{a:fmt(fw[0],1),b:fmt(fw[fw.length-1],1)})}</div></div>`);
 
 // recommendations + checks
 document.getElementById('rec').innerHTML = D.rec.map(r=>`<li>${esc(r)}</li>`).join('');
-const LV={good:'OK',warning:'Achtung',critical:'Fehlt',info:'Info'};
+const LV={good:_t('OK (report)'),warning:_t('Attention'),critical:_t('Missing'),info:_t('Info')};
 document.getElementById('checks').innerHTML = D.checks.map(c=>`<div class="check"><span class="badge b-${c.level}">${LV[c.level]||c.level}</span><div><b>${esc(c.title)}</b><span class="t">${esc(c.text)}</span></div></div>`).join('');
 
 // stacking plan
 (function(){
   const P=D.plan; if(!P){document.getElementById('planCard').remove();return;}
-  document.getElementById('tSettings').innerHTML='<thead><tr><th class="l">Einstellung</th><th class="l">Wert</th><th class="l">Warum</th></tr></thead><tbody>'+
+  document.getElementById('tSettings').innerHTML=`<thead><tr><th class="l">${_t('Setting')}</th><th class="l">${_t('Value')}</th><th class="l">${_t('Why')}</th></tr></thead><tbody>`+
     P.settings.map(([a,b,c])=>`<tr><td class="l">${esc(a)}</td><td>${esc(b)}</td><td>${esc(c)}</td></tr>`).join('')+'</tbody>';
   const free=P.free_gb, need=P.need_gb;
   const pct=free?Math.min(100,need/free*100):100;
   const fill=document.getElementById('mFill'); fill.style.width=pct+'%';
   const lvl=free==null?'warning':need>free?'critical':need>0.8*free?'warning':'good';
   fill.style.background=`var(--${lvl==='good'?'s1':lvl})`;
-  document.getElementById('mNeed').textContent=`benötigt ca. ${fmt(need,0)} GB`;
-  document.getElementById('mFree').textContent=free==null?'frei: unbekannt':`frei ${fmt(free,0)} GB`;
-  const txt={good:'Platz reicht',warning:'Wird knapp',critical:'Zu wenig Platz'}[lvl];
+  document.getElementById('mNeed').textContent=_t('needs about {n} GB',{n:fmt(need,0)});
+  document.getElementById('mFree').textContent=free==null?_t('free: unknown'):_t('{n} GB free',{n:fmt(free,0)});
+  const txt={good:_t('Enough space'),warning:_t('Getting tight'),critical:_t('Not enough space')}[lvl];
   document.getElementById('mStatus').innerHTML=`<span class="badge b-${lvl}">${txt}</span> <span class="muted" style="font-size:12px">${esc(P.peak_note)}</span>`;
   if(P.need_ram_gb){const fr=P.free_ram_gb, rl=fr==null?'warning':P.need_ram_gb>fr?'critical':P.need_ram_gb>0.8*fr?'warning':'good';
-    document.getElementById('mStatus').insertAdjacentHTML('beforeend',`<div style="margin-top:6px"><span class="badge b-${rl}">RAM ${rl==='good'?'ok':rl==='warning'?'knapp':'zu wenig'}</span> <span class="muted" style="font-size:12px">ca. ${fmt(P.need_ram_gb,0)} GB benötigt, ${fr==null?'frei: unbekannt':fmt(fr,0)+' GB frei'}${P.total_ram_gb?' von '+fmt(P.total_ram_gb,0)+' GB':''}</span></div>`);}
-  const MODE={combined:'Farbbild','combined+haoiii':'Farbbild',separated:'Kanäle getrennt'};
+    document.getElementById('mStatus').insertAdjacentHTML('beforeend',`<div style="margin-top:6px"><span class="badge b-${rl}">RAM ${rl==='good'?_t('ok'):rl==='warning'?_t('tight'):_t('too little')}</span> <span class="muted" style="font-size:12px">${_t('about {n} GB needed',{n:fmt(P.need_ram_gb,0)})}, ${fr==null?_t('free: unknown'):_t('{n} GB free',{n:fmt(fr,0)})}${P.total_ram_gb?' / '+fmt(P.total_ram_gb,0)+' GB':''}</span></div>`);}
   document.getElementById('runs').innerHTML=P.runs.map(r=>`<div class="check"><span class="dot" style="background:${fcolor(r.name)};margin-top:5px"></span><div>
-    <b>${esc(r.name)} · ${r.mode==='extract'?'Kanäle '+r.outputs.join(' + '):(r.mode==='mono'?'Mono':'Farbbild')}</b>
-    <span class="t">${r.lightCount} Frames aus ${r.nights.length} Nächten · ~${fmt(r.gb,0)} GB Platz · ~${fmt(r.ram_gb,0)} GB RAM · Referenz: ${r.reference==='auto'?'automatisch':esc(r.reference.replace('master:',''))+'-Master'} · ${r.engine==='pixinsight-pipeline'?'PixInsight-Pipeline':'PixInsight WBPP'}</span><br>
-    <span class="badge ${r.flat_ok?'b-good':'b-warning'}" style="margin-top:4px">${r.flat_ok?'Flats passen':'Flats prüfen'}</span></div></div>`).join('')+
-    (P.suggest_n?`<div class="check"><span class="badge b-serious">Vorher</span><div><span class="t">${P.suggest_n} Frames sind automatisch ausgeschlossen und werden nicht gestackt. In b2stacker lassen sie sich per Klick auf den Frame → „Doch verwenden“ wieder aufnehmen.</span></div></div>`:'');
+    <b>${esc(r.name)} · ${r.mode==='extract'?_t('Channels')+' '+r.outputs.join(' + '):(r.mode==='mono'?'Mono':_t('Colour image'))}</b>
+    <span class="t">${_t('{a} frames from {n} nights',{a:r.lightCount,n:r.nights.length})} · ~${fmt(r.gb,0)} GB ${_t('disk')} · ~${fmt(r.ram_gb,0)} GB RAM · ${_t('Reference')}: ${r.reference==='auto'?_t('automatic'):esc(r.reference.replace('master:',''))+' master'} · ${r.engine==='pixinsight-pipeline'?'PixInsight pipeline':'PixInsight WBPP'}</span><br>
+    <span class="badge ${r.flat_ok?'b-good':'b-warning'}" style="margin-top:4px">${r.flat_ok?_t('Flats match'):_t('Check flats')}</span></div></div>`).join('')+
+    (P.suggest_n?`<div class="check"><span class="badge b-serious">${_t('Before')}</span><div><span class="t">${_t('{n} frames are excluded automatically and will not be stacked. In b2stacker you can include them again by clicking the frame → "Use anyway".',{n:P.suggest_n})}</span></div></div>`:'');
   const js=JSON.stringify(P.job,null,2); document.getElementById('jobJson').textContent=js;
-  document.getElementById('copyJob').onclick=async e=>{try{await navigator.clipboard.writeText(js);e.target.textContent='Kopiert'}catch(x){e.target.textContent='Nicht möglich'}};
+  document.getElementById('copyJob').onclick=async e=>{try{await navigator.clipboard.writeText(js);e.target.textContent=_t('Copied')}catch(x){e.target.textContent=_t('Not possible')}};
 })();
 
 // legends
 const legendHTML = extra => D.filters.map(f=>`<span><span class="dot" style="background:${fcolor(f)}"></span>${esc(f)}</span>`).join('')+(extra||'');
-document.getElementById('lg1').innerHTML = legendHTML(`<span><span class="dot" style="background:var(--neutral)"></span>ausgeschlossen (automatisch oder manuell/über Ordner)</span>`);
+document.getElementById('lg1').innerHTML = legendHTML(`<span><span class="dot" style="background:var(--neutral)"></span>${_t('excluded (automatically or by hand/by folder)')}</span>`);
 document.getElementById('lg2').innerHTML = legendHTML();
-document.getElementById('lg3').innerHTML = legendHTML(`<span><span class="dot" style="border:2px solid var(--text-muted);background:transparent"></span>ausgeschlossen (automatisch oder manuell/über Ordner)</span>`);
+document.getElementById('lg3').innerHTML = legendHTML(`<span><span class="dot" style="border:2px solid var(--text-muted);background:transparent"></span>${_t('excluded (automatically or by hand/by folder)')}</span>`);
 
 // charts
 let charts=[];
@@ -359,14 +369,14 @@ function drawCharts(){
   charts.forEach(c=>c.destroy()); charts=[];
   const labels=D.nights.map(n=>n.night.slice(5).replace('-','.')+' '+n.filter);
   // nights stacked
-  const ds = D.filters.map(f=>({label:f+' verwendet',data:D.nights.map(n=>n.filter===f?+n.used_h.toFixed(2):0),backgroundColor:fcolor(f),borderRadius:4,borderSkipped:'start',stack:'s'}));
-  ds.push({label:'ausgeschlossen',data:D.nights.map(n=>+(n.hours-n.used_h).toFixed(2)),backgroundColor:css('--neutral'),borderRadius:4,stack:'s'});
-  const o1=baseOpts('Stunden'); o1.scales.x.stacked=true; o1.scales.y.stacked=true; o1.datasets={bar:{maxBarThickness:28,borderWidth:{top:2},borderColor:css('--surface-1')}};
+  const ds = D.filters.map(f=>({label:f+' '+_t('used'),data:D.nights.map(n=>n.filter===f?+n.used_h.toFixed(2):0),backgroundColor:fcolor(f),borderRadius:4,borderSkipped:'start',stack:'s'}));
+  ds.push({label:_t('excluded'),data:D.nights.map(n=>+(n.hours-n.used_h).toFixed(2)),backgroundColor:css('--neutral'),borderRadius:4,stack:'s'});
+  const o1=baseOpts(_t('Hours')); o1.scales.x.stacked=true; o1.scales.y.stacked=true; o1.datasets={bar:{maxBarThickness:28,borderWidth:{top:2},borderColor:css('--surface-1')}};
   o1.plugins.tooltip.callbacks={label:c=>c.raw?` ${c.dataset.label}: ${fmt(c.raw,2)} h`:null};
   charts.push(new Chart(document.getElementById('cNights'),{type:'bar',data:{labels,datasets:ds},options:o1}));
   // effective
-  const o2=baseOpts('effektive Stunden');
-  o2.plugins.tooltip.callbacks={label:c=>{const n=D.nights[c.dataIndex];return ` ${fmt(n.eff_h,2)} h effektiv aus ${fmt(n.used_h,2)} h (Qualität ${Math.round(n.quality*100)} %)`}};
+  const o2=baseOpts(_t('effective hours'));
+  o2.plugins.tooltip.callbacks={label:c=>{const n=D.nights[c.dataIndex];return ' '+_t('{a} h effective from {b} h (quality {q} %)',{a:fmt(n.eff_h,2),b:fmt(n.used_h,2),q:Math.round(n.quality*100)})}};
   charts.push(new Chart(document.getElementById('cEff'),{type:'bar',data:{labels,datasets:[{data:D.nights.map(n=>+n.eff_h.toFixed(2)),backgroundColor:D.nights.map(n=>fcolor(n.filter)),borderRadius:4,maxBarThickness:28}]},options:o2}));
   // per-frame small multiples
   const F=D.frames, idx=F.map((f,i)=>i);
@@ -394,7 +404,7 @@ function drawDiag(){
   const G=D.diag, card=document.getElementById('diagCard');
   if(!G){card.remove();return;}
   diagCharts.forEach(c=>c.destroy()); diagCharts=[];
-  const LVL={good:'OK',warning:'Hinweis',critical:'Problem',info:'Info'};
+  const LVL={good:_t('OK (report)'),warning:_t('Hint'),critical:_t('Problem'),info:_t('Info')};
   const cnt=k=>G.checks.filter(c=>c.level===k).length;
   document.getElementById('diagSum').innerHTML=['critical','warning','good','info'].filter(k=>cnt(k)).map(k=>`<span class="badge b-${k}">${cnt(k)} ${LVL[k]}</span>`).join(' ');
   document.getElementById('diagList').innerHTML=G.checks.map(c=>`<div class="check"><span class="badge b-${c.level}">${LVL[c.level]}</span><div><span class="area">${esc(c.area)}</span><b>${esc(c.title)}</b><span class="t">${esc(c.text)}</span></div></div>`).join('');
@@ -410,9 +420,9 @@ function drawDiag(){
       const A=13*Math.max(.6,Math.min(1.6,fw)), B=A*Math.sqrt(1-Math.min(.9,ee*ee));
       const med=[...m.ecc].filter(v=>v!=null).sort((a,b)=>a-b)[4]||e;
       const lv=e>med+0.1?'warning':'good';
-      s+=`<ellipse cx="${cx}" cy="${cy-6}" rx="${A.toFixed(1)}" ry="${B.toFixed(1)}" transform="rotate(${(a||0).toFixed(0)} ${cx} ${cy-6})" fill="${fcolor(f)}" fill-opacity=".85" stroke="var(--${lv})" stroke-width="${lv==='good'?0:2}"><title>${f} · Exzentrizität ${e.toFixed(2)} · Größe ${(fw*100).toFixed(0)} % der Mitte · Winkel ${a}°</title></ellipse>`;
+      s+=`<ellipse cx="${cx}" cy="${cy-6}" rx="${A.toFixed(1)}" ry="${B.toFixed(1)}" transform="rotate(${(a||0).toFixed(0)} ${cx} ${cy-6})" fill="${fcolor(f)}" fill-opacity=".85" stroke="var(--${lv})" stroke-width="${lv==='good'?0:2}"><title>${_t('{f} · eccentricity {e} · size {s} % of the centre · angle {a}°',{f,e:e.toFixed(2),s:(fw*100).toFixed(0),a})}</title></ellipse>`;
       s+=`<text x="${cx}" y="${i*ch+ch-6}" text-anchor="middle">${(fw*100).toFixed(0)} % · e ${e.toFixed(2)}</text>`;}
-    return `<figure><figcaption><span><span class="dot" style="background:${fcolor(f)}"></span> ${esc(f)}</span><span>${m.n} Frames</span></figcaption><svg viewBox="0 0 300 200">${s}</svg></figure>`}).join('');
+    return `<figure><figcaption><span><span class="dot" style="background:${fcolor(f)}"></span> ${esc(f)}</span><span>${_t('{a} frames',{a:m.n})}</span></figcaption><svg viewBox="0 0 300 200">${s}</svg></figure>`}).join('');
   // HFR chart with AF markers
   const P=[];G.focus.forEach(n=>n.pts.forEach(p=>P.push(Object.assign({night:n.night},p))));
   const af=[];P.forEach((p,i)=>{if(i>0&&p.night===P[i-1].night&&p.focpos!==P[i-1].focpos)af.push(i-.5)});
@@ -421,19 +431,19 @@ function drawDiag(){
   const seqX=(arr)=>({type:'linear',min:-1,max:arr.length,grid:{display:false},border:{color:css('--line')},
     ticks:{color:css('--text-muted'),font:{size:10},autoSkip:false,stepSize:1,maxRotation:0,callback:v=>{const i=Math.round(v);if(i<0||i>=arr.length)return'';return(i===0||arr[i].night!==arr[i-1].night)?arr[i].night.slice(5).replace('-','.'):''}}});
   const o=baseOpts('HFR px');o.scales.x=seqX(P);o.interaction={mode:'nearest',intersect:true};
-  o.plugins.tooltip.callbacks={title:c=>{const p=P[c[0].raw.x];return p.night+' · #'+p.frame},label:c=>{const p=P[c.raw.x];return [` HFR ${fmt(p.hfr,2)} px · Fokus ${p.focpos} · ${fmt(p.temp,1)} °C`,` ${st(p.status)[0]}`]}};
+  o.plugins.tooltip.callbacks={title:c=>{const p=P[c[0].raw.x];return p.night+' · #'+p.frame},label:c=>{const p=P[c.raw.x];return [` HFR ${fmt(p.hfr,2)} px · ${_t('focus')} ${p.focpos} · ${fmt(p.temp,1)} °C`,` ${st(p.status)[0]}`]}};
   const ds=D.filters.map(fl=>{const q=P.map((p,i)=>({p,i})).filter(o=>o.p.filter===fl);return {data:q.map(o=>({x:o.i,y:o.p.hfr})),pointRadius:3.5,showLine:false,
     pointBackgroundColor:q.map(o=>['rejected','suggest'].includes(o.p.status)?'transparent':fcolor(fl)),pointBorderColor:fcolor(fl),pointBorderWidth:q.map(o=>['rejected','suggest'].includes(o.p.status)?1.5:0)}});
   diagCharts.push(new Chart(document.getElementById('cHfr'),{type:'scatter',data:{datasets:ds},options:o,plugins:[afPlugin]}));
   // dithering
   const Q=[];G.dither.forEach(n=>n.shifts.forEach(s=>Q.push({night:n.night,s})));
   const od=baseOpts('px');od.scales.x=seqX(Q);od.scales.y.min=0;od.scales.y.max=16;
-  od.plugins.tooltip.callbacks={title:c=>Q[c[0].dataIndex].night,label:c=>` Versatz ${fmt(Q[c.dataIndex].s,1)} px${Q[c.dataIndex].s>16?' (Neuausrichtung/Flip)':''}`};
+  od.plugins.tooltip.callbacks={title:c=>Q[c[0].dataIndex].night,label:c=>` ${_t('offset')} ${fmt(Q[c.dataIndex].s,1)} px${Q[c.dataIndex].s>16?' ('+_t('re-centring/flip')+')':''}`};
   const thr={id:'thr',afterDatasetsDraw(ch){const {ctx,chartArea:a,scales:{y}}=ch;const py=y.getPixelForValue(2);ctx.save();ctx.strokeStyle=css('--text-muted');ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(a.left,py);ctx.lineTo(a.right,py);ctx.stroke();ctx.fillStyle=css('--text-muted');ctx.font='10px system-ui';ctx.fillText('2 px',a.right-26,py-3);ctx.restore();}};
   diagCharts.push(new Chart(document.getElementById('cDither'),{type:'bar',data:{datasets:[{data:Q.map((q,i)=>({x:i,y:Math.min(q.s,16)})),backgroundColor:Q.map(q=>q.s>16?css('--text-muted'):q.s>2?css('--s1'):css('--neutral')),barPercentage:1,categoryPercentage:1}]},options:od,plugins:[thr]}));
   // pier table
-  const pt=document.getElementById('tPier'), PI=G.piers||{}, DE={East:'Ostseite',West:'Westseite'};
-  if(Object.keys(PI).length) pt.innerHTML='<thead><tr><th class="l">Seite</th><th>Frames</th><th>Richtungs-Kohärenz</th><th>Exzentrizität</th><th>HFR</th></tr></thead><tbody>'+
+  const pt=document.getElementById('tPier'), PI=G.piers||{}, DE={East:_t('East side'),West:_t('West side')};
+  if(Object.keys(PI).length) pt.innerHTML=`<thead><tr><th class="l">${_t('Side')}</th><th>${_t('Frames')}</th><th>${_t('Direction coherence')}</th><th>${_t('Eccentricity')}</th><th>HFR</th></tr></thead><tbody>`+
     Object.entries(PI).map(([k,v])=>`<tr><td>${DE[k]||k}</td><td>${v.n}</td><td>${fmt(v.coh,2)}</td><td>${fmt(v.ecc,2)}</td><td>${fmt(v.hfr,2)} px</td></tr>`).join('')+'</tbody>';
   else pt.parentElement.remove();
 }
@@ -446,33 +456,33 @@ function drawSky(){
   if(!S||!S.length){card.remove();return;}
   skyCharts.forEach(c=>c.destroy()); skyCharts=[];
   const moonC=css('--s4');
-  document.getElementById('lg4').innerHTML=legendHTML(`<span><span class="dot" style="background:var(--text-secondary)"></span>Objekt-Höhe</span><span><span class="dot" style="background:${moonC}"></span>Mond (gestrichelt)</span><span><span class="dot" style="background:var(--text-muted);opacity:.35"></span>Dämmerung (heller = heller Himmel)</span>`);
+  document.getElementById('lg4').innerHTML=legendHTML(`<span><span class="dot" style="background:var(--text-secondary)"></span>${_t('Object altitude')}</span><span><span class="dot" style="background:${moonC}"></span>${_t('Moon (dashed)')}</span><span><span class="dot" style="background:var(--text-muted);opacity:.35"></span>${_t('Twilight (lighter = brighter sky)')}</span>`);
   // dome
   const c=200,R=180, P=(alt,az)=>{const r=R*(90-Math.max(alt,0))/90, a=az*Math.PI/180;return [c-r*Math.sin(a), c-r*Math.cos(a)]};
   let svg=`<circle class="horizon" cx="${c}" cy="${c}" r="${R}"/>`+[30,60].map(a=>`<circle class="ring" cx="${c}" cy="${c}" r="${R*(90-a)/90}"/><text x="${c+3}" y="${c-R*(90-a)/90-3}">${a}°</text>`).join('')+
     `<line class="ring" x1="${c-R}" y1="${c}" x2="${c+R}" y2="${c}"/><line class="ring" x1="${c}" y1="${c-R}" x2="${c}" y2="${c+R}"/>`+
-    [['N',0],['O',90],['S',180],['W',270]].map(([t,az])=>{const [x,y]=P(-6,az);return `<text class="card" x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle">${t}</text>`}).join('');
+    [[_t('N (compass)'),0],[_t('E (compass)'),90],[_t('S (compass)'),180],[_t('W (compass)'),270]].map(([t,az])=>{const [x,y]=P(-6,az);return `<text class="card" x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle">${t}</text>`}).join('');
   S.forEach((n,i)=>{
     const fc=fcolor(n.filters[0]);
     const dk=n.x.map((_,k)=>n.sun[k]<-12);
     const pts=(alts,azs)=>{let segs=[],cur=[];alts.forEach((a,k)=>{if(dk[k]&&a>0){cur.push(P(a,azs[k]).map(v=>v.toFixed(1)).join(','))}else if(cur.length){segs.push(cur);cur=[]}});if(cur.length)segs.push(cur);return segs};
-    let g=`<g class="n" data-i="${i}"><title>${n.night} · ${n.filters.join(', ')} · Mond ${n.illum} %</title>`;
+    let g=`<g class="n" data-i="${i}"><title>${n.night} · ${n.filters.join(', ')} · ${_t('Moon')} ${n.illum} %</title>`;
     pts(n.obj,n.objaz).forEach(s=>g+=`<polyline points="${s.join(' ')}" fill="none" stroke="${css('--text-muted')}" stroke-width="1" opacity=".5"/>`);
     if(n.illum>3) pts(n.moon,n.moonaz).forEach(s=>g+=`<polyline points="${s.join(' ')}" fill="none" stroke="${moonC}" stroke-width="2" stroke-dasharray="4 3" opacity="${(0.25+0.75*n.illum/100).toFixed(2)}"/>`);
     n.frames.forEach(f=>{const [x,y]=P(f.alt,f.az);const off=['rejected','suggest'].includes(f.status);
-      g+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="${off?'none':fcolor(f.filter)}" stroke="${off?fcolor(f.filter):css('--surface-2')}" stroke-width="${off?1.5:1}"><title>${n.night} #${f.frame} · ${f.filter} · Höhe ${f.alt}° · Az ${f.az}°\nMond ${f.malt>0?f.malt+'° hoch':'unter dem Horizont'}</title></circle>`});
+      g+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="${off?'none':fcolor(f.filter)}" stroke="${off?fcolor(f.filter):css('--surface-2')}" stroke-width="${off?1.5:1}"><title>${n.night} #${f.frame} · ${f.filter} · ${_t('Altitude')} ${f.alt}° · Az ${f.az}°\n${_t('Moon')} ${f.malt>0?_t('{a}° high',{a:f.malt}):_t('below the horizon')}</title></circle>`});
     const mf=n.frames.filter(f=>f.malt>0);
     if(mf.length&&n.illum>3){const m=mf[Math.floor(mf.length/2)];const [x,y]=P(m.malt,m.maz);
-      g+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(4+6*n.illum/100).toFixed(1)}" fill="${moonC}" fill-opacity="${(0.3+0.7*n.illum/100).toFixed(2)}" stroke="${css('--surface-2')}" stroke-width="2"><title>Mond ${n.night}: ${n.illum} % beleuchtet</title></circle>`;}
+      g+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(4+6*n.illum/100).toFixed(1)}" fill="${moonC}" fill-opacity="${(0.3+0.7*n.illum/100).toFixed(2)}" stroke="${css('--surface-2')}" stroke-width="2"><title>${_t('Moon {night}: {n} % illuminated',{night:n.night,n:n.illum})}</title></circle>`;}
     svg+=g+'</g>';
   });
   const dome=document.getElementById('dome'); dome.innerHTML=svg;
   // mini charts
   const grid=document.getElementById('nightGrid');
-  const tf=new Intl.DateTimeFormat('de-AT',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Vienna'});
+  const tf=new Intl.DateTimeFormat(LOCALE,{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Vienna'});
   const clockAt=(n,v)=>tf.format(new Date(n.t0+(v-12)*3600e3));
   grid.innerHTML=S.map((n,i)=>{const used=n.frames.filter(f=>!['rejected','suggest'].includes(f.status)).length;
-    return `<div class="nmini" data-i="${i}"><div class="h"><b>${n.night.slice(8)}.${n.night.slice(5,7)}. · ${esc(n.filters.join(', '))}</b><span>${used}/${n.frames.length} Frames · Mond ${n.illum} %</span></div><div class="cb"><canvas></canvas></div></div>`}).join('');
+    return `<div class="nmini" data-i="${i}"><div class="h"><b>${n.night.slice(8)}.${n.night.slice(5,7)}. · ${esc(n.filters.join(', '))}</b><span>${used}/${n.frames.length} ${_t('Frames')} · ${_t('Moon')} ${n.illum} %</span></div><div class="cb"><canvas></canvas></div></div>`}).join('');
   // twilight: merge consecutive samples of the same level into one rectangle (no seams)
   const lvl=s=>s>-6?3:s>-12?2:s>-18?1:0;
   const twilight={id:'twilight',beforeDatasetsDraw(ch,_,o){const n=o.n,{ctx,chartArea:a,scales:{x}}=ch;ctx.save();
@@ -502,31 +512,32 @@ drawSky();
 // nights table
 (function(){
   const t=document.getElementById('tNights');
-  t.innerHTML=`<thead><tr><th class="l">Nacht</th><th class="l">Filter</th><th>Frames</th><th>Belichtung</th><th>effektiv</th><th>Note</th><th>FWHM</th><th>Rauschen</th><th>Sterne</th><th>Höhe</th><th>Mond</th><th>Sensor</th></tr></thead><tbody>`+
+  t.innerHTML=`<thead><tr><th class="l">${_t('Night')}</th><th class="l">${_t('Filter')}</th><th>${_t('Frames')}</th><th>${_t('Exposure')}</th><th>${_t('effective')}</th><th>${_t('Grade')}</th><th>FWHM</th><th>${_t('Noise')}</th><th>${_t('Stars')}</th><th>${_t('Altitude')}</th><th>${_t('Moon')}</th><th>${_t('Sensor')}</th></tr></thead><tbody>`+
   D.nights.map(n=>`<tr><td>${n.night}</td><td class="l"><span class="dot" style="background:${fcolor(n.filter)}"></span> ${esc(n.filter)}</td>
    <td>${n.n_used}/${n.n}</td><td>${fmt(n.used_h,2)} h</td><td>${fmt(n.eff_h,2)} h</td>
-   <td><span class="grade g${n.grade}" title="Qualität ${Math.round(n.quality*100)} %">${n.grade}</span></td>
+   <td><span class="grade g${n.grade}" title="${_t('Quality')} ${Math.round(n.quality*100)} %">${n.grade}</span></td>
    <td>${fmt(n.fwhm_as,2)}"</td><td>${fmt(n.noise,1)}</td><td>${fmt(n.nstars,0)}</td><td>${fmt(n.alt[0],0)}–${fmt(n.alt[1],0)}°</td>
-   <td>${n.moon?'<span class="badge b-warning">Mond</span> ':''}${fmt(n.moon_illum,0)} %</td><td>${fmt(n.temp,1)} °C</td></tr>`).join('')+'</tbody>';
+   <td>${n.moon?'<span class="badge b-warning">'+_t('Moon')+'</span> ':''}${fmt(n.moon_illum,0)} %</td><td>${fmt(n.temp,1)} °C</td></tr>`).join('')+'</tbody>';
 })();
 
 // gallery + filters
-let selF='Alle', selS='Alle';
+const ALL=_t('All');
+let selF=ALL, selS=ALL;
 function seg(el,opts,get,set){el.innerHTML=opts.map(o=>`<button type="button" class="${o===get()?'on':''}">${esc(o)}</button>`).join('');
   [...el.children].forEach((b,i)=>b.onclick=()=>{set(opts[i]);seg(el,opts,get,set);renderGallery();});}
-const SOPTS=['Alle',...Object.values(STATUS).map(x=>x[0])];
-seg(document.getElementById('fFilter'),['Alle',...D.filters],()=>selF,v=>selF=v);
+const SOPTS=[ALL,...Object.values(STATUS).map(x=>x[0])];
+seg(document.getElementById('fFilter'),[ALL,...D.filters],()=>selF,v=>selF=v);
 seg(document.getElementById('fStatus'),SOPTS,()=>selS,v=>selS=v);
 document.getElementById('stLegend').innerHTML=[
-  ['ok','wird gestackt.'],['warn','wird gestackt, Messwerte sind aber auffällig.'],
-  ['suggest','b2stacker lässt den Frame wegen schwacher Messwerte beim Stacken tatsächlich weg.'],
-  ['error','für dieses Foto liegen keine Messwerte vor – es wird nicht automatisch verwendet.'],
-  ['rejected','von dir ausgeschlossen oder liegt in einem Ausschluss-Ordner (z. B. _rejected) – wird nicht gestackt.']]
+  ['ok',_t('will be stacked.')],['warn',_t('will be stacked, but the measurements are conspicuous.')],
+  ['suggest',_t('b2stacker really leaves the frame out when stacking because of weak measurements.')],
+  ['error',_t('there are no measurements for this frame – it is not used automatically.')],
+  ['rejected',_t('excluded by you or lies in an exclusion folder (e.g. _rejected) – will not be stacked.')]]
   .map(([k,t])=>`<div><span class="badge ${st(k)[1]}">${st(k)[0]}</span>${esc(t)}</div>`).join('')+
-  `<div class="muted">Wieder aufnehmen: im Reiter Frames das Häkchen setzen oder hier „Doch verwenden“ – die Auswahl gilt sofort für Plan und Bericht. „Automatik“ setzt die eigene Wahl zurück.</div>`;
+  `<div class="muted">${_t('To include again: tick the frame in the Frames tab or use "Use anyway" here – the choice applies immediately to plan and report. "Automatic" resets your own choice.')}</div>`;
 function renderGallery(){
-  const list=D.frames.map((f,i)=>({f,i})).filter(({f})=>(selF==='Alle'||f.filter===selF)&&(selS==='Alle'||st(f.status)[0]===selS));
-  document.getElementById('fCount').textContent=list.length+' Frames';
+  const list=D.frames.map((f,i)=>({f,i})).filter(({f})=>(selF===ALL||f.filter===selF)&&(selS===ALL||st(f.status)[0]===selS));
+  document.getElementById('fCount').textContent=_t('{a} frames',{a:list.length});
   document.getElementById('gallery').innerHTML=list.map(({f,i})=>`<div class="tile ${esc(f.status)}" data-i="${i}" title="${esc((f.flags||[]).map(flagTxt).join(', '))}">
     <span class="badge st ${st(f.status)[1]}">${st(f.status)[0]}</span><img loading="lazy" src="${f.img}" alt="">
     <div class="cap"><span>${f.night.slice(5).replace('-','.')} · #${f.frame}</span><span>${fmt(f.fwhm_as,1)}" · ${f.nstars}★</span></div></div>`).join('');
@@ -535,27 +546,27 @@ function renderGallery(){
 renderGallery();
 const dlg=document.getElementById('dlg');
 function openFrame(i){
-  if(APP&&APP.showFrame){                       // in der App: große Ansicht im Programmfenster (mit Blättern)
+  if(APP&&APP.showFrame){                       // inside the app: large view in the program window (with paging)
     APP.showFrame(D.frames,i,(j,v)=>{const f=D.frames[j];f.override=v;f.status=v==='out'?'rejected':v==='in'?(f.auto_status==='warn'?'warn':'ok'):f.auto_status;renderGallery();});
     return;
   }
   const f=D.frames[i];
   const im=document.getElementById('dImg');
   im.src=f.img; im.classList.remove('zoom');
-  if(APP&&APP.previewUrl){                      // in der App: Rohbild in hoher Auflösung nachladen
+  if(APP&&APP.previewUrl){                      // inside the app: load the raw frame in high resolution
     const hi=new Image(); hi.onload=()=>{if(document.getElementById('dlg').open&&im.dataset.i==String(i))im.src=hi.src};
     im.dataset.i=String(i); hi.src=APP.previewUrl(f.path);
   }
-  const m=[['Datei',f.file],['Nacht',f.night],['Filter',f.filter],['Status',st(f.status)[0]],['FWHM',fmt(f.fwhm_as,2)+'"'],['Exzentrizität',fmt(f.ecc,2)],
-    ['Sterne',f.nstars],['Hintergrund',fmt(f.bg,0)+' ADU'],['Rauschen',fmt(f.noise,1)+' ADU'],['Gewicht',fmt(f.weight,2)],['Höhe',fmt(f.alt,0)+'°'],
-    ['Mond',fmt(f.moon_illum,0)+' % · '+fmt(f.moon_alt,0)+'°'],['Sensor',fmt(f.temp,1)+' °C'],['Hinweise',(f.flags||[]).map(flagTxt).join(', ')||'–']];
+  const m=[[_t('File'),f.file],[_t('Night'),f.night],[_t('Filter'),f.filter],[_t('Status'),st(f.status)[0]],['FWHM',fmt(f.fwhm_as,2)+'"'],[_t('Eccentricity'),fmt(f.ecc,2)],
+    [_t('Stars'),f.nstars],[_t('Background'),fmt(f.bg,0)+' ADU'],[_t('Noise'),fmt(f.noise,1)+' ADU'],[_t('Weight'),fmt(f.weight,2)],[_t('Altitude'),fmt(f.alt,0)+'°'],
+    [_t('Moon'),fmt(f.moon_illum,0)+' % · '+fmt(f.moon_alt,0)+'°'],[_t('Sensor'),fmt(f.temp,1)+' °C'],[_t('Notes'),(f.flags||[]).map(flagTxt).join(', ')||'–']];
   document.getElementById('dMeta').innerHTML=appButtons(i)+m.map(([k,v])=>`<div><span>${k}</span>${esc(v)}</div>`).join('');
   dlg.showModal();
 }
 
-// In der App (iframe): Frames per Klick aufnehmen/ausschließen
+// inside the app (iframe): include/exclude frames with a click
 const APP=(()=>{try{return window.parent!==window&&window.parent.astrostack?window.parent.astrostack:null}catch(e){return null}})();
-// in der App: Höhe an das Programm melden (eine Bildlaufleiste statt zwei)
+// inside the app: report the height to the program (one scroll bar instead of two)
 if(APP&&APP.resize&&document.documentElement.classList.contains('embedded')){
   const send=()=>APP.resize(document.documentElement.scrollHeight);
   new ResizeObserver(send).observe(document.body); window.addEventListener('load',send); send();
@@ -563,8 +574,8 @@ if(APP&&APP.resize&&document.documentElement.classList.contains('embedded')){
 function appButtons(i){
   if(!APP)return '';
   const f=D.frames[i], off=['rejected','suggest'].includes(f.status);
-  let b=`<button type="button" class="appbtn" onclick="setOv(${i},'${off?'in':'out'}')">${off?'Doch verwenden':'Ausschließen'}</button>`;
-  if(f.override)b+=`<button type="button" class="appbtn ghost" onclick="setOv(${i},null)">Automatik</button>`;
+  let b=`<button type="button" class="appbtn" onclick="setOv(${i},'${off?'in':'out'}')">${off?_t('Use anyway'):_t('Exclude')}</button>`;
+  if(f.override)b+=`<button type="button" class="appbtn ghost" onclick="setOv(${i},null)">${_t('Automatic')}</button>`;
   return `<div class="appbar">${b}</div>`;
 }
 function setOv(i,v){
@@ -574,7 +585,7 @@ function setOv(i,v){
 }
 
 function frameTip(f){
-  return [` FWHM ${fmt(f.fwhm_as,2)}"  Rauschen ${fmt(f.noise,1)}  Sterne ${f.nstars??'–'}`,` Mond ${fmt(f.moon_illum,0)} % (${fmt(f.moon_alt,0)}°)  Status: ${st(f.status)[0]}`]
+  return [` FWHM ${fmt(f.fwhm_as,2)}"  ${_t('Noise')} ${fmt(f.noise,1)}  ${_t('Stars')} ${f.nstars??'–'}`,` ${_t('Moon')} ${fmt(f.moon_illum,0)} % (${fmt(f.moon_alt,0)}°)  ${_t('Status')}: ${st(f.status)[0]}`]
     .concat((f.flags||[]).map(x=>' · '+flagTxt(x)));
 }
 function frameRowHtml(f,cols){
@@ -583,7 +594,7 @@ function frameRowHtml(f,cols){
 }
 // frames table (sortable)
 (function(){
-  const cols=[['night','Nacht'],['filter','Filter'],['frame','#'],['status','Status'],['fwhm_as','FWHM "'],['ecc','Exz.'],['nstars','Sterne'],['bg','Hintergrund'],['noise','Rauschen'],['weight','Gewicht'],['alt','Höhe'],['moon_illum','Mond %'],['temp','Sensor °C']];
+  const cols=[['night',_t('Night')],['filter',_t('Filter')],['frame','#'],['status',_t('Status')],['fwhm_as','FWHM "'],['ecc',_t('Ecc.')],['nstars',_t('Stars')],['bg',_t('Background')],['noise',_t('Noise')],['weight',_t('Weight')],['alt',_t('Altitude')],['moon_illum',_t('Moon')+' %'],['temp',_t('Sensor')+' °C']];
   const t=document.getElementById('tFrames'); let key='t', dir=1;
   function render(){
     const rows=[...D.frames].sort((a,b)=>{const x=a[key],y=b[key];return (x>y?1:x<y?-1:0)*dir});

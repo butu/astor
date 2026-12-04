@@ -1,4 +1,4 @@
-"""Stacking-Engine mit simuliertem PixInsight (prüft Befehl, Kalibrier-Korrektur, Aufteilen, Aufräumen)."""
+"""Stacking engine with simulated PixInsight (checks command, calibration correction, splitting, cleanup)."""
 import os
 
 
@@ -93,7 +93,7 @@ SA_FRAME = """[2026-11-01 17:51:01] * Loading target file: G:/w/debayered/Light_
 
 
 class FakePIBadReg(FakePI):
-    """Erster Lauf: L_0002 falsch registriert (wie NGC 1999). Wiederholung: Cache, keine Registrierung im Protokoll."""
+    """First run: L_0002 registered wrongly (as with NGC 1999). Retry: cache, no registration in the log."""
 
     def start(self, script, items):
         cmd = super().start(script, items)
@@ -112,23 +112,23 @@ def test_registration_parser_on_wbpp_log():
     frames = "".join(SA_FRAME % ("F_%d" % i, 900, 0.6, 0.9, 1.0) for i in range(3)) + SA_FRAME % ("F_9", 35, 0.096, 0.416, 0.999)
     regs = wbpplog.registrations(SA_BLOCK % frames)
     assert len(regs) == 4 and regs[0]["matches"] == 900 and regs[0]["scale"] == 1.0
-    assert wbpplog.judge(regs) == []                         # niedrige, aber plausible Qualität ist kein Fehler
+    assert wbpplog.judge(regs) == []                         # low but plausible quality is not an error
     assert wbpplog.stem("G:/x/3.23_NGC 1999_600.00sec_-9.90c_0034_c_d_r.xisf") == "3.23_NGC 1999_600.00sec_-9.90c_0034"
 
 
 class FakePILocked(FakePI):
-    """Erster Lauf: Bilder der Ostseite liegen „perfekt“ auf der Referenz (an Hotpixeln ausgerichtet)."""
+    """First run: frames of the east side lie "perfectly" on the reference (registered on hot pixels)."""
     attempts = 0
 
     def start(self, script, items):
         cmd = super().start(script, items)
         out = dict(i.split("=", 1) for i in items if i.startswith("outputDirectory="))["outputDirectory"]
         os.makedirs(os.path.join(out, "logs"), exist_ok=True)
-        k = FakePILocked.attempts               # jeder Versuch hat einen eigenen, leeren Ausgabeordner
+        k = FakePILocked.attempts               # every attempt has its own empty output folder
         FakePILocked.attempts += 1
         ref = "[2026-11-01 17:49:55] Reference image: G:/w/debayered/L_0000_c_d.xisf\n"
         frames = "".join(SA_FRAME % ("L_%04d" % i, 900, 0.6, 0.9, 1.0) for i in range(4))
-        if k:   # zweiter Versuch: echte Verschiebung/Drehung
+        if k:   # second attempt: real shift/rotation
             frames = frames.replace("rotation      :     -0.36 deg", "rotation      :   +179.80 deg")
         open(os.path.join(out, "logs", "run%d.log" % k), "w").write(cc_text(items) + SA_BLOCK % (ref + frames))
         return cmd
@@ -156,6 +156,6 @@ def test_hotpixels_removed_stars_kept():
     hot_px = np.zeros_like(mask)
     for y, x in hot:
         hot_px[y, x] = True
-    assert (mask & star_px & ~hot_px).sum() <= 3          # Sterne bleiben unangetastet
+    assert (mask & star_px & ~hot_px).sum() <= 3          # stars stay untouched
 
 

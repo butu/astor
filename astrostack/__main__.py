@@ -1,6 +1,6 @@
-"""Einstiegspunkt für `python -m astrostack` und die fertige AstroStack.exe.
+"""Entry point for `python -m astrostack` and the packaged exe.
 
-Ohne Argumente (Doppelklick) startet die Oberfläche.
+Without arguments (double click) the user interface starts.
 """
 import multiprocessing
 import os
@@ -9,8 +9,8 @@ from .i18n import tr
 
 
 def _attach_std_streams():
-    """Die exe hat kein Konsolenfenster. Für die Kommandozeile (z. B. KI-Agenten) Ausgaben trotzdem liefern:
-    an eine Umleitung/Pipe des Aufrufers schreiben oder an dessen Konsole andocken."""
+    """The exe has no console window. Still deliver output for the command line (e.g. AI agents):
+    write to the caller's redirection/pipe or attach to its console."""
     if sys.platform != "win32" or not getattr(sys, "frozen", False):
         return
     import ctypes
@@ -18,7 +18,7 @@ def _attach_std_streams():
     import msvcrt
     k32 = ctypes.windll.kernel32
     attached = False
-    if sys.stdin is None:                     # MCP-Server (b2stacker.exe mcp) liest Anfragen von stdin
+    if sys.stdin is None:                     # MCP server (b2stacker.exe mcp) reads requests from stdin
         h = k32.GetStdHandle(-10)
         if h not in (0, -1, None) and k32.GetFileType(h) in (1, 3):
             try:
@@ -31,7 +31,7 @@ def _attach_std_streams():
             continue
         h = k32.GetStdHandle(std)
         stream = None
-        if h not in (0, -1, None) and k32.GetFileType(h) in (1, 3):      # Datei oder Pipe
+        if h not in (0, -1, None) and k32.GetFileType(h) in (1, 3):      # file or pipe
             try:
                 fd = msvcrt.open_osfhandle(h, 0)
                 stream = io.TextIOWrapper(os.fdopen(fd, "wb", buffering=0), encoding="utf-8", errors="replace",
@@ -40,7 +40,7 @@ def _attach_std_streams():
                 stream = None
         if stream is None:
             if not attached:
-                attached = bool(k32.AttachConsole(-1))                     # Konsole des Aufrufers
+                attached = bool(k32.AttachConsole(-1))                     # console of the caller
             if attached:
                 try:
                     stream = open("CONOUT$", "w", encoding="utf-8", errors="replace", buffering=1)
@@ -51,10 +51,10 @@ def _attach_std_streams():
 
 
 def run():
-    multiprocessing.freeze_support()          # nötig für die Vermessung in Unterprozessen (exe)
+    multiprocessing.freeze_support()          # needed for measuring in subprocesses (exe)
     if len(sys.argv) >= 2:
         _attach_std_streams()
-    for stream in (sys.stdout, sys.stderr):   # umgeleitete Ausgabe unter Windows (cp1252): nie an Sonderzeichen abstürzen
+    for stream in (sys.stdout, sys.stderr):   # redirected output on Windows (cp1252): never crash on special characters
         try:
             stream.reconfigure(errors="replace")
         except Exception:  # noqa: BLE001
@@ -73,7 +73,7 @@ def run():
         return
     if len(sys.argv) >= 2 and sys.argv[1] == "_selftest":
         sys.exit(selftest())
-    if len(sys.argv) == 1 or sys.argv[1:] == ["app"]:      # Doppelklick → eigenes Programmfenster
+    if len(sys.argv) == 1 or sys.argv[1:] == ["app"]:      # double click → own program window
         from .web import window
         window.run()
         return
@@ -96,7 +96,7 @@ def _webview2_version():
 
 
 def selftest() -> int:
-    """Prüft die fertige exe: Ressourcen, Bibliotheken, Mond-Berechnung, Ordner-Dialog-Modul."""
+    """Checks the packaged exe: resources, libraries, moon calculation, folder dialog module."""
     import os
     ok = True
 

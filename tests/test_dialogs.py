@@ -1,4 +1,4 @@
-"""Ordner-Dialog: nativer Linux-Weg (zenity/kdialog) vor dem Tk-Hilfsprozess."""
+"""Folder dialog: native Linux route (zenity/kdialog) before the Tk helper process."""
 import os
 import subprocess
 

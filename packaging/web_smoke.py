@@ -1,6 +1,6 @@
-"""Prüft die fertige exe mit der neuen Oberfläche: Server ohne Fenster starten, Projekt mit Testdaten anlegen,
-auf das automatische Einlesen warten, Frames und MCP abfragen, sauber beenden.
-Aufruf: python packaging/web_smoke.py dist/b2stacker.exe <ordner-mit-testdaten>"""
+"""Checks the packaged exe with the user interface: start the server without a window, create a project with test data,
+wait for the automatic import, query frames and MCP, shut down cleanly.
+Usage: python packaging/web_smoke.py dist/b2stacker.exe <folder-with-test-data>"""
 import json
 import subprocess
 import sys

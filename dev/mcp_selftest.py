@@ -1,14 +1,15 @@
-"""Selbsttest mit echtem PixInsight über den ganzen Weg, den Claude nimmt: MCP-Server → App → PixInsight/WBPP.
+"""Self-test with the real PixInsight along the whole path Claude takes: MCP server → app → PixInsight/WBPP.
 
-Startet den MCP-Server (Quellcode oder fertige exe) mit eigenem Port, eigenen Einstellungen und eigenem
-Arbeitsverzeichnis – absichtlich aus ``C:\\Windows\\System32`` wie unter der Claude-Desktop-App. Der MCP-Server
-startet die App selbst (B2_AUTOSTART), der Selbsttest läuft, danach wird die App wieder beendet (wenn dieses Skript
-sie gestartet hat). Das installierte Release und seine Daten bleiben unberührt.
+Starts the MCP server (source or packaged exe) with its own port, its own settings and its own
+working directory – deliberately from ``C:\\Windows\\System32`` as under the Claude desktop app. The MCP server
+starts the app itself (B2_AUTOSTART), the self-test runs, then the app is shut down again (if this script
+started it). The installed release and its data stay untouched.
 
-    .venv\\Scripts\\python dev\\mcp_selftest.py                                   # Quellcode, Port 18777
+    .venv\\Scripts\\python dev\\mcp_selftest.py                                   # source, port 18777
     .venv\\Scripts\\python dev\\mcp_selftest.py --exe dist\\b2stacker.exe --port 18776
 
-Exit-Code 0 = alles grün.
+Exit code 0 = all green.
+
 """
 from __future__ import annotations
 
@@ -36,7 +37,7 @@ def _quit(url: str) -> None:
                                  headers={"X-Astrostack": "1", "Content-Type": "application/json"})
     try:
         urllib.request.urlopen(req, timeout=10).read()
-    except Exception:  # noqa: BLE001 – Server beendet sich evtl. vor der Antwort
+    except Exception:  # noqa: BLE001 – the server may exit before answering
         pass
     for _ in range(40):
         if not _ping(url):
@@ -102,7 +103,7 @@ def main() -> int:
     settings = os.path.join(sdir, "settings-test-%d.json" % a.port)
     os.makedirs(sdir, exist_ok=True)
     os.makedirs(workdir, exist_ok=True)
-    with open(settings, "w", encoding="utf-8") as fh:            # jedes Mal frisch: nur Arbeitsverzeichnis gesetzt
+    with open(settings, "w", encoding="utf-8") as fh:            # fresh every time: only the working directory is set
         json.dump({"workdir": workdir, "open_results": False}, fh)
 
     env = {k: v for k, v in os.environ.items() if not k.startswith("B2_") and k != "ASTROSTACK_SETTINGS"}

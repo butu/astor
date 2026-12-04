@@ -1,4 +1,4 @@
-"""Bewertung der vermessenen Frames: Nacht-Statistik, Frame-Status, Gewichte, Empfehlungen."""
+"""Rating of the measured frames: night statistics, frame state, weights, recommendations."""
 from __future__ import annotations
 
 import os
@@ -9,13 +9,13 @@ from ..i18n import tr
 
 @dataclass
 class FrameThresholds:
-    clouds_star_ratio: float = 0.6   # Sterne < 60 % des Nacht-Medians → Wolken/Dunst
-    bg_ratio: float = 1.5            # Hintergrund > 150 % des Nacht-Medians → Dämmerung/Mond/Licht
-    fwhm_ratio: float = 1.25         # FWHM > 125 % des Filter-Medians → unscharf
-    ecc_max: float = 0.6             # Exzentrizität darüber → Hinweis
+    clouds_star_ratio: float = 0.6   # stars < 60 % of the night median → clouds/haze
+    bg_ratio: float = 1.5            # background > 150 % of the night median → twilight/moon/light
+    fwhm_ratio: float = 1.25         # FWHM > 125 % of the filter median → blurry
+    ecc_max: float = 0.6             # eccentricity above this → note
     temp_tol: float = 1.0            # |CCD-TEMP − SET-TEMP| > 1 °C → Hinweis
-    moon_illum: float = 50           # Mondnacht, wenn > 50 % beleuchtet …
-    moon_alt: float = 0              # … und über dem Horizont
+    moon_illum: float = 50           # moonlit night when > 50 % illuminated …
+    moon_alt: float = 0              # … and above the horizon
 
 
 NUM = ["exp", "gain", "offset", "temp", "settemp", "alt", "airmass", "hum", "ambtemp", "dewpoint", "wind", "focpos",
@@ -36,7 +36,7 @@ def _med(vals):
 
 
 def assess(rows: list[dict], th: FrameThresholds | None = None, overrides: dict | None = None):
-    """overrides: {pfad: "in"|"out"} – manuelle Entscheidungen aus der Oberfläche."""
+    """overrides: {path: "in"|"out"} – manual decisions from the user interface."""
     th = th or FrameThresholds()
     overrides = overrides or {}
     filters = []
@@ -58,7 +58,7 @@ def assess(rows: list[dict], th: FrameThresholds | None = None, overrides: dict 
                         temp=_med([x["temp"] for x in v]))
     fmed = {f: _med([r["fwhm"] for r in rows if r["filter"] == f]) for f in filters}
     noise_best = {f: min([nstat[k]["noise"] for k in nstat if k[1] == f and nstat[k]["noise"]], default=None) for f in filters}
-    dup_of = {}                                       # gleicher Inhalt (SHA256) → nur die erste Datei zählt
+    dup_of = {}                                       # same content (SHA256) → only the first file counts
     first = {}
     for r in sorted(rows, key=lambda x: x["path"]):
         sha = r.get("sha256") or ""
@@ -115,7 +115,7 @@ def assess(rows: list[dict], th: FrameThresholds | None = None, overrides: dict 
                          fwhm=ns["fwhm"], fwhm_as=round(ns["fwhm_as"], 2) if ns["fwhm_as"] else None,
                          noise=ns["noise"], bg=ns["bg"], nstars=ns["nstars"], moon_illum=ns["moon_illum"],
                          moon_alt=ns["moon_alt"], moon=moon, alt=(ns["alt_min"], ns["alt_max"]), temp=ns["temp"]))
-    for f in filters:   # Qualität relativ zur besten Nacht desselben Filters
+    for f in filters:   # quality relative to the best night of the same filter
         nf = [n for n in ntab if n["filter"] == f]
         best = max([(n["eff_h"] / n["used_h"]) if n["used_h"] else 0 for n in nf], default=1) or 1
         for n in nf:

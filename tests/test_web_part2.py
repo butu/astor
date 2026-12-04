@@ -1,5 +1,5 @@
-"""Neue Oberfläche, Teil 2 (Server + Core): Stack-Qualität und Vorschau, Vergleich, Galerie, Watcher, Verlauf,
-Datenbank-Sicherung mit Wiederherstellen, MCP auf Core, Kommandozeile ``neu``."""
+"""User interface, part 2 (server + core): stack quality and preview, comparison, gallery, watcher, history,
+database backup with restore, MCP on Core, command line."""
 import json
 import os
 import time
@@ -16,11 +16,11 @@ from .test_flow import env  # noqa: F401
 from .test_web import TOKEN, _serve, _settings, _stop, call
 
 
-# ---------------------------------------------------------------- synthetische Masters
+# ---------------------------------------------------------------- synthetic masters
 
 def star_image(seed=0, shift=(0.0, 0.0), noise=0.002, fwhm=2.2, shape=(240, 320), channels=3, nstars=180):
-    """Sternfeld (C, H, W) in [0,1] mit Nebel, Versatz und Rauschen – wie ein kleines Light-Master."""
-    rng = np.random.default_rng(1234)                       # gleiche Sterne für alle Stacks
+    """Star field (C, H, W) in [0,1] with nebula, offset and noise – like a small light master."""
+    rng = np.random.default_rng(1234)                       # the same stars for all stacks
     H, W = shape
     yy, xx = np.mgrid[0:H, 0:W]
     img = np.full(shape, 0.04, np.float32)
@@ -34,8 +34,8 @@ def star_image(seed=0, shift=(0.0, 0.0), noise=0.002, fwhm=2.2, shape=(240, 320)
 
 
 def real_masters(runner, images):
-    """Stack-Runner, der die Light-Masters des nachgebauten PixInsight durch echte XISF-Bilder ersetzt.
-    ``images``: Liste der Bilder, je Aufruf das nächste."""
+    """Stack runner that replaces the light masters of the fake PixInsight with real XISF images.
+        ``images``: list of images, the next one per call."""
     calls = []
 
     def run(*a, **kw):
@@ -51,7 +51,7 @@ def real_masters(runner, images):
 
 @pytest.fixture
 def stacked2(c, tmp_path, monkeypatch):  # noqa: F811
-    """Projekt mit zwei fertigen Stacks (echte XISF-Masters: B ist verschoben, rauschärmer, schärfer)."""
+    """Project with two finished stacks (real XISF masters: B is shifted, less noisy, sharper)."""
     co, data = c
     co.stack_runner = real_masters(co.stack_runner, [star_image(1, noise=0.004, fwhm=2.8),
                                                      star_image(2, shift=(6.0, -9.0), noise=0.002, fwhm=2.2)])
@@ -66,7 +66,7 @@ def stacked2(c, tmp_path, monkeypatch):  # noqa: F811
     return co, r["id"], data
 
 
-# ---------------------------------------------------------------- Stacks: Qualität, Vorschau, Vergleich, Löschen
+# ---------------------------------------------------------------- stacks: quality, preview, comparison, deletion
 
 def test_quality_and_preview_after_stack(stacked2):
     co, pid, _ = stacked2
@@ -78,9 +78,9 @@ def test_quality_and_preview_after_stack(stacked2):
     assert st[0]["preview_url"].startswith("/api/stacks/%d/preview?v=" % st[0]["id"])
     assert st[0]["size_bytes"] > 1000 and st[0]["file_info"][0]["exists"] and not st[0]["missing"]
     assert os.path.isfile(stackview.preview_path(co.ws, q))
-    # Kachel der Startseite: neueste Stack-Vorschau, solange kein Projektbild gewählt ist
+    # start page tile: newest stack preview as long as no project image is chosen
     assert co.projects()[0]["cover_url"] == st[0]["preview_url"]
-    # Stack als Projektbild
+    # stack as the project image
     co.set_cover(pid, st[1]["master_asset_id"])
     assert co.projects()[0]["cover_url"] == st[1]["preview_url"]
     assert co.stacks(pid)[1]["cover"] is True
@@ -94,7 +94,7 @@ def test_quality_is_computed_lazily_for_old_stacks(stacked2):
     assert co.tasks.wait_idle(30)
     st = co.stacks(pid)
     assert all(s["quality"] and s["quality"]["stars"] > 50 for s in st)
-    # unlesbares Master: Fehler als Klartext, keine Endlosschleife
+    # unreadable master: error as plain text, no endless loop
     path = stackview.light_master(co.db, st[0]["id"])
     with open(path, "wb") as fh:
         fh.write(b"kaputt")
@@ -113,7 +113,7 @@ def test_phase_correlation_finds_shift():
     b = star_image(2, shift=(7.3, -4.6))
     dy, dx, conf = stackview.phase_shift(a, b)
     assert abs(dy + 7.3) < 0.4 and abs(dx - 4.6) < 0.4 and conf > 8
-    # B auf A ausrichten → Restversatz klein
+    # register B to A → small residual offset
     b2 = np.stack([ndi.shift(ch, (dy, dx), order=1) for ch in b])
     dy2, dx2, _ = stackview.phase_shift(a, b2)
     assert abs(dy2) < 0.3 and abs(dx2) < 0.3
@@ -125,8 +125,8 @@ def test_compare_two_stacks(stacked2):
     r = co.compare(pid, old["id"], new["id"])
     assert r["align"]["aligned"] and abs(r["align"]["dy"] + 6) < 1 and abs(r["align"]["dx"] - 9) < 1
     m = {x["key"]: x for x in r["metrics"]}
-    assert m["noise"]["better"] == "b" and m["noise"]["a"] > m["noise"]["b"]          # B rauschärmer
-    assert m["fwhm"]["better"] == "b"                                                   # B schärfer
+    assert m["noise"]["better"] == "b" and m["noise"]["a"] > m["noise"]["b"]          # B less noisy
+    assert m["fwhm"]["better"] == "b"                                                   # B sharper
     assert m["stars"]["rule"] == "high" and r["a"]["note"] == "" and r["b"]["hours"] > 0
     from PIL import Image
     pa, _ = co.compare_image(pid, old["id"], new["id"], "a")
@@ -148,13 +148,13 @@ def test_delete_stack_keeps_foreign_files_and_drops_previews(stacked2):
     prev = stackview.preview_path(co.ws, st["quality"])
     removed = co.delete_stack(pid, st["id"])
     assert removed and not os.path.exists(st["files"][0]) and not os.path.exists(prev)
-    assert os.path.isfile(foreign) and os.path.isdir(sdir)                 # fremde Datei und Ordner bleiben
+    assert os.path.isfile(foreign) and os.path.isdir(sdir)                 # foreign file and folder stay
     g = co.gallery(pid)
     assert g[0]["stack_id"] is None and not g[0]["missing"]
     assert [s["id"] for s in co.stacks(pid)] != [st["id"]]
 
 
-# ---------------------------------------------------------------- Galerie
+# ---------------------------------------------------------------- gallery
 
 def _jpeg(path, size=(64, 48), color=(200, 40, 40), fmt="JPEG", mode="RGB"):
     from PIL import Image
@@ -183,8 +183,8 @@ def test_gallery_add_files_and_folders_cover_missing_hide(c, tmp_path):  # noqa:
         p, v = co.asset_thumb(g[n]["id"])
         assert os.path.isfile(p) and v == g[n]["version"]
     with pytest.raises(Exception):
-        co.asset_thumb(g["e.psd"]["id"])                       # kaputtes PSD: Platzhalter in der Oberfläche
-    # Bild-Infos: Maße, Bittiefe, Header/EXIF, Messwerte (zwischengespeichert)
+        co.asset_thumb(g["e.psd"]["id"])                       # broken PSD: placeholder in the UI
+    # image info: dimensions, bit depth, header/EXIF, measurements (cached)
     d = co.asset_info(g["d.xisf"]["id"])
     assert (d["width"], d["height"], d["format"], d["float"]) == (80, 60, "XISF", True)
     assert d["measured"] and d["measured"]["stars"] >= 1
@@ -195,22 +195,22 @@ def test_gallery_add_files_and_folders_cover_missing_hide(c, tmp_path):  # noqa:
     assert j["bits"] == 8 and j["format"] == "JPEG"
     with pytest.raises(Exception):
         co.asset_info(g["e.psd"]["id"])
-    assert co.add_images(pid, [single])["known"] == 1          # doppelt: nichts Neues
+    assert co.add_images(pid, [single])["known"] == 1          # twice: nothing new
     with pytest.raises(ValueError, match="unterstützt"):
         co.add_images(pid, [str(ext / "notiz.txt")])
     # Projektbild
     co.set_cover(pid, g["a.jpg"]["id"])
     tile = [p for p in co.projects() if p["id"] == pid][0]
     assert tile["cover_url"] == g["a.jpg"]["thumb_url"]
-    # Datei fehlt
+    # file missing
     os.remove(single)
     gallery.check_missing(co.db, pid)
     assert {a["name"]: a for a in co.gallery(pid)}["einzeln.jpg"]["missing"]
-    # aus der Galerie entfernen: die Datei bleibt, Projektbild fällt zurück
+    # remove from the gallery: the file stays, the project image falls back
     co.hide_image(pid, g["a.jpg"]["id"])
     assert "a.jpg" not in {a["name"] for a in co.gallery(pid)} and os.path.isfile(ext / "a.jpg")
     assert [p for p in co.projects() if p["id"] == pid][0]["cover_url"] is None
-    assert co.add_images(pid, [str(ext / "a.jpg")])["back"] == 1     # bewusst wieder hinzufügen
+    assert co.add_images(pid, [str(ext / "a.jpg")])["back"] == 1     # add again deliberately
     kinds = [h["kind"] for h in co.timeline(pid)]
     assert "assets_added" in kinds and "cover_set" in kinds
 
@@ -242,24 +242,24 @@ def test_watcher_refreshes_sources_and_finds_gallery_images(c, tmp_path):  # noq
     from .test_flow import _stars
     pid = co.create_project("vdB 131", [data, str(tmp_path / "offline")])["id"]
     assert co.tasks.wait_idle(60)
-    co.db.execute("UPDATE events SET at = '2026-10-20T08:00:00Z'")   # erstes Einlesen liegt länger zurück
+    co.db.execute("UPDATE events SET at = '2026-10-20T08:00:00Z'")   # the first import was a while ago
     w = Watcher(lambda: co, 0.1)
-    assert w.tick() == []                                     # erster Durchgang: nur merken
+    assert w.tick() == []                                     # first pass: only remember
     lights = co.project(pid)["counts"]["light"]
-    # neue Lights in der Quelle
+    # new lights in the source
     for i in range(2):
         make_fits(os.path.join(data, "vdB 131", "2026-10-13", "HaO3", "L_1%03d.fits" % i),
                   dict(NINA_LIGHT, **{"DATE-OBS": "2026-10-13T21:%02d:00" % i}), data=_stars(i))
-    # ein Bild im Projektordner
+    # an image in the project folder
     pdir = co.ws.project_dir(co.project(pid)["folder"])
     _jpeg(os.path.join(pdir, "Endbild.jpg"))
-    assert w.tick() == []                                     # entprellt: noch in Bewegung?
+    assert w.tick() == []                                     # debounced: still moving?
     done = w.tick()
     assert ("refresh", pid) in done and ("gallery", pid) in done
     assert co.tasks.wait_idle(60)
     assert co.project(pid)["counts"]["light"] == lights + 2
     assert [a["name"] for a in co.gallery(pid)] == ["Endbild.jpg"]
-    assert w.tick() == [] and w.tick() == []                  # nichts geändert → nichts
+    assert w.tick() == [] and w.tick() == []                  # nothing changed → nothing
     tl = co.timeline(pid)
     new = [i for i in tl if i["kind"] == "files_discovered"][0]
     night = co.db.value("SELECT night FROM files WHERE path LIKE '%L_1000.fits'")
@@ -315,7 +315,7 @@ def test_server_starts_and_stops_watcher(c, tmp_path, monkeypatch):  # noqa: F81
     assert not srv.watcher.running
 
 
-# ---------------------------------------------------------------- Verlauf
+# ---------------------------------------------------------------- history
 
 def _ev(db, at, kind, pid, data):
     db.execute("INSERT INTO events (at, project_id, kind, data_json) VALUES (?, ?, ?, ?)",
@@ -345,12 +345,12 @@ def test_timeline_groups_and_texts(c):  # noqa: F811
     assert texts[2] == "Gestackt: RGB 14 h, Ha 2,0 h" and tl[2]["detail"] == "320 Lights"
     assert texts[3] == "20 neue Lights · Ha · 2,0 h" and tl[3]["detail"] == "Nacht vom 01.11.2026 · dazu 2 Flats"
     assert texts[-1] == "Projekt angelegt"
-    # allgemeiner Verlauf: dieselben Einträge mit Projektname
+    # global history: the same entries with the project name
     assert co.timeline()[0]["project"] == "M 31"
     assert history.hours(0.25) == "0,2 h" or history.hours(0.25) == "0,3 h"
 
 
-# ---------------------------------------------------------------- Sicherung und Wiederherstellen
+# ---------------------------------------------------------------- backup and restore
 
 @pytest.fixture
 def srv2(c, tmp_path, monkeypatch):  # noqa: F811
@@ -379,7 +379,7 @@ def test_backup_location_list_and_restore(srv2, tmp_path):
     st, r, _ = call(srv, "POST", "api/backups/restore", {"name": first})
     assert st == 200 and r["restored"] == first
     assert srv.core is not old
-    assert call(srv, "GET", "api/projects")[1] == []                   # Projekt nach der Sicherung ist weg
+    assert call(srv, "GET", "api/projects")[1] == []                   # the project created after the backup is gone
     assert any(x["label"] == "vor-wiederherstellen" for x in srv.core.backups())
     assert srv.core.timeline()[0]["kind"] == "backup_restored"
     assert pid
@@ -397,7 +397,7 @@ def test_restore_refused_while_stacking(srv2, monkeypatch):
     assert st == 400 and "gestackt" in body["error"]
 
 
-# ---------------------------------------------------------------- HTTP-Routen für Bilder und Galerie
+# ---------------------------------------------------------------- HTTP routes for images and gallery
 
 def test_http_stack_preview_compare_gallery_cover(stacked2, tmp_path, monkeypatch):
     co, pid, data = stacked2
@@ -430,7 +430,7 @@ def test_http_stack_preview_compare_gallery_cover(stacked2, tmp_path, monkeypatc
         _stop(srv)
 
 
-# ---------------------------------------------------------------- MCP auf Core
+# ---------------------------------------------------------------- MCP on Core
 
 def mcp_call(srv, name, args=None, mid=1):
     st, body, _ = call(srv, "POST", "mcp", {"jsonrpc": "2.0", "id": mid, "method": "tools/call",
@@ -451,7 +451,7 @@ def test_mcp_tools_on_core(srv2, tmp_path):
     names = {t["name"] for t in tl["result"]["tools"]}
     assert {"status", "list_projects", "project", "frames", "set_frames", "change_plan", "analyze", "create_project",
             "add_folders", "stack", "job", "cancel_job", "history", "logs", "stacks", "run_pixinsight_script"} <= names
-    assert not names & {"delete_stack", "delete_frames"}                 # nichts kann Bilder löschen
+    assert not names & {"delete_stack", "delete_frames"}                 # nothing can delete images
     r, err = mcp_call(srv, "create_project", {"name": "vdB 131", "folders": [data]})
     assert not err and r["job"]["state"] in ("queued", "running")
     r, _ = mcp_call(srv, "job", {"id": r["job"]["id"], "wait_s": 60})
@@ -487,7 +487,7 @@ def test_mcp_tools_on_core(srv2, tmp_path):
     assert err
     r, _ = mcp_call(srv, "analyze", {"project": "vdB 131"})
     assert mcp_call(srv, "job", {"id": r["job"]["id"], "wait_s": 60})[0]["state"] == "done"
-    # PixInsight-Skript als Auftrag in der Spur „stack“ (nachgebauter Lauf)
+    # PixInsight script as a job in the "stack" lane (fake run)
     script = os.path.join(srv.core.ws.root, "test.js")
     with open(script, "w") as fh:
         fh.write("#engine v8\nconsole.writeln('hallo');\n")
@@ -532,7 +532,7 @@ def test_cli_direct_and_via_server(c, tmp_path, monkeypatch, capsys):  # noqa: F
     finally:
         _stop(srv)
     co.close()
-    # ohne Server: Core direkt
+    # without a server: Core directly
     monkeypatch.setenv("B2_WEB_URL", "http://127.0.0.1:9/")
     cli.main(["--json", "stacks", "vdB 131"])
     assert json.loads(capsys.readouterr().out) == []
@@ -547,7 +547,7 @@ def test_broken_backup_is_refused_and_old_state_stays(srv2):
     assert co.tasks.wait_idle(30)
     name = os.path.basename(co.backup())
     path = co.find_backup(name)
-    with open(path, "r+b") as fh:                       # Sicherung beschädigen
+    with open(path, "r+b") as fh:                       # damage the backup
         fh.seek(100)
         fh.write(b"\0" * 4000)
     st, body, _ = call(srv, "POST", "api/backups/restore", {"name": name})

@@ -1,9 +1,9 @@
-"""Erkannte Sterne (und Hotpixel) eines Frames für die Anzeige im Frame-Browser (Bericht 2 §15).
+"""Detected stars (and hot pixels) of a frame for display in the frame browser.
 
-Nutzt dieselbe Sternerkennung wie die Analyse (``analyze._stars``), Koordinaten in Originalpixeln. Wird beim ersten
-Abruf berechnet und im Projekt gecacht (``analysis/stars/<schlüssel>.json``) – die Originale werden nur gelesen.
-Das ist b2stackers eigene Erkennung, nicht die von PixInsight; „würde verwerfen“ ist eine Näherung der
-StarAlignment-Regel ``Fläche/Quadrat < maxStarDistortion``.
+Uses the same star detection as the analysis (``analyze._stars``), coordinates in original pixels. Calculated on
+the first request and cached in the project (``analysis/stars/<key>.json``) – the originals are only read.
+This is b2stacker's own detection, not PixInsight's; “would discard” approximates the StarAlignment rule
+``area/square < maxStarDistortion``.
 """
 from __future__ import annotations
 

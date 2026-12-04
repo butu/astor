@@ -1,4 +1,4 @@
-"""Ziele: Schreibweisen vereinheitlichen, Vorschau vor dem Anlegen, Zusammenlegen, Überspringen, bestehende Projekte."""
+"""Targets: normalize spellings, preview before creating, merging, skipping, existing projects."""
 
 
 from .conftest import NINA_LIGHT, make_fits

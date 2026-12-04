@@ -1,11 +1,11 @@
-"""Filter-Katalog: Filtername → Filtertyp → Verarbeitungsart.
+"""Filter catalogue: filter name → filter kind → processing.
 
-Die Verarbeitung hängt von zwei Dingen ab:
-  * Filtertyp (Breitband, Dualband Ha/OIII, Dualband SII/OIII, Einzel-Schmalband, L/R/G/B)
-  * Kamera (Farbkamera mit Bayer-Matrix = OSC, oder Mono)
+Processing depends on two things:
+  * filter kind (broadband, dual-band Ha/OIII, dual-band SII/OIII, single narrowband, L/R/G/B)
+  * camera (colour camera with Bayer matrix = OSC, or mono)
 
-Unbekannte Filter liefern kind="unknown"; die Oberfläche fragt dann einmal nach und speichert
-die Zuordnung in den Einstellungen (``custom_filters``).
+Unknown filters give kind="unknown"; the user interface then asks once and stores the assignment in the
+settings (``custom_filters``).
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ MONO_G = "mono_g"
 MONO_B = "mono_b"
 UNKNOWN = "unknown"
 
-# Aliase (normalisiert: klein, ohne Leer-/Sonderzeichen)
+# aliases (normalised: lower case, without spaces/special characters)
 _ALIASES: dict[str, str] = {}
 
 
@@ -57,7 +57,7 @@ _add(MONO_B, "b", "blue", "blau")
 
 
 def classify(filter_name: str | None, custom: dict[str, str] | None = None) -> str:
-    """Filtername → Filtertyp. ``custom`` überschreibt den eingebauten Katalog."""
+    """Filter name → filter kind. ``custom`` overrides the built-in catalogue."""
     key = _norm(filter_name)
     if custom:
         for name, kind in custom.items():
@@ -65,13 +65,13 @@ def classify(filter_name: str | None, custom: dict[str, str] | None = None) -> s
                 return kind
     if key in _ALIASES:
         return _ALIASES[key]
-    # Teilstrings für typische Herstellernamen ("Optolong L-eXtreme 2"")
+    # substrings for typical manufacturer names ("Optolong L-eXtreme 2")
     for token, kind in (("lextreme", DUAL_HA_OIII), ("lenhance", DUAL_HA_OIII), ("lultimate", DUAL_HA_OIII),
                         ("lsynergy", DUAL_SII_OIII)):
         if token in key:
             return kind
-    # Linien einzeln erkennen und kombinieren ("Ha/OIII 7nm", "OIII-SII", "Antlia 3nm Ha Pro"):
-    # erst die Wort-Bausteine, damit "Ha" in "Halpha" oder "OIII" in "Ha-OIII" nicht doppelt zählt.
+    # detect lines one by one and combine them ("Ha/OIII 7nm", "OIII-SII", "Antlia 3nm Ha Pro"):
+    # word parts first, so that "Ha" in "Halpha" or "OIII" in "Ha-OIII" does not count twice.
     words = re.split(r"[^a-z0-9α]+", (filter_name or "").lower())
     lines = set()
     for w in words:
@@ -81,7 +81,7 @@ def classify(filter_name: str | None, custom: dict[str, str] | None = None) -> s
         if k in (NARROW_HA, NARROW_SII, NARROW_OIII):
             lines.add(k)
     if len(lines) == 3:
-        return UNKNOWN          # Triband: Zuordnung der Kanäle fragt die Oberfläche einmal nach
+        return UNKNOWN          # triband: the user interface asks once for the channel assignment
     joined = key
     for token, kind in (("siioiii", DUAL_SII_OIII), ("oiiisii", DUAL_SII_OIII), ("haoiii", DUAL_HA_OIII),
                         ("oiiiha", DUAL_HA_OIII), ("hao3", DUAL_HA_OIII)):
@@ -100,22 +100,22 @@ def classify(filter_name: str | None, custom: dict[str, str] | None = None) -> s
         if token in key:
             return kind
     if key == "":
-        return BROADBAND  # kein Filtereintrag: in der Regel ohne Filter / UV-IR in der Kamera
+        return BROADBAND  # no filter entry: usually no filter / UV-IR in the camera
     return UNKNOWN
 
 
 @dataclass(frozen=True)
 class Processing:
-    """Wie ein Filter-/Kamera-Paar verarbeitet wird."""
+    """How a filter/camera pair is processed."""
 
     mode: str                         # "debayer" | "extract" | "mono"
-    outputs: tuple[str, ...]          # Namen der Ergebnis-Masters
-    channel_map: dict[str, str] = field(default_factory=dict)  # Ausgabe → CFA-Kanäle ("R", "GB", ...)
+    outputs: tuple[str, ...]          # names of the result masters
+    channel_map: dict[str, str] = field(default_factory=dict)  # output → CFA channels ("R", "GB", ...)
     note: str = ""
 
 
 def processing_for(kind: str, is_osc: bool) -> Processing:
-    """Verarbeitungsart für Filtertyp + Kameratyp."""
+    """Processing for filter kind + camera kind."""
     if not is_osc:
         name = {MONO_L: "L", MONO_R: "R", MONO_G: "G", MONO_B: "B", NARROW_HA: "Ha", NARROW_SII: "SII",
                 NARROW_OIII: "OIII", BROADBAND: "L"}.get(kind, "Mono")

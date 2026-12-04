@@ -1,6 +1,6 @@
-// astrostack – teilt einen Farb-Master (Dualband an Farbkamera) in Einzelkanäle.
-// Aufruf: PixInsight.exe -n --automation-mode -r="split.js,in=<rgb.xisf>,out1=<pfad>,ch1=R,out2=<pfad>,ch2=GB" --force-exit
-// Kanäle: R, G, B oder Kombinationen (GB = Mittel aus Grün und Blau).
+// b2stacker – splits a colour master (dual-band filter on a colour camera) into single channels.
+// Call: PixInsight.exe -n --automation-mode -r="split.js,in=<rgb.xisf>,out1=<path>,ch1=R,out2=<path>,ch2=GB" --force-exit
+// Channels: R, G, B or combinations (GB = mean of green and blue).
 
 function exprFor( ch )
 {
@@ -9,7 +9,7 @@ function exprFor( ch )
    for ( var i = 0; i < ch.length; ++i )
    {
       if ( !( ch[ i ] in idx ) )
-         throw new Error( "Unbekannter Kanal: " + ch );
+         throw new Error( "Unknown channel: " + ch );
       parts.push( "$T[" + idx[ ch[ i ] ] + "]" );
    }
    return parts.length == 1 ? parts[ 0 ] : "(" + parts.join( "+" ) + ")/" + parts.length;
@@ -30,10 +30,10 @@ function main()
 {
    var input = getArg( "in" );
    if ( !input )
-      throw new Error( "Argument in= fehlt" );
+      throw new Error( "Argument in= missing" );
    var ws = ImageWindow.open( input );
    if ( ws == null || ws.length < 1 )
-      throw new Error( "Kann nicht öffnen: " + input );
+      throw new Error( "Cannot open: " + input );
    var w = ws[ 0 ];
    for ( var n = 1; n <= 4; ++n )
    {
@@ -49,7 +49,7 @@ function main()
       P.executeOn( w.mainView );
       var wo = ImageWindow.windowById( id );
       if ( wo == null || wo.isNull )
-         throw new Error( "PixelMath fehlgeschlagen: " + expr );
+         throw new Error( "PixelMath failed: " + expr );
       wo.saveAs( out, false, false, false, false );
       wo.forceClose();
       console.writeln( "SPLIT WROTE " + out );

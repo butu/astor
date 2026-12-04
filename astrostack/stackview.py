@@ -1,15 +1,15 @@
-"""Fertige Stacks ansehen und vergleichen: Qualitätswerte, Vorschau, zwei Stacks übereinander.
+"""View and compare finished stacks: quality values, preview, two stacks on top of each other.
 
-Nach jedem erfolgreichen Stack (und für ältere Stacks einmal im Hintergrund) wird das Light-Master gelesen:
+After every successful stack (and once in the background for older stacks) the light master is read:
 
-- Qualitätswerte mit ``stackqa.kpis`` (FWHM, Rauschen, Sterne, Exzentrizität, Verlauf) → ``stacks.quality_json``.
-- Eine kleine lineare Kopie (höchstens ``SMALL_W`` Pixel breit, float16, ``.npy``) und eine gestreckte JPEG-Vorschau
-  unter ``system/previews/stacks/``. Beides gehört b2stacker und verschwindet mit dem Stack.
+- Quality values with ``stackqa.kpis`` (FWHM, noise, stars, eccentricity, gradient) → ``stacks.quality_json``.
+- A small linear copy (at most ``SMALL_W`` pixels wide, float16, ``.npy``) and a stretched JPEG preview
+  under ``system/previews/stacks/``. Both belong to b2stacker and disappear with the stack.
 
-Vergleich zweier Stacks: beide kleinen Kopien werden mit demselben Strich (Stretch) gerendert. Vorher wird B auf A
-ausgerichtet (Phasenkorrelation, nur Verschiebung – eine Drehung zwischen den Stacks wird noch nicht ausgeglichen)
-und linear an A angeglichen (gleicher Hintergrund, gleiche Signalhöhe), damit Unterschiede im Rauschen und in der
-Schärfe sichtbar werden und nicht nur unterschiedliche Helligkeit. Die Bilder landen in ``system/previews/compare/``.
+Comparing two stacks: both small copies are rendered with the same stretch. First B is registered to A
+(phase correlation, shift only – a rotation between the stacks is not compensated yet)
+and linearly matched to A (same background, same signal level), so that differences in noise and
+sharpness become visible and not just different brightness. The images go to ``system/previews/compare/``.
 """
 from __future__ import annotations
 
@@ -25,14 +25,14 @@ from . import db as dbm
 from . import stackqa
 from .i18n import tr
 
-QUALITY_VERSION = 1          # erhöhen, wenn sich die Messung ändert → ältere Stacks werden neu gemessen
-SMALL_W = 1200               # Breite der linearen Kopie (Vergleich, Vorschau)
+QUALITY_VERSION = 1          # increase when the measurement changes → older stacks are measured again
+SMALL_W = 1200               # width of the linear copy (comparison, preview)
 PREVIEW_W = 1200
 COMPARE_VERSION = 3
 STACKS_DIR = "stacks"
 COMPARE_DIR = "compare"
 
-# Kennzahl → (Beschriftung, Einheit, besser: "low" | "high" | None)
+# metric → (label, unit, better: "low" | "high" | None)
 METRICS = [
     ("fwhm", "Sharpness (FWHM)", "", "low"),
     ("noise", "Noise", "ADU", "low"),
@@ -44,23 +44,23 @@ METRICS = [
 
 
 class StackViewError(Exception):
-    """Vorschau oder Vergleich nicht möglich (Klartext für die Oberfläche)."""
+    """Preview or comparison not possible (plain text for the user interface)."""
 
 
-# ------------------------------------------------------------------ Pfade
+# ------------------------------------------------------------------ paths
 
 def stacks_dir(ws) -> str:
     return os.path.join(ws.previews, STACKS_DIR)
 
 
 def light_master(db: dbm.Database, sid: int) -> str | None:
-    """Pfad des Light-Masters eines Stacks (ohne Autocrop-Variante, wenn es beide gibt)."""
+    """Path of a stack's light master (without the autocrop variant if both exist)."""
     from .stacking import _light_master
     paths = [r[0] for r in db.query("SELECT path FROM assets WHERE stack_id = ? AND owned = 1 ORDER BY id", (sid,))]
     lm = _light_master(paths)
     if lm:
         return lm[0]
-    # übernommener Stack (0.10/PixInsight): die Datei gehört nicht b2stacker, ist aber das Ergebnis
+    # imported stack (0.10/PixInsight): the file does not belong to b2stacker, but it is the result
     if not paths and json.loads(db.value("SELECT settings_json FROM stacks WHERE id = ?", (sid,)) or "{}").get("imported"):
         other = [r[0] for r in db.query("SELECT path FROM assets WHERE stack_id = ? ORDER BY id", (sid,))]
         return other[0] if other else None
@@ -80,10 +80,10 @@ def _pixscale(db: dbm.Database, sid: int) -> float | None:
     return scale
 
 
-# ------------------------------------------------------------------ Verkleinern, Strich, JPEG
+# ------------------------------------------------------------------ downscaling, stretch, JPEG
 
 def shrink(img: np.ndarray, width: int = SMALL_W) -> np.ndarray:
-    """(C, H, W) → Blockmittel auf höchstens ``width`` Pixel Breite (rauscharm, ohne Aliasing)."""
+    """(C, H, W) → block mean down to at most ``width`` pixels wide (low noise, no aliasing)."""
     c, h, w = img.shape
     k = max(1, -(-w // width))
     if k == 1:
@@ -93,7 +93,7 @@ def shrink(img: np.ndarray, width: int = SMALL_W) -> np.ndarray:
 
 
 def stretch_params(a: np.ndarray, target: float = 0.22) -> tuple[float, float]:
-    """Parameter eines automatischen Strichs (wie ``stackqa.stretch``): (Schwarzpunkt, Mittelton)."""
+    """Parameters of an automatic stretch (like ``stackqa.stretch``): (black point, midtone)."""
     s = a[..., ::2, ::2]
     med = float(np.median(s))
     mad = float(np.median(np.abs(s - med))) * 1.4826
@@ -109,7 +109,7 @@ def apply_stretch(a: np.ndarray, lo: float, b: float) -> np.ndarray:
 
 
 def _neutral(a: np.ndarray) -> np.ndarray:
-    """Farbkanäle grob angleichen (nur für die Ansicht)."""
+    """Roughly balance colour channels (for display only)."""
     if a.shape[0] != 3:
         return a
     med = np.median(a.reshape(3, -1)[:, ::7], axis=1)
@@ -117,7 +117,7 @@ def _neutral(a: np.ndarray) -> np.ndarray:
 
 
 def to_jpeg(a: np.ndarray, out: str, quality: int = 86) -> str:
-    """Gestrecktes (C, H, W) in [0,1] als JPEG schreiben (atomar)."""
+    """Write a stretched (C, H, W) in [0,1] as JPEG (atomically)."""
     from PIL import Image
 
     from .previews import _atomic_write
@@ -129,11 +129,11 @@ def to_jpeg(a: np.ndarray, out: str, quality: int = 86) -> str:
     return out
 
 
-# ------------------------------------------------------------------ Messen
+# ------------------------------------------------------------------ measuring
 
 def measure(db: dbm.Database, ws, sid: int) -> dict:
-    """Qualität und Vorschau eines Stacks aus dem Light-Master. Speichert und liefert ``quality``.
-    Fehler (Datei fehlt, unlesbar) landen als ``error`` im Ergebnis – der Stack bleibt, wie er ist."""
+    """Quality and preview of a stack from its light master. Stores and returns ``quality``.
+    Errors (file missing, unreadable) end up as ``error`` in the result – the stack stays as it is."""
     path = light_master(db, sid)
     q: dict = dict(version=QUALITY_VERSION, measured_at=dbm.now())
     try:
@@ -161,7 +161,7 @@ def measure(db: dbm.Database, ws, sid: int) -> dict:
         q["source"] = path
     except StackViewError as e:
         q["error"] = str(e)
-    except Exception as e:  # noqa: BLE001 – unlesbares Master (z. B. komprimiertes XISF) blockiert nichts
+    except Exception as e:  # noqa: BLE001 – an unreadable master (e.g. compressed XISF) blocks nothing
         q["error"] = tr("Master unreadable (%s: %s)") % (type(e).__name__, e)
     with db.transaction():
         db.execute("UPDATE stacks SET quality_json = ? WHERE id = ?", (json.dumps(q), sid))
@@ -169,7 +169,7 @@ def measure(db: dbm.Database, ws, sid: int) -> dict:
 
 
 def needs_measure(row) -> bool:
-    """Stack fertig, aber ohne (aktuelle) Qualitätswerte?"""
+    """Stack finished, but without (current) quality values?"""
     if row["status"] != "done":
         return False
     q = json.loads(row["quality_json"] or "null")
@@ -187,12 +187,12 @@ def _drop_previews(ws, sid: int, keep: str | None = None) -> None:
         if n.startswith(pre) and (keep is None or not n.startswith(keep)):
             try:
                 os.remove(os.path.join(d, n))
-            except OSError:          # Windows: gerade geöffnet → beim nächsten Mal
+            except OSError:          # Windows: currently open → next time
                 pass
 
 
 def forget(ws, sid: int) -> None:
-    """Vorschauen und Vergleichsbilder eines gelöschten Stacks entfernen."""
+    """Remove previews and comparison images of a deleted stack."""
     _drop_previews(ws, sid)
     d = os.path.join(ws.previews, COMPARE_DIR)
     try:
@@ -215,10 +215,10 @@ def preview_path(ws, quality: dict | None) -> str | None:
     return p if os.path.isfile(p) else None
 
 
-# ------------------------------------------------------------------ Ausrichten
+# ------------------------------------------------------------------ registration
 
 def _features(a: np.ndarray) -> np.ndarray:
-    """Luminanz → Sterne hervorheben (Hintergrund und Nebel abziehen, Ausreißer kappen)."""
+    """Luminance → emphasize stars (subtract background and nebula, clip outliers)."""
     L = a.mean(axis=0) if a.ndim == 3 else a
     L = L - ndi.median_filter(L[::4, ::4], size=5).repeat(4, 0).repeat(4, 1)[:L.shape[0], :L.shape[1]] \
         if min(L.shape) >= 40 else L - np.median(L)
@@ -227,9 +227,9 @@ def _features(a: np.ndarray) -> np.ndarray:
 
 
 def rotation_between(a: np.ndarray, b: np.ndarray, min_deg: float = 0.25) -> tuple[float | None, float]:
-    """Winkel (Grad), um den B mit ``ndi.rotate`` gedreht werden muss, damit es auf A liegt – nur wenn die Drehung
-    deutlich und sicher ist, sonst ``None``. Sternpaare liefern den Winkel bis auf ±180° (Verschiebung stört nicht);
-    die Probe mit der Phasenkorrelation entscheidet zwischen beiden und schützt vor Fehltreffern."""
+    """Angle (degrees) by which B must be rotated with ``ndi.rotate`` to lie on A – only if the rotation
+    is clear and certain, otherwise ``None``. Star pairs give the angle up to ±180° (shifts do not matter);
+    the check with phase correlation decides between both and protects against false matches."""
     from .rotation import estimate_rotation, stars_from_thumb
     La = a.mean(axis=0) if a.ndim == 3 else a
     Lb = b.mean(axis=0) if b.ndim == 3 else b
@@ -240,7 +240,7 @@ def rotation_between(a: np.ndarray, b: np.ndarray, min_deg: float = 0.25) -> tup
     best, score = None, 0.0
     for cand in (ang, ang - 180 if ang > 0 else ang + 180):
         if abs(cand) < min_deg:
-            return None, conf                              # praktisch nicht gedreht
+            return None, conf                              # practically not rotated
         q = phase_shift(La[None], ndi.rotate(Lb, cand, reshape=False, order=1, mode="nearest")[None])[2]
         if q > score:
             best, score = cand, q
@@ -250,8 +250,8 @@ def rotation_between(a: np.ndarray, b: np.ndarray, min_deg: float = 0.25) -> tup
 
 
 def phase_shift(a: np.ndarray, b: np.ndarray) -> tuple[float, float, float]:
-    """Verschiebung (dy, dx), um die ``b`` verschoben werden muss, damit es auf ``a`` liegt, und die Güte des
-    Treffers (Spitze / Rauschen der Korrelationsfläche; unter ~8 ist das Ergebnis unsicher)."""
+    """Shift (dy, dx) by which ``b`` must be moved to lie on ``a``, and the quality of the
+    match (peak / noise of the correlation surface; below ~8 the result is uncertain)."""
     fa, fb = _features(a), _features(b)
     h, w = min(fa.shape[0], fb.shape[0]), min(fa.shape[1], fb.shape[1])
     fa, fb = fa[:h, :w], fb[:h, :w]
@@ -264,7 +264,7 @@ def phase_shift(a: np.ndarray, b: np.ndarray) -> tuple[float, float, float]:
     peak = float(r[iy, ix])
     conf = peak / (float(np.std(r)) + 1e-12)
 
-    def sub(m1, c0, p1):                       # Parabel durch drei Punkte → Subpixel
+    def sub(m1, c0, p1):                       # parabola through three points → subpixel
         d = m1 - 2 * c0 + p1
         return 0.0 if abs(d) < 1e-12 else 0.5 * (m1 - p1) / d
     dy = iy + sub(r[(iy - 1) % h, ix], peak, r[(iy + 1) % h, ix])
@@ -277,8 +277,8 @@ def phase_shift(a: np.ndarray, b: np.ndarray) -> tuple[float, float, float]:
 
 
 def match_linear(b: np.ndarray, a: np.ndarray) -> np.ndarray:
-    """B linear an A angleichen: gleicher Hintergrund (Median) und gleiche Signalhöhe (99,5-%-Perzentil).
-    Das Rauschen bleibt dabei im Verhältnis erhalten – genau das soll der Vergleich zeigen."""
+    """Match B linearly to A: same background (median) and same signal level (99.5 % percentile).
+    The noise keeps its proportion – exactly what the comparison should show."""
     out = np.empty_like(b)
     for c in range(b.shape[0]):
         ca = a[min(c, a.shape[0] - 1)]
@@ -298,7 +298,7 @@ def _load_small(ws, quality: dict) -> np.ndarray:
 
 
 def compare(db: dbm.Database, ws, pid: int, a: int, b: int) -> dict:
-    """Zwei Stacks vergleichen: Werte nebeneinander (besser/schlechter) und zwei ausgerichtete Vorschauen."""
+    """Compare two stacks: values side by side (better/worse) and two registered previews."""
     rows = {r["id"]: r for r in db.query("SELECT * FROM stacks WHERE project_id = ? AND id IN (?, ?)", (pid, a, b))}
     if a == b or a not in rows or b not in rows:
         raise StackViewError(tr("Please choose two different stacks of this project."))
@@ -313,7 +313,7 @@ def compare(db: dbm.Database, ws, pid: int, a: int, b: int) -> dict:
         win = None
         if better and va is not None and vb is not None and va != vb:
             rel = abs(va - vb) / max(abs(va), abs(vb), 1e-9)
-            if rel >= 0.02:                                   # unter 2 % gilt als gleich
+            if rel >= 0.02:                                   # below 2 % counts as equal
                 win = ("a" if va < vb else "b") if better == "low" else ("a" if va > vb else "b")
         metrics.append(dict(key=key, label=tr(label), unit=unit, a=va, b=vb, better=win, rule=better))
     out = dict(a=_stack_brief(rows[a], qa), b=_stack_brief(rows[b], qb), metrics=metrics, images=None, align=None)
@@ -344,28 +344,28 @@ def _render_pair(ws, a: int, b: int, qa: dict, qb: dict) -> dict:
             info = json.load(fh)
     else:
         A, B = _load_small(ws, qa), _load_small(ws, qb)
-        if A.shape[0] != B.shape[0]:                         # Farbe gegen Mono: beide als Luminanz
+        if A.shape[0] != B.shape[0]:                         # colour vs. mono: both as luminance
             A, B = A.mean(axis=0, keepdims=True), B.mean(axis=0, keepdims=True)
-        if A.shape[1:] != B.shape[1:]:                       # unterschiedlich zugeschnitten: B auf A-Größe bringen
+        if A.shape[1:] != B.shape[1:]:                       # cropped differently: bring B to A's size
             H, W = A.shape[1:]
             Bp = np.zeros_like(A)
             h, w = min(H, B.shape[1]), min(W, B.shape[2])
             Bp[:, :h, :w] = B[:, :h, :w]
             B = Bp
         angle, rconf = rotation_between(A, B)
-        if angle is not None:                                # gedreht (Kamera/Meridian-Flip): B zurückdrehen
+        if angle is not None:                                # rotated (camera/meridian flip): rotate B back
             B = np.stack([ndi.rotate(ch, angle, reshape=False, order=1, mode="nearest") for ch in B])
-            phi = math.radians((angle + 90) % 180 - 90)      # 180° gedreht deckt dieselbe Fläche ab
+            phi = math.radians((angle + 90) % 180 - 90)      # rotated by 180° covers the same area
             H, W = A.shape[1:]
             my = int(math.ceil(W * abs(math.sin(phi)) / 2 + H * (1 - math.cos(phi)) / 2))
             mx = int(math.ceil(H * abs(math.sin(phi)) / 2 + W * (1 - math.cos(phi)) / 2))
-            if H - 2 * my > H // 2 and W - 2 * mx > W // 2:  # nur den Bereich, den beide Bilder abdecken
+            if H - 2 * my > H // 2 and W - 2 * mx > W // 2:  # only the area covered by both images
                 A, B = A[:, my:H - my, mx:W - mx], B[:, my:H - my, mx:W - mx]
         dy, dx, conf = phase_shift(A, B)
         ok = conf >= 8 and abs(dy) < A.shape[1] / 3 and abs(dx) < A.shape[2] / 3
         if ok and math.hypot(dy, dx) >= 0.05:
             B = np.stack([ndi.shift(ch, (dy, dx), order=1, mode="nearest") for ch in B])
-            # nur den Bereich zeigen, den beide Bilder abdecken (kein Rand aus aufgefüllten Pixeln)
+            # only show the area covered by both images (no border of padded pixels)
             H, W = A.shape[1:]
             y0, y1 = int(math.ceil(max(dy, 0))), H - int(math.ceil(max(-dy, 0)))
             x0, x1 = int(math.ceil(max(dx, 0))), W - int(math.ceil(max(-dx, 0)))
@@ -373,12 +373,12 @@ def _render_pair(ws, a: int, b: int, qa: dict, qb: dict) -> dict:
                 A, B = A[:, y0:y1, x0:x1], B[:, y0:y1, x0:x1]
         B = match_linear(B, A)
         An, Bn = _neutral(A), _neutral(B)
-        lo, m = stretch_params(An)                           # ein Strich für beide
+        lo, m = stretch_params(An)                           # one stretch for both
         os.makedirs(os.path.dirname(pa), exist_ok=True)
         to_jpeg(apply_stretch(An, lo, m), pa)
         to_jpeg(apply_stretch(Bn, lo, m), pb)
         info = dict(dy=round(dy, 2), dx=round(dx, 2), confidence=round(conf, 1), aligned=bool(ok),
-                    rotation=round(-angle, 2) if angle is not None else 0.0,      # B gegenüber A
+                    rotation=round(-angle, 2) if angle is not None else 0.0,      # B relative to A
                     width=int(A.shape[2]), height=int(A.shape[1]))
         from .previews import _atomic_write
         _atomic_write(meta, json.dumps(info).encode("utf-8"))

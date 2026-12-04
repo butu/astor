@@ -1,11 +1,11 @@
-"""Programmfenster (pywebview) für den neuen Server – wie ``app/window.py`` für die alte App.
+"""Program window (pywebview).
 
-Wird beim Doppelklick genutzt (Standard; ``B2_OLD_UI=1`` startet die alte App, siehe ``__main__.py``). Ablauf:
-  1. Läuft der neue Server schon? → dessen Fenster nach vorne holen, fertig.
-  2. Server im Hintergrund starten (127.0.0.1), alle Projekte im Hintergrund prüfen.
-  3. Fenster öffnen. Schließen beendet das Programm – bei laufendem Auftrag mit Rückfrage.
+Used on double-click. Flow:
+  1. Is the server already running? → bring its window to the front, done.
+  2. Start the server in the background (127.0.0.1), check all projects in the background.
+  3. Open the window. Closing quits the program – with a question if a task is running.
 
-Ordner-/Datei-Dialoge laufen über ``app.window.STATE["window"]``: dieselben Funktionen wie in der alten App.
+Folder/file dialogs go through ``desktop.STATE["window"]``.
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def _start(port: int) -> server.WebServer:
 def run(port: int = server.PORT) -> None:
     url = server.already_running(port)
     srv = None
-    if url:                                    # läuft schon: vorhandenes Fenster nach vorne holen …
+    if url:                                    # already running: bring the existing window to the front …
         try:
             if oldwin._post(url, "api/focus").get("ok"):
                 return
@@ -65,15 +65,15 @@ def run(port: int = server.PORT) -> None:
             return False
         for t in srv.core.tasks.active():
             srv.core.tasks.cancel(t.id)
-        for _ in range(40):                    # PixInsight sauber beenden lassen (max. ~10 s)
+        for _ in range(40):                    # let PixInsight close cleanly (max. ~10 s)
             if not [t for t in srv.core.tasks.active() if t.state == "running"]:
                 break
             time.sleep(0.25)
         return True
 
     def on_drop(e):
-        """Ordner aus dem Explorer ins Fenster gezogen: pywebview liefert den vollen Pfad (``pywebviewFullPath``),
-        den der Browser selbst nie verrät. Die Seite entscheidet, wohin damit (Projekt oder „Neues Projekt“)."""
+        """Folders dragged from Explorer into the window: pywebview provides the full path (``pywebviewFullPath``),
+        which the browser itself never reveals. The page decides where it goes (project or “New project”)."""
         try:
             files = ((e or {}).get("dataTransfer") or {}).get("files") or []
             paths = [f.get("pywebviewFullPath") for f in files if isinstance(f, dict) and f.get("pywebviewFullPath")]
@@ -84,14 +84,14 @@ def run(port: int = server.PORT) -> None:
 
     def on_loaded():
         logbook.event("window_loaded", url=url, ui="web")
-        try:                                   # Drag & Drop mit vollem Pfad (pywebview ≥ 5)
+        try:                                   # drag & drop with the full path (pywebview ≥ 5)
             from webview.dom import DOMEventHandler
             w.dom.document.events.dragover += DOMEventHandler(lambda e: None, True, True)
             w.dom.document.events.drop += DOMEventHandler(on_drop, True, True)
-        except Exception as ex:  # noqa: BLE001 – ohne: Ordner wie gewohnt über „Durchsuchen“
+        except Exception as ex:  # noqa: BLE001 – without it: folders as usual via “Browse”
             logbook.event("window_drop_unavailable", error=str(ex))
         auto = os.environ.get("B2_AUTOCLOSE")
-        if auto:                               # für den automatischen Test auf GitHub
+        if auto:                               # for the automatic test on GitHub
             threading.Timer(float(auto), w.destroy).start()
 
     w.events.closing += on_closing
@@ -110,6 +110,6 @@ def run(port: int = server.PORT) -> None:
         if srv.watcher is not None:
             srv.watcher.stop()
         srv.server_close()
-        srv.wait_idle(5)                       # laufende Anfragen fertig, bevor die Datenbank zugeht
+        srv.wait_idle(5)                       # let running requests finish before the database closes
         srv.core.close()
     logbook.event("app_exit", ui="web")

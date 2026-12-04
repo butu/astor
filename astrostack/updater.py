@@ -1,10 +1,10 @@
-"""Selbst-Aktualisierung der exe über GitHub-Releases.
+"""Self-update of the exe via GitHub releases.
 
-Ablauf: Oben rechts erscheint „Update x.y.z“, sobald auf GitHub eine neuere Version liegt (Prüfung beim Start und
-alle 6 h). Klick → neue exe wird neben die laufende geladen und geprüft → kleines Hilfsskript wartet, bis
-b2stacker beendet ist, tauscht die Datei aus und startet die neue Version. Die alte bleibt als
-b2stacker.old.exe liegen, bis die neue erfolgreich läuft (Rückfall bei Fehlern).
-Läuft nicht während eines Stackings und nicht aus dem Quellcode (dort: git pull).
+Flow: "Update x.y.z" appears in the top right as soon as a newer version is on GitHub (checked at startup and
+every 6 h). Click → the new exe is downloaded next to the running one and verified → a small helper script waits
+until b2stacker has exited, swaps the file and starts the new version. The old one stays as
+b2stacker.old.exe until the new one runs successfully (fallback on errors).
+Does not run during stacking or from source (there: git pull).
 """
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ def _get_json(url: str, timeout=10) -> dict:
 
 
 def check(force: bool = False, fetch=_get_json) -> dict:
-    """Neueste Version auf GitHub (zwischengespeichert). Fehler → newer=False mit error."""
+    """Newest version on GitHub (cached). Error → newer=False with error."""
     with _LOCK:
         if not force and _STATE["info"] and time.time() - _STATE["checked"] < CHECK_EVERY_S:
             return dict(_STATE["info"], download=_STATE["dl"])
@@ -72,7 +72,7 @@ def check(force: bool = False, fetch=_get_json) -> dict:
                     published=rel.get("published_at"), url=asset and asset.get("browser_download_url"),
                     size=asset and asset.get("size"))
         info["newer"] = bool(asset) and is_newer(tag)
-    except Exception as e:  # noqa: BLE001 – offline o. Ä. ist kein Fehler fürs Programm
+    except Exception as e:  # noqa: BLE001 – being offline or similar is not an error for the program
         info["error"] = str(e)[:200]
     with _LOCK:
         _STATE.update(checked=time.time(), info=info)
@@ -80,7 +80,7 @@ def check(force: bool = False, fetch=_get_json) -> dict:
 
 
 def status() -> dict:
-    """Für die Oberfläche; prüft im Hintergrund neu, wenn die letzte Prüfung zu alt ist."""
+    """For the user interface; checks again in the background if the last check is too old."""
     with _LOCK:
         stale = time.time() - _STATE["checked"] > CHECK_EVERY_S
         out = dict(_STATE["info"] or {"current": __version__, "newer": False, "can_install": frozen()},
@@ -165,7 +165,7 @@ def _onefile() -> bool:
 
 
 def _write_cmd(path: str, text: str):
-    """cmd.exe liest Batch-Dateien in der OEM-Codepage (DE: 850) – Umlaute in Pfaden passend kodieren."""
+    """cmd.exe reads batch files in the OEM code page (DE: 850) – encode umlauts in paths accordingly."""
     if sys.platform == "win32":
         try:
             data = text.replace("\n", "\r\n").encode("oem")
@@ -201,7 +201,7 @@ def _download(url: str, dst: str, size: int | None, progress) -> None:
 
 
 def start_install(quit_fn, busy_fn=lambda: None, downloader=_download) -> dict:
-    """Neue Version laden und Austausch anstoßen. quit_fn() beendet b2stacker danach."""
+    """Download the new version and start the swap. quit_fn() then exits b2stacker."""
     exe = exe_path()
     if not exe:
         raise RuntimeError(tr("Started from source code – please update with “git pull”."))
@@ -210,7 +210,7 @@ def start_install(quit_fn, busy_fn=lambda: None, downloader=_download) -> dict:
     info = check()
     if not info.get("newer") or not info.get("url"):
         raise RuntimeError(tr("No newer version found."))
-    if sys.platform == "win32":                 # immer an den festen Ort (installiert oder nicht)
+    if sys.platform == "win32":                 # always to the fixed location (installed or not)
         from . import install as inst
         exe = inst.install_exe()
         os.makedirs(os.path.dirname(exe), exist_ok=True)
@@ -234,16 +234,16 @@ def start_install(quit_fn, busy_fn=lambda: None, downloader=_download) -> dict:
             logbook.event("update_start", current=__version__, latest=info["latest"], exe=exe)
             downloader(info["url"], new, info.get("size"), prog)
             cmd = os.path.join(tempfile.gettempdir(), "b2stacker_update_%d.cmd" % os.getpid())
-            # onefile: der Starter (Elternprozess) hält die exe offen – auf beide warten
+            # onefile: the launcher (parent process) keeps the exe open – wait for both
             ppid = os.getppid() if _onefile() else os.getpid()
             text = SWAP_CMD.format(exe=exe, new=new, old=old, pid=os.getpid(), ppid=ppid, cur=__version__,
                                    new_version=info["latest"], cur_exe=exe_path() or exe,
                                    old_alt="%s.old-%d.exe" % (base, int(time.time())), failfile=fail_file())
             _write_cmd(cmd, text)
-            flags = 0x00000010 if sys.platform == "win32" else 0   # eigenes, sichtbares Fenster mit Hinweis
+            flags = 0x00000010 if sys.platform == "win32" else 0   # own visible window with a notice
             from .appclient import independent_env
             subprocess.Popen(["cmd.exe", "/c", cmd], creationflags=flags, close_fds=True,
-                             cwd=tempfile.gettempdir(), env=independent_env())   # neue exe eigenständig
+                             cwd=tempfile.gettempdir(), env=independent_env())   # new exe on its own
             with _LOCK:
                 _STATE["dl"].update(state="restart")
             logbook.event("update_restart", latest=info["latest"])
@@ -266,7 +266,7 @@ def fail_file() -> str:
 
 
 def cleanup_after_update():
-    """Beim Start: Reste eines Updates entfernen (alte exe), erfolgreiches Update protokollieren."""
+    """At startup: remove update leftovers (old exe), log a successful update."""
     exe = exe_path()
     if not exe:
         return
@@ -275,7 +275,7 @@ def cleanup_after_update():
         logbook.event("update_done", previous=frm, current=__version__)
         with _LOCK:
             _STATE["updated_from"] = frm
-    try:                                        # Grund eines gescheiterten Austauschs (vom Update-Skript)
+    try:                                        # reason of a failed swap (from the update script)
         with open(fail_file(), encoding="oem" if sys.platform == "win32" else "utf-8", errors="replace") as fh:
             why = fh.read().strip()
         os.remove(fail_file())
@@ -287,8 +287,8 @@ def cleanup_after_update():
     base = os.path.splitext(exe)[0]
     olds = glob.glob(glob.escape(base) + ".old*.exe")
     if olds and sys.platform == "win32":
-        # Prozesse der Vorversion beenden (z. B. die Claude-Verbindung, die Claude Desktop aus der alten exe gestartet
-        # hat) – sonst laufen sie als „b2stacker.old…“ weiter und halten die Datei fest
+        # end processes of the previous version (e.g. the Claude connection that Claude Desktop started from the old exe)
+        # – otherwise they keep running as "b2stacker.old…" and hold the file
         killed = []
         for old in olds:
             name = os.path.basename(old)
@@ -310,7 +310,7 @@ def cleanup_after_update():
             try:
                 os.remove(old)
             except OSError:
-                left.append(old)       # läuft noch (z. B. alter MCP-Server) – beim nächsten Start wieder
+                left.append(old)       # still running (e.g. old MCP server) – try again at the next start
         if not left:
             return
         olds = left

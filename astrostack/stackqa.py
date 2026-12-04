@@ -1,10 +1,9 @@
-"""Fertige Stacks: Farbsäume korrigieren, in Kanäle aufteilen, Qualität messen, Vorschau erzeugen.
+"""Finished stacks: correct colour fringes, split into channels, measure quality, create a preview.
 
-Farbsäume: Die Erdatmosphäre bricht Blau stärker als Rot (atmosphärische Dispersion) – je tiefer das Objekt,
-desto weiter liegen die Farbkanäle auseinander. WBPP richtet das Farbbild als Ganzes aus, nicht jeden Kanal
-einzeln. Deshalb wird hier der mittlere Versatz von Rot und Blau gegenüber Grün an den Sternen gemessen und
-mit Subpixel-Genauigkeit zurückgeschoben (kubische Spline-Interpolation). Bei Dualband (Ha/OIII) liegt
-Ha danach exakt auf OIII.
+Colour fringes: the atmosphere refracts blue more than red (atmospheric dispersion) – the lower the object, the
+further apart the colour channels lie. WBPP aligns the colour image as a whole, not each channel separately.
+So the mean offset of red and blue relative to green is measured on the stars and shifted back with sub-pixel
+accuracy (cubic spline interpolation). For dual-band (Ha/OIII) Ha then lies exactly on OIII.
 """
 from __future__ import annotations
 
@@ -19,16 +18,16 @@ from . import xisf
 from .analyze import _stars
 
 FULL = 65535.0
-FRINGE_MIN_PX = 0.15        # ab diesem Versatz wird korrigiert
+FRINGE_MIN_PX = 0.15        # correct from this offset on
 MIN_STARS = 25
 
 
-# ------------------------------------------------------------------ Laden / Speichern
+# ------------------------------------------------------------------ load / save
 
 def load_master(path: str) -> np.ndarray:
-    """Erstes Bild eines XISF-Masters als (C, H, W) float32 in [0,1]."""
+    """First image of an XISF master as (C, H, W) float32 in [0,1]."""
     a = xisf.read_image(path, 0).astype(np.float32)
-    if a.max() > 1.5:          # sollte nicht vorkommen, aber z. B. UInt16-Master
+    if a.max() > 1.5:          # should not happen, but e.g. a UInt16 master
         a = a / FULL
     return a
 
@@ -45,7 +44,7 @@ def keywords_of(path: str) -> dict:
     return out
 
 
-# ------------------------------------------------------------------ Sterne / Versatz
+# ------------------------------------------------------------------ stars / offset
 
 def _lum(img: np.ndarray) -> np.ndarray:
     return img.mean(axis=0) if img.shape[0] > 1 else img[0]
@@ -54,7 +53,7 @@ def _lum(img: np.ndarray) -> np.ndarray:
 def _bg_noise(L: np.ndarray) -> tuple[float, float]:
     s = L[::4, ::4]
     bg = float(np.median(s))
-    # Rauschen aus Nachbarpixel-Differenzen: unempfindlich gegen Nebel und Verläufe
+    # noise from neighbouring pixel differences: insensitive to nebulae and gradients
     a = L[::2, ::2]
     d = (a[:, 1:] - a[:, :-1]).ravel()[::3]
     noise = float(1.4826 * np.median(np.abs(d - np.median(d))) / math.sqrt(2))
@@ -87,7 +86,7 @@ def star_points(L: np.ndarray, maxn: int = 600) -> tuple[int, np.ndarray]:
 
 
 def channel_shifts(img: np.ndarray, ref: int = 1, pts: np.ndarray | None = None) -> dict:
-    """Mittlerer Versatz (dy, dx) jedes Kanals gegenüber Kanal ``ref`` (Grün) in Pixeln."""
+    """Mean offset (dy, dx) of each channel relative to channel ``ref`` (green) in pixels."""
     if img.shape[0] < 3:
         return {}
     if pts is None:
@@ -109,7 +108,7 @@ def channel_shifts(img: np.ndarray, ref: int = 1, pts: np.ndarray | None = None)
 
 
 def align_channels(img: np.ndarray, shifts: dict, log=print) -> tuple[np.ndarray, bool]:
-    """R und B um den gemessenen Versatz zurückschieben, wenn er sichtbar ist."""
+    """Shift R and B back by the measured offset if it is visible."""
     todo = {k: v for k, v in shifts.items() if k in ("R", "B") and math.hypot(*v) >= FRINGE_MIN_PX}
     if not todo:
         return img, False
@@ -121,10 +120,10 @@ def align_channels(img: np.ndarray, shifts: dict, log=print) -> tuple[np.ndarray
     return out, True
 
 
-# ------------------------------------------------------------------ Kennzahlen
+# ------------------------------------------------------------------ key figures
 
 def kpis(img: np.ndarray, pixscale: float | None = None, shifts: dict | None = None) -> dict:
-    """Qualitätskennzahlen eines fertigen Stacks (linear, vor jeder Bearbeitung)."""
+    """Quality figures of a finished stack (linear, before any processing)."""
     L = _lum(img)
     bg, noise = _bg_noise(L)
     n, S = star_points(L, maxn=800)
@@ -132,7 +131,7 @@ def kpis(img: np.ndarray, pixscale: float | None = None, shifts: dict | None = N
     fwhm = float(np.median(S[:, 2])) if len(S) else None
     ecc = float(np.median(S[:, 3])) if len(S) else None
     hfr = _hfr(L, S[:200, :2]) if len(S) else None
-    # Verlauf: Hintergrund in 8×8 Kacheln (unteres Quartil, damit Nebel nicht zählt)
+    # gradient: background in 8×8 tiles (lower quartile, so that nebulae do not count)
     t = np.array([[np.percentile(L[i * H // 8:(i + 1) * H // 8:4, j * W // 8:(j + 1) * W // 8:4], 25)
                    for j in range(8)] for i in range(8)])
     grad = float((t.max() - t.min()) / max(abs(np.median(t)), 1e-9) * 100)
@@ -174,10 +173,10 @@ def _hfr(L: np.ndarray, pts: np.ndarray, r: int = 10) -> float | None:
     return float(np.median(vals)) if len(vals) >= 10 else None
 
 
-# ------------------------------------------------------------------ Vorschau
+# ------------------------------------------------------------------ preview
 
 def stretch(a: np.ndarray, target: float = 0.22) -> np.ndarray:
-    """Automatischer Strich (MTF wie PixInsight STF, gemeinsam über alle Kanäle)."""
+    """Automatic stretch (MTF like PixInsight STF, shared across all channels)."""
     s = a[..., ::4, ::4] if a.ndim == 3 else a[::4, ::4]
     med = float(np.median(s))
     mad = float(np.median(np.abs(s - med))) * 1.4826
@@ -193,7 +192,7 @@ def preview_jpeg(img: np.ndarray, out_path: str, width: int = 1600) -> str:
     C, H, W = img.shape
     step = max(1, W // (width * 2))
     small = img[:, ::step, ::step]
-    if C == 3:   # Kanäle grob angleichen (nur für die Vorschau)
+    if C == 3:   # roughly match the channels (only for the preview)
         med = np.median(small.reshape(3, -1), axis=1)
         small = small - med[:, None, None] + med.mean()
     st = stretch(small)
@@ -205,7 +204,7 @@ def preview_jpeg(img: np.ndarray, out_path: str, width: int = 1600) -> str:
     return out_path
 
 
-# ------------------------------------------------------------------ Gesamtablauf je Lauf
+# ------------------------------------------------------------------ whole flow per run
 
 def final_name(target: str, label: str, date: str, hours: float | None) -> str:
     safe = lambda s: "".join(ch for ch in s if ch.isalnum() or ch in "-_") or "x"   # noqa: E731
@@ -225,7 +224,7 @@ def unique(path: str) -> str:
 
 def process_master(master: str, run: dict, target: str, finaldir: str, previewdir: str, date: str,
                    pixscale: float | None = None, fix_fringes: bool = True, log=print) -> list[dict]:
-    """Master → Endergebnisse (Farbsäume korrigiert, ggf. aufgeteilt) mit Kennzahlen und Vorschau."""
+    """Master → final results (colour fringes corrected, split if needed) with key figures and preview."""
     os.makedirs(finaldir, exist_ok=True)
     img = load_master(master)
     kw = keywords_of(master)

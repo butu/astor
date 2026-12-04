@@ -23,13 +23,13 @@ def test_scan_groups(mixed_tree):
     assert g["nights"] == {"2026-10-12": 4}
     assert ("vdB 131", "RGB") in lights
     assert ("NGC 7000", "L-eXtreme") in lights
-    # Snapshot übersprungen
+    # snapshot skipped
     assert not any("Snapshot" in f.path for grp in inv.lights for f in grp.frames)
     types = {(c["type"], c["filter"]) for c in s["calib"]}
-    assert ("bias", None) in types          # aus IMAGETYP=LIGHT + 0,1 ms erkannt
+    assert ("bias", None) in types          # detected from IMAGETYP=LIGHT + 0.1 ms
     assert ("flat", "HaO3") in types
     assert ("flat", "Ha") in types          # APT "Flat Frame"
-    assert ("dark", None) in types          # Ekos FRAME=Dark und Ordner "Darks"
+    assert ("dark", None) in types          # Ekos FRAME=Dark and folder "Darks"
     bias = next(c for c in s["calib"] if c["type"] == "bias")
     assert bias["type_reasons"] == ["exposure"] and bias["warnings"]
     assert not inv.errors
@@ -55,7 +55,7 @@ def test_target_guess_without_object(tmp_path):
 
 
 def test_bias_in_snapshot_folder_found(tmp_path):
-    """NINA legt Bias oft unter Bias/SNAPSHOT/… ab – die müssen gefunden werden, Test-Lights dort nicht."""
+    """NINA often puts bias under Bias/SNAPSHOT/… – those must be found, test lights there must not."""
     from .conftest import NINA_LIGHT, make_fits
     r = str(tmp_path)
     hb = dict(NINA_LIGHT, EXPOSURE=0.0001, EXPTIME=0.0001)

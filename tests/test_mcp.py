@@ -1,4 +1,4 @@
-"""MCP-Server: Protokoll, echter Unterprozess über Pipes und der komplette Ablauf bis zum fertigen Stack."""
+"""MCP server: protocol, real subprocess over pipes and the complete pipeline up to the finished stack."""
 import io
 import json
 import os
@@ -15,7 +15,7 @@ from .test_hardening import star_field
 
 
 def _data(tmp_path):
-    """Kleiner, aber realistischer Satz: 4 Lights (ruhige Sterne), 6 Flats, 6 Bias."""
+    """Small but realistic set: 4 lights (calm stars), 6 flats, 6 bias."""
     root = tmp_path / "data"
     for i in range(4):
         make_fits(str(root / "vdB 131" / "2026-10-12" / "HaO3" / ("L_%d.fits" % i)),
@@ -32,7 +32,7 @@ def _data(tmp_path):
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-# ------------------------------------------------------------------ Protokoll
+# ------------------------------------------------------------------ protocol
 
 class _FakeTools:
     def status(self, a):
@@ -89,7 +89,7 @@ def test_protocol_edge_cases():
     assert s.handle({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "rm_rf"}})["error"]["code"] == -32602
     assert s.handle({"jsonrpc": "2.0", "id": 6, "method": "tools/call",
                      "params": {"name": "status", "arguments": "x"}})["error"]["code"] == -32602
-    assert s.handle({"jsonrpc": "2.0", "id": 7, "result": {}}) is None        # Antwort eines Clients
+    assert s.handle({"jsonrpc": "2.0", "id": 7, "result": {}}) is None        # answer of a client
     s.serve(io.BytesIO(b"kein json\n\n[1]\n"))
     codes = [r["error"]["code"] for r in _responses(out)]
     assert codes == [-32700, -32600]
@@ -106,7 +106,7 @@ def test_tool_errors_are_results_not_crashes():
     assert by_id[3]["isError"] and "Absturz im Werkzeug" in by_id[3]["content"][0]["text"]
 
 
-# ------------------------------------------------------------------ App + Werkzeuge im selben Prozess
+# ------------------------------------------------------------------ app + tools in the same process
 
 
 # ------------------------------------------------------------------ echter Unterprozess (stdin/stdout-Pipes)
@@ -139,13 +139,13 @@ def test_subprocess_speaks_mcp_over_pipes(tmp_path):
     assert all(set(m) <= {"jsonrpc", "id", "result", "error"} for m in lines), "nur JSON-RPC auf stdout"
 
 
-# ------------------------------------------------------------------ Claude-Desktop-Konfiguration
+# ------------------------------------------------------------------ Claude desktop configuration
 
 def test_claude_config_merge_backup_and_remove(tmp_path, monkeypatch):
     cfg = tmp_path / "Claude" / "claude_desktop_config.json"
     monkeypatch.setenv("B2_CLAUDE_CONFIG", str(cfg))
     with pytest.raises(ValueError, match="nicht gefunden"):
-        claude_link.install()                            # Claude-Ordner fehlt
+        claude_link.install()                            # Claude folder missing
     cfg.parent.mkdir()
     st = claude_link.status()
     assert st["claude_found"] and not st["installed"]
@@ -175,7 +175,7 @@ def test_claude_config_broken_file_is_never_overwritten(tmp_path, monkeypatch):
 
 
 def test_claude_store_app_found_without_config(tmp_path, monkeypatch):
-    """Store-/MSIX-Claude ohne Konfigurationsdatei: Paketordner reicht, sonst „nicht gefunden“ samt Suchorten."""
+    """Store/MSIX Claude without a config file: the package folder is enough, otherwise "not found" with the searched places."""
     import sys as _sys
     from astrostack import claude_link
     monkeypatch.delenv("B2_CLAUDE_CONFIG", raising=False)

@@ -1,4 +1,4 @@
-"""Neubau: Arbeitsverzeichnis, Projekte und automatischer Ablauf (Schritte 1–3) auf der Datenbank."""
+"""Working directory, projects and automatic pipeline (steps 1–3) on the database."""
 import json
 import os
 import shutil
@@ -61,7 +61,7 @@ def test_projects_create_rename_folders(env):
     ws, db, data = env
     pid = library.create_project(db, ws, "vdB 131", "Reflexionsnebel", [data, data + os.sep])
     assert os.path.isdir(ws.project_dir("vdB 131"))
-    assert db.value("SELECT COUNT(*) FROM source_folders WHERE project_id = ?", (pid,)) == 1   # doppelt = einmal
+    assert db.value("SELECT COUNT(*) FROM source_folders WHERE project_id = ?", (pid,)) == 1   # twice = once
     assert db.value("SELECT COUNT(*) FROM fields WHERE project_id = ?", (pid,)) == 1
     with pytest.raises(library.LibraryError, match="gibt es schon"):
         library.create_project(db, ws, "VDB 131")
@@ -80,7 +80,7 @@ def test_flow_discovers_reads_and_measures(env):
     pid = library.create_project(db, ws, "vdB 131", folders=[data])
     steps = []
     res = flow.run_project(db, ws, pid, progress=lambda **kw: steps.append(kw.get("step")), workers=1)
-    assert res["discover"]["new"] == 7 and res["discover"]["offline"] == 0          # .txt zählt nicht
+    assert res["discover"]["new"] == 7 and res["discover"]["offline"] == 0          # .txt does not count
     assert res["headers"] == {"read": 7, "errors": 0}
     assert res["measure"]["measured"] == 7 and res["measure"]["errors"] == 0
     assert {"Neue Dateien suchen", "Header lesen", "Frames vermessen"} <= set(steps)
@@ -97,7 +97,7 @@ def test_flow_discovers_reads_and_measures(env):
     assert db.value("SELECT COUNT(*) FROM setups") == 1
     meta = json.loads(db.value("SELECT meta_json FROM files WHERE type = 'light' LIMIT 1"))
     assert meta["filter"] == "HaO3" and meta["object"] == "vdB 131"
-    # zweiter Durchlauf: nichts zu tun
+    # second pass: nothing to do
     again = flow.run_project(db, ws, pid, workers=1)
     assert again["discover"]["new"] == 0 and again["headers"]["read"] == 0 and again["measure"]["measured"] == 0
 
@@ -109,11 +109,11 @@ def test_changed_missing_back_and_moved_files(env):
     light = os.path.join(data, "vdB 131", "2026-10-12", "HaO3", "L_0000.fits")
     fid = db.value("SELECT id FROM files WHERE path = ?", (os.path.realpath(light),))
     assert flow.decide(db, pid, [fid], "skip", "Wolken") == 1
-    # geändert → Messung neu
+    # changed → measure again
     make_fits(light, dict(NINA_LIGHT, GAIN=101), data=_stars(5))
     r = flow.run_project(db, ws, pid, workers=1)
     assert r["discover"]["changed"] == 1 and r["measure"]["measured"] == 1
-    # verschoben → fehlt, wird über Prüfsumme wiedergefunden, Entscheidung bleibt
+    # moved → missing, found again via checksum, the decision stays
     moved = os.path.join(data, "sortiert", "L_0000.fits")
     os.makedirs(os.path.dirname(moved))
     shutil.move(light, moved)
@@ -122,7 +122,7 @@ def test_changed_missing_back_and_moved_files(env):
     new_id = db.value("SELECT id FROM files WHERE path = ?", (os.path.realpath(moved),))
     assert db.one("SELECT reason FROM file_status WHERE file_id = ?", (new_id,))["reason"] == "Wolken"
     assert db.value("SELECT COUNT(*) FROM files WHERE id = ?", (fid,)) == 0
-    # gelöscht → „Datei fehlt“, zurückgelegt → wieder da
+    # deleted → "file missing", put back → there again
     bias = os.path.join(data, "Bias", "B_0000.fits")
     keep = bias + ".bak"
     os.rename(bias, keep)
@@ -142,7 +142,7 @@ def test_offline_source_keeps_files(env, tmp_path):
     assert r["discover"]["offline"] == 1
     assert db.value("SELECT online FROM source_folders WHERE path = ?", (os.path.abspath(gone),)) == 0
     moved = str(tmp_path / "weg")
-    os.rename(data, moved)                                   # ganze Quelle offline
+    os.rename(data, moved)                                   # whole source offline
     r = flow.run_project(db, ws, pid, workers=1)
     assert r["discover"]["offline"] == 2 and r["discover"]["missing"] == 0
     assert db.value("SELECT COUNT(*) FROM files WHERE missing_since IS NOT NULL") == 0
@@ -189,7 +189,7 @@ def test_parallel_measure(env):
 def test_assess_marks_rejected_folder_and_keeps_manual(env):
     ws, db, data = env
     blurred = np.clip(_stars(3).astype(float) * 0 + 1200 + np.random.default_rng(3).normal(0, 15, (128, 192)),
-                      0, 65535).astype(np.uint16)                       # keine Sterne → Wolken
+                      0, 65535).astype(np.uint16)                       # no stars → clouds
     make_fits(os.path.join(data, "vdB 131", "2026-10-12", "HaO3", "L_0003.fits"),
               dict(NINA_LIGHT, **{"DATE-OBS": "2026-10-12T20:40:00"}), data=blurred)
     pid = library.create_project(db, ws, "vdB 131", folders=[data])
@@ -226,9 +226,9 @@ def _calib_tree(data):
     hf = dict(NINA_LIGHT, IMAGETYP="FLAT", EXPOSURE=1.0, EXPTIME=1.0,
               **{"DATE-OBS": "2026-10-31T17:00:00", "DATE-LOC": "2026-10-31T18:00:00"})
     hf.pop("OBJECT")
-    for i in range(2, 5):                                          # jetzt 5 Flats am 31.10.
+    for i in range(2, 5):                                          # now 5 flats on 31.10.
         make_fits(os.path.join(data, "FLAT", "2026-10-31", "F_%04d.fits" % i), hf, shape=(128, 192), value=30000)
-    for i in range(3):                                             # Flats derselben Nacht, aber anderer Gain
+    for i in range(3):                                             # flats from the same night but a different gain
         make_fits(os.path.join(data, "FLAT", "2026-10-12", "F_%04d.fits" % i),
                   dict(hf, GAIN=0, **{"DATE-OBS": "2026-10-12T17:00:00", "DATE-LOC": "2026-10-12T18:00:00"}),
                   shape=(128, 192), value=30000)
@@ -256,7 +256,7 @@ def test_calibration_matching_by_header(env):
     assert len(ha["bias"]["file_ids"]) == 4 and "Bias" in ha["bias"]["reason"]
     assert ha["darks"]["file_ids"] == [] and "ohne Darks" in ha["darks"]["reason"]
     assert ha["problems"] == []
-    rgb = runs["RGB"]                                               # RGB-Lights nie mit HaO3-Flats
+    rgb = runs["RGB"]                                               # RGB lights never with HaO3 flats
     assert rgb["nights"][0]["flats"]["file_ids"] == []
     assert "keine Flats mit Filter RGB" in rgb["nights"][0]["flats"]["reason"]
     assert rgb["problems"] and "20.07." in rgb["problems"][0]
@@ -272,7 +272,7 @@ def test_calibration_too_few_and_old(env):
     assert run["bias"]["file_ids"] == [] and "nur 1 Bias" in run["bias"]["reason"]
     assert len(run["problems"]) == 2
     old = calib.FLAT_WARN_DAYS
-    try:                                                             # weit entfernte Flats: kein Ausschluss, kein Befund
+    try:                                                             # far-away flats: no exclusion, no finding
         calib.FLAT_WARN_DAYS = 5
         fl = calib.match_project(db, pid)[0]["nights"][0]["flats"]
         assert fl.get("days", 0) > 5 or "zu wenige" in fl["reason"]
@@ -291,7 +291,7 @@ def test_plan_settings_reasons_and_edits(env):
     p = fp.update_plan(db, pid, ws.root)
     runs = {r["filter"]: r for r in p["runs"]}
     ha, rgb = runs["HaO3"], runs["RGB"]
-    assert p["runs"][0]["filter"] == "RGB"                          # Breitband zuerst (Referenz für alle)
+    assert p["runs"][0]["filter"] == "RGB"                          # broadband first (reference for all)
     assert ha["mode"] == "extract" and ha["stack_mode"] == "separated" and ha["outputs"] == ["Ha", "OIII"]
     wv = fp.wbpp_values(ha)
     assert wv["debayerOutputMethod"] == 1 and wv["recombineRGB"] is False
@@ -300,7 +300,7 @@ def test_plan_settings_reasons_and_edits(env):
     assert fp.wbpp_values(rgb)["debayerOutputMethod"] == 0
     assert ha["enabled"] and ha["why_off"] is None and ha["reference_id"] in ha["light_ids"]
     assert rgb["enabled"] is False and "keine Flats" in rgb["why_off"]
-    assert ha["align_to"] is None                                   # RGB ist aus → HaO3 ist erster aktiver Lauf
+    assert ha["align_to"] is None                                   # RGB is off → HaO3 is the first active run
     s = {x["key"]: x for x in ha["settings"]}
     assert s["fast_integration"]["value"] is False and "200" in s["fast_integration"]["why"]
     assert s["rejection"]["value"] == "percentile" and "3 Frames" in s["rejection"]["why"]
@@ -308,7 +308,7 @@ def test_plan_settings_reasons_and_edits(env):
     assert all(x["why"] for x in ha["settings"])
     assert fp.wbpp_values(ha)["autoIntegrationMode"] is False and fp.wbpp_values(ha)["rejection_4"] == 0
     assert fp.load_plan(db, pid)["runs"][0]["id"] == p["runs"][0]["id"]
-    # Änderungen überleben eine Neuberechnung
+    # changes survive a recomputation
     p2 = fp.edit_plan(db, pid, ws.root, options={"local_normalization": True},
                       runs={rgb["id"]: {"enabled": True}})
     r2 = {r["filter"]: r for r in p2["runs"]}
@@ -358,12 +358,12 @@ def test_plan_top_percent_reference_label_and_manual_calibration(env):
                                                          "top_percent": 34}})
     h3 = next(r for r in p3["runs"] if r["id"] == ha["id"])
     assert h3["flats"][0]["file_ids"] and h3["flats"][0]["manual"] and h3["lights"] == 3   # mind. 3 Lights bleiben
-    # Sternerkennung von Hand (wie aus der Oberfläche: Text) → als Zahl gespeichert; Unsinn wird abgelehnt
+    # star detection by hand (as from the UI: text) → stored as a number; nonsense is rejected
     p4 = fp.edit_plan(db, pid, ws.root, runs={ha["id"]: {"star_detection": {"maxStarDistortion": "0,52",
                                                                              "hotPixelFilterRadius": "2"}}})
     sd4 = next(s for s in next(r for r in p4["runs"] if r["id"] == ha["id"])["settings"] if s["key"] == "star_detection")
     assert sd4["value"]["maxStarDistortion"] == 0.52 and sd4["value"]["hotPixelFilterRadius"] == 2
-    assert sd4["value"]["minStructureSize"] == 7                       # frühere Eingabe bleibt
+    assert sd4["value"]["minStructureSize"] == 7                       # earlier input stays
     with pytest.raises(ValueError, match="hotPixelFilterRadius"):
         fp.edit_plan(db, pid, ws.root, runs={ha["id"]: {"star_detection": {"hotPixelFilterRadius": "zwei"}}})
     with pytest.raises(ValueError, match="unbekannt"):
@@ -371,9 +371,9 @@ def test_plan_top_percent_reference_label_and_manual_calibration(env):
 
 
 def test_flat_distance_is_quiet_and_manual_choice_is_confirmed(env):
-    """Feedback 0.13.1 („Ruhe, wenn alles passt“): Der Abstand zu den Flats ist nie ein Befund und muss nicht abgehakt
-    werden – über 14 Tage nur ``far`` für eine leise Zeile. Von Hand gewählte Flats gelten als bestätigt: ihre
-    Befunde erscheinen nur noch als Hinweis (info), nie als Warnung."""
+    """Feedback 0.13.1 ("quiet when everything is fine"): the distance to the flats is never a finding and never needs
+        ticking off – over 14 days only ``far`` for a quiet line. Flats chosen by hand count as confirmed: their
+        findings only appear as a note (info), never as a warning."""
     from astrostack.flow import calib
     from astrostack.flow import plan as fp
     ws, db, data = env

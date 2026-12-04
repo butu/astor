@@ -1,27 +1,27 @@
 #engine v8
 // ----------------------------------------------------------------------------
-// b2stacker – Startskript für PixInsight/WBPP (Weg B aus dem Konzept).
+// b2stacker – launch script for PixInsight/WBPP (route B of the concept).
 //
-// Aufruf (keine Pfade auf der Kommandozeile außer dem Auftrag):
-//   PixInsight.exe -n --automation-mode -r="<dieses Skript>,job=<auftrag.json>" --force-exit
+// Call (no paths on the command line except the job):
+//   PixInsight.exe -n --automation-mode -r="<this script>,job=<job.json>" --force-exit
 //
-// Der Auftrag (JSON, von b2stacker geschrieben) enthält:
-//   outputDirectory  Ausgabeordner (in <workdir>/temp)
-//   result           Ergebnisdatei, die dieses Skript schreibt
-//   status           Statusdatei für das Event-Script (Fortschritt)
-//   eventScript      Pfad zum Event-Script (optional)
-//   sessionKeyword   Name des Gruppen-Schlüssels, der Lights und Flats einer Nacht verbindet
-//   params           WBPP-Einstellungen als { engineEigenschaft: Wert }
-//   indexed          WBPP-Einstellungen je Bildtyp (Bias, Dark, Flat, Light), z. B. { "rejection": [null, null, null, 3] };
-//                    Rejection als Nummer wie in der WBPP-Hilfe: 0 Percentile, 1 Winsorized, 2 Linear Fit, 3 ESD, 4 RCR, 5 Auto
+// The job (JSON, written by b2stacker) contains:
+//   outputDirectory  output folder (in <workdir>/temp)
+//   result           result file that this script writes
+//   status           status file for the event script (progress)
+//   eventScript      path to the event script (optional)
+//   sessionKeyword   name of the grouping keyword that links the lights and flats of one night
+//   params           WBPP settings as { engineProperty: value }
+//   indexed          WBPP settings per frame type (bias, dark, flat, light), e.g. { "rejection": [null, null, null, 3] };
+//                    rejection as a number as in the WBPP help: 0 Percentile, 1 Winsorized, 2 Linear Fit, 3 ESD, 4 RCR, 5 Auto
 //   files            [{ path, type: bias|dark|flat|light, session? }]
-//   drizzle          optional { enabled, scale, dropShrink, function } für alle Light-Gruppen nach der Kalibrierung
-//   dryRun           true = nur Gruppen bilden und melden, nicht rechnen
+//   drizzle          optional { enabled, scale, dropShrink, function } for all light groups after calibration
+//   dryRun           true = only build and report the groups, do not compute
 //
-// Wichtig: PixInsight 1.9.6 führt Skripte ohne "#engine v8" in der ersten Zeile nicht aus.
-// Echte Pfade, keine Links/Kopien; Kommas in Pfaden sind hier kein Problem.
+// Important: PixInsight 1.9.6 does not run scripts without "#engine v8" in the first line.
+// Real paths, no links/copies; commas in paths are no problem here.
 // ----------------------------------------------------------------------------
-// b2stacker setzt den Pfad beim Schreiben des Skripts ein (WBPP der verwendeten PixInsight-Installation):
+// b2stacker fills in the path when writing the script (WBPP of the PixInsight installation in use):
 #include "__WBPP_MAIN__"
 
 function b2Arg( name )
@@ -69,9 +69,9 @@ function b2Run()
       engine.parametersManager.setDefaultParameters();
 
       out.phase = "params";
-      // Startprüfung: jede Einstellung muss es in dieser WBPP-Version geben, und zwar mit derselben Art
-      // (Zahl/ja-nein/Text) wie die Voreinstellung. Sonst scheitert WBPP erst mitten im Lauf (z. B.
-      // StarAlignment.hotPixelFilterRadius(): numeric value expected) – hier fällt es nach Sekunden auf.
+      // Start check: every setting must exist in this WBPP version, with the same type
+      // (number/yes-no/text) as the default. Otherwise WBPP only fails in the middle of the run (e.g.
+      // StarAlignment.hotPixelFilterRadius(): numeric value expected) – here it shows up after seconds.
       out.paramErrors = [];
       out.paramTypes = {};
       for ( let k in job.params || {} )
@@ -79,13 +79,13 @@ function b2Run()
          let v = job.params[ k ], d = engine[ k ];
          out.paramTypes[ k ] = d === undefined ? "undefined" : d === null ? "null" : typeof d;
          if ( d === undefined )
-            out.paramErrors.push( k + ": gibt es in WBPP " + BPP.Version.WBPP_VERSION + " nicht" );
+            out.paramErrors.push( k + ": does not exist in WBPP " + BPP.Version.WBPP_VERSION );
          else if ( d !== null && typeof d != typeof v )
-            out.paramErrors.push( k + ": WBPP erwartet " + typeof d + ", bekommen " + typeof v + " (" + v + ")" );
+            out.paramErrors.push( k + ": WBPP expects " + typeof d + ", got " + typeof v + " (" + v + ")" );
       }
       if ( out.paramErrors.length > 0 )
       {
-         out.error = "Einstellungen passen nicht zu WBPP – nichts gerechnet: " + out.paramErrors.join( "; " );
+         out.error = "Settings do not fit WBPP – nothing computed: " + out.paramErrors.join( "; " );
          return;
       }
       for ( let k in job.params || {} )
@@ -95,7 +95,7 @@ function b2Run()
          let arr = job.indexed[ k ];
          for ( let i = 0; i < arr.length; ++i )
             if ( arr[ i ] !== null && arr[ i ] !== undefined )
-               // engine.rejection[] erwartet ImageIntegration-Konstanten, nicht die Nummern 0–5 der Hilfe
+               // engine.rejection[] expects ImageIntegration constants, not the numbers 0–5 of the help
                engine[ k ][ i ] = ( k == "rejection" ) ? engine.rejectionFromIndex( arr[ i ] ) : arr[ i ];
       }
       out.rejection = engine.rejection.map( r => engine.rejectionName( r ) );

@@ -1,14 +1,14 @@
-"""Automatischer Ablauf (Konzept Abschnitt 5): alles automatisch außer Stacken.
+"""Automatic flow: everything is automatic except stacking.
 
-Pro Datei, einmal, im Hintergrund:
-  1. Entdecken (``discover``)  – Pfad, Größe, Datum, ohne die Datei zu öffnen
-  2. Header lesen (``headers``) – Typ, Filter, Kamera, Gain, Belichtung …
-  3. Vermessen (``measure``)    – Datei genau einmal lesen: Prüfsumme, Messwerte, Thumbnail
-Pro Projekt, aus der Datenbank:
-  4. Zuordnen & bewerten, 5. Plan aktualisieren (folgen)
+Per file, once, in the background:
+  1. Discover (``discover``)  – path, size, date, without opening the file
+  2. Read headers (``headers``) – type, filter, camera, gain, exposure …
+  3. Measure (``measure``)    – read the file exactly once: checksum, measurements, thumbnail
+Per project, from the database:
+  4. Assign & rate, 5. update the plan (follow)
 
-Jeder Schritt speichert seine Versionsnummer; ändert sich ein Schritt, rechnet er nur die betroffenen Dateien
-nach. ``run_project`` führt die Schritte für ein Projekt nacheinander aus.
+Every step stores its version number; if a step changes, it only recalculates the affected files.
+``run_project`` runs the steps for one project one after another.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ __all__ = ["ASSESS_VERSION", "HEADER_VERSION", "MEASURE_VERSION", "assess_projec
 
 
 def run_project(db, ws, pid: int, progress=None, cancel=None, workers: int = 2) -> dict:
-    """Schritte 1–4 für ein Projekt. → Zusammenfassung je Schritt"""
+    """Steps 1–4 for one project. → summary per step"""
     out = {"discover": discover_project(db, pid, progress=progress, cancel=cancel)}
     out["headers"] = read_headers(db, pid, progress=progress, cancel=cancel)
     out["measure"] = measure_files(db, ws, pid, progress=progress, cancel=cancel, workers=workers)

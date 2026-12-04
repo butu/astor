@@ -1,12 +1,12 @@
-"""Vorhandene Stacks übernehmen: Ergebnisse aus b2stacker 0.10 oder direkt aus PixInsight/WBPP.
+"""Import existing stacks: results from b2stacker 0.10 or directly from PixInsight/WBPP.
 
-Was übernommen werden kann:
-- ein Ordner eines alten 0.10-Projekts (mit ``stacks.json``): alle Stacks samt Datum, Belichtung und Notiz
-- ein WBPP-Ausgabeordner oder ein Ordner mit Ergebnissen: alle ``masterLight*``-Dateien darin (bis 3 Ebenen tief)
-- einzelne Bilddateien (XISF/FITS/TIFF) – jede wird ein eigener Stack
+What can be imported:
+- a folder of an old 0.10 project (with ``stacks.json``): all stacks with date, exposure and note
+- a WBPP output folder or a folder with results: all ``masterLight*`` files in it (up to 3 levels deep)
+- single image files (XISF/FITS/TIFF) – each becomes its own stack
 
-Die Dateien bleiben, wo sie sind, und gehören nicht b2stacker (``owned = 0``): Löschen eines übernommenen
-Stacks entfernt nur den Eintrag, nie die Datei. Vorschau und Qualitätswerte rechnet danach ``stackview`` aus.
+The files stay where they are and do not belong to b2stacker (``owned = 0``): deleting an imported
+stack only removes the entry, never the file. ``stackview`` then computes preview and quality values.
 """
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ def _header(path: str) -> dict:
     try:
         from .fitsmeta import read_header
         return {str(k).upper(): v for k, v in dict(read_header(path)).items()}
-    except Exception:  # noqa: BLE001 – TIFF oder unlesbar: dann eben ohne Kopfdaten
+    except Exception:  # noqa: BLE001 – TIFF or unreadable: then simply without header data
         return {}
 
 
@@ -77,8 +77,8 @@ _NIMG_RX = re.compile(r"numberOfImages\s*[:=]\s*(\d+)", re.I)
 
 
 def _integrated_count(path: str, h: dict) -> int | None:
-    """Wie viele Frames integriert wurden: ``NCOMBINE`` oder PixInsights HISTORY-Eintrag
-    „ImageIntegration.numberOfImages: N“ (FITS-HISTORY oder XISF-Keyword samt Kommentar)."""
+    """How many frames were integrated: ``NCOMBINE`` or PixInsight's HISTORY entry
+    "ImageIntegration.numberOfImages: N" (FITS HISTORY or XISF keyword including comment)."""
     n = int(_num(h.get("NCOMBINE")) or 0)
     if n:
         return n
@@ -100,7 +100,7 @@ def _integrated_count(path: str, h: dict) -> int | None:
 
 
 def hours_from_name(name: str) -> float | None:
-    """Gesamtbelichtung aus dem Dateinamen – so benennt b2stacker 0.10 seine Ergebnisse („…_4.7h.xisf“, „8h30“)."""
+    """Total exposure from the file name – this is how b2stacker 0.10 names its results ("…_4.7h.xisf", "8h30")."""
     m = _HOURS_RX.search(os.path.splitext(os.path.basename(name))[0])
     if not m:
         return None
@@ -111,9 +111,9 @@ def hours_from_name(name: str) -> float | None:
 
 
 def describe(path: str) -> dict:
-    """Lauf-Name, Frames, Belichtung und Datum eines Masters. Gesamtbelichtung: Frames (``NCOMBINE`` oder
-    HISTORY) × Einzelbelichtung, sonst aus dem Dateinamen; ``exposure_s`` bleibt leer, wenn nichts davon geht – dann
-    kann man sie am Stack von Hand eintragen. (Feedback 0.13.1: WBPP-Master tragen nur die Einzelbelichtung.)"""
+    """Run name, frames, exposure and date of a master. Total exposure: frames (``NCOMBINE`` or
+    HISTORY) × single exposure, otherwise from the file name; ``exposure_s`` stays empty if none of that works – then
+    it can be entered by hand on the stack. (Feedback 0.13.1: WBPP masters only carry the single exposure.)"""
     h = _header(path)
     name = os.path.basename(path)
     m = _FILTER_RX.search(name)
@@ -130,7 +130,7 @@ def describe(path: str) -> dict:
 
 
 def fill_missing(db: dbm.Database, pid: int) -> int:
-    """Übernommene Stacks ohne Gesamtbelichtung (vor 0.14) einmal nachtragen. → Anzahl"""
+    """Fill in imported stacks without total exposure (before 0.14) once. → count"""
     n = 0
     for r in db.query("SELECT s.id, a.path FROM stacks s JOIN assets a ON a.stack_id = s.id WHERE s.project_id = ? "
                       "AND s.exposure_s IS NULL AND s.settings_json LIKE '%\"imported\": true%'", (pid,)):
@@ -145,7 +145,7 @@ def fill_missing(db: dbm.Database, pid: int) -> int:
 
 
 def set_exposure(db: dbm.Database, pid: int, sid: int, hours: float | None) -> None:
-    """Gesamtbelichtung eines übernommenen Stacks von Hand (Stunden; ``None`` = unbekannt)."""
+    """Total exposure of an imported stack set by hand (hours; ``None`` = unknown)."""
     if hours is not None and not (0 < float(hours) < 10000):
         raise ValueError(tr("Exposure: hours greater than 0"))
     r = db.one("SELECT settings_json FROM stacks WHERE id = ? AND project_id = ?", (sid, pid))
@@ -158,7 +158,7 @@ def set_exposure(db: dbm.Database, pid: int, sid: int, hours: float | None) -> N
 
 
 def _legacy_records(folder: str) -> list[dict]:
-    """Stacks aus einem 0.10-Projektordner (``stacks.json``)."""
+    """Stacks from a 0.10 project folder (``stacks.json``)."""
     p = os.path.join(folder, "stacks.json")
     try:
         with open(p, encoding="utf-8") as fh:
@@ -183,7 +183,7 @@ def _legacy_records(folder: str) -> list[dict]:
 
 
 def collect(paths: list[str]) -> list[dict]:
-    """Ausgewählte Dateien/Ordner → Kandidaten [{path, label?, note?, created_at?, hours?, frames?}]"""
+    """Selected files/folders → candidates [{path, label?, note?, created_at?, hours?, frames?}]"""
     seen, out = set(), []
 
     def add(c):

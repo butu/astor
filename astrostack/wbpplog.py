@@ -1,10 +1,10 @@
-"""WBPP-Protokoll auswerten – vor allem: hat die Registrierung (StarAlignment) jeden Frame richtig erwischt?
+"""Evaluate the WBPP log – above all: did registration (StarAlignment) get every frame right?
 
-Hintergrund (NGC 1999, 2026-11-01): StarAlignment meldete für einen völlig normalen Frame „Registration successful“,
-obwohl RANSAC nur 18 von 527 Sternpaaren fand (Inliers 3 %, Maßstab 0,953 – physikalisch unmöglich). Die
-Verzerrungskorrektur hat das Bild danach wild verbogen; helle Sterne landeten in einer anderen Bildecke. Die
-Pixel-Ablehnung hat die Sternkerne entfernt, Halos und Spikes blieben → dunkle „Löcher“ mit Spikes im Stack.
-WBPP selbst bricht in so einem Fall nicht ab – also prüfen wir das Protokoll selbst.
+Background (NGC 1999, 2026-11-01): StarAlignment reported “Registration successful” for a completely normal
+frame, although RANSAC only found 18 of 527 star pairs (inliers 3 %, scale 0.953 – physically impossible). The
+distortion correction then bent the image wildly; bright stars ended up in another corner. Pixel rejection
+removed the star cores, halos and spikes stayed → dark “holes” with spikes in the stack.
+WBPP itself does not abort in such a case – so we check the log ourselves.
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import os
 import re
 from .i18n import tr
 
-# Grenzwerte: gute Frames liegen bei Maßstab 0,999–1,001 (gleiche Optik!), Quality > 0,7, Inliers > 0,3
+# limits: good frames have scale 0.999–1.001 (same optics!), quality > 0.7, inliers > 0.3
 SCALE_TOL = 0.01
 MIN_INLIERS = 0.05
 MIN_QUALITY = 0.40
@@ -40,12 +40,12 @@ def newest_log(logdir: str) -> str | None:
 
 
 def registrations(text: str) -> list[dict]:
-    """Je registriertem Frame die Kennzahlen aus dem StarAlignment-Teil des WBPP-Protokolls."""
+    """Key figures per registered frame from the StarAlignment part of the WBPP log."""
     out: list[dict] = []
     cur: dict | None = None
     in_sa = False
     for raw in text.splitlines():
-        line = re.sub(r"^\[[^\]]*\]\s?", "", raw)        # Zeitstempel weg
+        line = re.sub(r"^\[[^\]]*\]\s?", "", raw)        # drop the timestamp
         if "Begin registration of light frames" in line:
             in_sa = True
             continue
@@ -89,15 +89,15 @@ def reference_of(regs: list[dict]) -> str | None:
     return None
 
 
-LOCK_PX = 0.5          # Verschiebung unter 0,5 px zwischen verschiedenen Nächten/Meridianseiten ist unmöglich
+LOCK_PX = 0.5          # a shift below 0.5 px between different nights/pier sides is impossible
 
 
 def judge(regs: list[dict], info: dict | None = None) -> list[dict]:
-    """Verdächtige Registrierungen mit Begründung (deutsch). Leere Liste = alles plausibel.
+    """Suspicious registrations with a reason. Empty list = everything plausible.
 
-    info: {stem (klein): {"night": …, "pier": …}} der Original-Lights – damit wird erkannt, wenn StarAlignment die
-    Bilder am Sensor (Hotpixel) statt am Himmel ausgerichtet hat: Bilder aus anderer Nacht oder von der anderen
-    Meridianseite liegen dann „perfekt“ (0,0 px, 0,0°) auf der Referenz. → lock=True."""
+    info: {stem (lower case): {"night": …, "pier": …}} of the original lights – this detects when StarAlignment
+    aligned the images on the sensor (hot pixels) instead of the sky: images from another night or from the other
+    pier side then lie “perfectly” (0.0 px, 0.0°) on the reference. → lock=True."""
     bad = []
     ref = reference_of(regs)
     rinfo = (info or {}).get(stem(ref).lower()) if ref else None
@@ -133,7 +133,7 @@ def judge(regs: list[dict], info: dict | None = None) -> list[dict]:
 
 
 def check_registration(outdir: str, info: dict | None = None) -> dict:
-    """Protokoll des letzten WBPP-Laufs in <outdir>/logs prüfen."""
+    """Check the log of the latest WBPP run in <outdir>/logs."""
     log = newest_log(os.path.join(outdir, "logs"))
     if not log:
         return {"log": None, "frames": 0, "bad": []}
@@ -150,13 +150,13 @@ _SUFFIX = re.compile(r"(_(c|cc|d|r|a|n|cfa))+$", re.I)
 
 
 def stem(path: str) -> str:
-    """Name eines Zwischenprodukts → Name des Original-Lights (…_0034_c_d_r.xisf → …_0034)."""
+    """Name of an intermediate product → name of the original light (…_0034_c_d_r.xisf → …_0034)."""
     b = os.path.splitext(os.path.basename(path.replace("\\", "/")))[0]
     return _SUFFIX.sub("", b)
 
 
 def light_info(lights: list[str]) -> dict:
-    """{stem: {night, pier}} aus den FITS-Headern der Original-Lights (nur Header, schnell)."""
+    """{stem: {night, pier}} from the FITS headers of the original lights (headers only, fast)."""
     from .fitsmeta import read_meta
     out = {}
     for p in lights:
@@ -170,7 +170,7 @@ def light_info(lights: list[str]) -> dict:
 
 
 def map_to_lights(bad: list[dict], lights: list[str]) -> list[str]:
-    """Verdächtige WBPP-Dateien den Original-Lights des Plans zuordnen."""
+    """Assign suspicious WBPP files to the original lights of the plan."""
     by = {}
     for p in lights:
         by.setdefault(stem(p).lower(), p)
@@ -180,7 +180,7 @@ def map_to_lights(bad: list[dict], lights: list[str]) -> list[str]:
     for r in bad:
         s = stem(r["file"]).lower()
         p = by.get(s)
-        if p is None:                                    # gestagte Kopien tragen ein Präfix (z. B. 0294b169_name)
+        if p is None:                                    # staged copies carry a prefix (e.g. 0294b169_name)
             for k, v in by.items():
                 if s.endswith("_" + k) or s.endswith(k):
                     p = v
@@ -190,10 +190,10 @@ def map_to_lights(bad: list[dict], lights: list[str]) -> list[str]:
     return out
 
 
-# ---------------------------------------------------------------- Fehler verständlich machen (Bericht 0.8 §9)
+# ---------------------------------------------------------------- make errors understandable
 
 _CAUSES = [
-    # (Muster, Schweregrad, Text) – Text darf {n}, {kind}, {path} aus dem Treffer nutzen
+    # (pattern, severity, text) – the text may use {n}, {kind}, {path} from the match
     (re.compile(r"Canceled: Integration \[(Bias|Dark|Flat|Dark ?flat)[^\]]*frames = (\d+)", re.I), "error",
      "PixInsight could not create a master {kind} (only {n} {kind} image{pl}). The file is probably already a finished master (e.g. from Astro Pixel Processor) or calibration images are missing – check the calibration data."),
     (re.compile(r"Numeric parameter value out of range: ([-\d.]+?)\.? Valid range", re.I), "error",
@@ -221,16 +221,16 @@ _CAUSES = [
     (re.compile(r"No frames to be measured|(\d+) frame\(s\) excluded", re.I), "error",
      "No light was left for integration."),
 ]
-# Echte Fehler während des Laufs → rote Meldung. WBPPs Vorab-Diagnose („Problems found before the execution“,
-# „Diagnostics: …“) ist nur ein Hinweis: sie prüft z. B. die Windows-Einstellung für lange Pfade, nicht die Pfade
-# dieses Laufs (Bericht 2 §11).
+# real errors during the run → red message. WBPP's pre-run diagnosis (“Problems found before the execution”,
+# “Diagnostics: …”) is only a note: it checks e.g. the Windows setting for long paths, not the paths
+# of this run.
 ALERT = re.compile(r"(!!! Error|\*\*\* Error|\*\*\* Failed|\*\* Canceled|Pipeline builder script failed)", re.I)
 HINT = re.compile(r"(Problems found before the execution|Diagnostics:)", re.I)
 LONGPATH_HINT = re.compile(r"Diagnostics:.*path longer than (\d+)", re.I)
 
 
 def classify(line: str) -> str | None:
-    """WBPP-Zeile → "alert" | "hint" | None. Diagnose-Zeilen sind nie ein Alarm."""
+    """WBPP line → "alert" | "hint" | None. Diagnostic lines are never an alert."""
     if HINT.search(line):
         return "hint"
     if ALERT.search(line):
@@ -239,7 +239,7 @@ def classify(line: str) -> str | None:
 
 
 def diagnose_text(text: str) -> list[dict]:
-    """Bekannte WBPP-Fehler → verständliche Ursachen (Reihenfolge = Wichtigkeit, ohne Doppelte)."""
+    """Known WBPP errors → understandable causes (order = importance, without duplicates)."""
     out, seen = [], set()
     for rx, level, msg in _CAUSES:
         m = rx.search(text)
@@ -267,7 +267,7 @@ def diagnose(outdir: str) -> list[dict]:
         return []
 
 
-# ---------------------------------------------------------------- Live-Fortschritt aus dem WBPP-Protokoll (Bericht 2 §12)
+# ---------------------------------------------------------------- live progress from the WBPP log
 
 _BEGIN_INT = re.compile(r"\* Begin integration of (Bias|Dark|Flat|Dark ?flat|Light)[^\n]*frames", re.I)
 _WRITE_MASTER = re.compile(r"\* Writing master (Bias|Dark|Flat|Dark ?flat|Light)[^\n]*frame", re.I)
@@ -280,8 +280,8 @@ def _k(word: str) -> str:
 
 
 class CalibTracker:
-    """Liest die Zeilen, die b2stacker ohnehin mitliest, und macht daraus Unterschritte des Kalibrierens:
-    Master-Bias/-Dark/-Flat erstellen, Flats kalibrieren (n/N), Lights kalibrieren (n/N)."""
+    """Reads the lines b2stacker follows anyway and turns them into sub-steps of calibration:
+    create master bias/dark/flat, calibrate flats (n/N), calibrate lights (n/N)."""
 
     def __init__(self, n_lights: int, n_flats: int = 0):
         self.n_lights, self.n_flats = n_lights, n_flats
@@ -292,7 +292,7 @@ class CalibTracker:
         for s in self.subs:
             if s["key"] == key:
                 return s
-        for s in self.subs:                       # ein neuer Unterschritt beendet den vorigen
+        for s in self.subs:                       # a new sub-step ends the previous one
             if s["state"] == "now":
                 s["state"] = "done"
         s = dict(key=key, title=title, state="now", done=0, total=total)
@@ -336,7 +336,7 @@ class CalibTracker:
 
 
 def hint_text(line: str, max_path: int | None = None) -> str:
-    """WBPP-Vorab-Diagnose → kurzer deutscher Hinweis."""
+    """WBPP's pre-run diagnosis → short note."""
     m = LONGPATH_HINT.search(line)
     if m:
         lim = int(m.group(1))

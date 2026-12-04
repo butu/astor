@@ -1,4 +1,4 @@
-"""Datenbank: Schema, Migrationen, Fremdschlüssel, Sicherung und Wiederherstellung."""
+"""Database: schema, migrations, foreign keys, backup and restore."""
 import os
 import sqlite3
 import threading
@@ -64,7 +64,7 @@ def test_deleting_project_cascades_but_keeps_shared_files(tmp_path):
         d.event("project_created", a)
     with d.transaction():
         d.execute("DELETE FROM projects WHERE id = ?", (a,))
-    assert d.value("SELECT COUNT(*) FROM files") == 1              # Datei gehört auch zu B
+    assert d.value("SELECT COUNT(*) FROM files") == 1              # file also belongs to B
     assert d.value("SELECT COUNT(*) FROM project_files") == 1
     assert d.value("SELECT COUNT(*) FROM file_status") == 0
     assert d.value("SELECT COUNT(*) FROM events") == 0
@@ -83,7 +83,7 @@ def test_transaction_rolls_back_on_error(tmp_path):
     with pytest.raises(RuntimeError):
         with d.transaction():
             _file(d, "/a.fits")
-            with d.transaction():                                   # verschachtelt: läuft in der äußeren
+            with d.transaction():                                   # nested: runs inside the outer one
                 _file(d, "/b.fits")
             raise RuntimeError("abbrechen")
     assert d.value("SELECT COUNT(*) FROM files") == 0
@@ -123,7 +123,7 @@ def test_migration_applies_new_steps_and_backs_up_first(tmp_path, monkeypatch):
     d = _open(tmp_path, backup_dir=bdir)
     _project(d)
     d.close()
-    assert dbm.list_backups(bdir) == []                             # neue Datenbank: nichts zu sichern
+    assert dbm.list_backups(bdir) == []                             # new database: nothing to back up
     extra = "ALTER TABLE projects ADD COLUMN color TEXT;"
     monkeypatch.setattr(schema, "MIGRATIONS", schema.MIGRATIONS + [extra])
     monkeypatch.setattr("astrostack.db.store.MIGRATIONS", schema.MIGRATIONS)
@@ -160,9 +160,9 @@ def test_backup_on_start_only_when_changed_and_pruned(tmp_path):
     _project(d)
     d.close()
     _open(tmp_path, backup_dir=bdir).close()
-    assert len(dbm.list_backups(bdir)) == 1                         # geändert seit „nie gesichert“
+    assert len(dbm.list_backups(bdir)) == 1                         # changed since "never backed up"
     _open(tmp_path, backup_dir=bdir).close()
-    assert len(dbm.list_backups(bdir)) == 1                         # unverändert → keine neue Sicherung
+    assert len(dbm.list_backups(bdir)) == 1                         # unchanged → no new backup
     d = _open(tmp_path, backup_dir=bdir)
     for i in range(14):
         dbm.backup(d, bdir, keep=10)

@@ -1,7 +1,7 @@
-"""Zugriff auf die SQLite-Datenbank: öffnen, migrieren, sichern, wiederherstellen.
+"""Access to the SQLite database: open, migrate, back up, restore.
 
-Eine Verbindung je Thread (SQLite-Verbindungen sind nicht threadsicher); WAL-Modus, damit die Oberfläche
-lesen kann, während ein Hintergrund-Auftrag schreibt. Fremdschlüssel sind immer eingeschaltet.
+One connection per thread (SQLite connections are not thread-safe); WAL mode so that the user interface
+can read while a background job writes. Foreign keys are always enabled.
 """
 from __future__ import annotations
 
@@ -22,11 +22,11 @@ _BACKUP_RE = re.compile(r"^b2stacker-(\d{8}-\d{6}(?:-\d+)?)(?:-[a-z0-9-]+)?\.db$
 
 
 class DatabaseTooNew(RuntimeError):
-    """Die Datenbank stammt von einer neueren b2stacker-Version; diese Version darf sie nicht anfassen."""
+    """The database comes from a newer b2stacker version; this version must not touch it."""
 
 
 def now() -> str:
-    """Aktuelle Zeit als ISO-8601 in UTC, sekundengenau (Format aller Zeitstempel in der Datenbank)."""
+    """Current time as ISO 8601 in UTC, to the second (format of all timestamps in the database)."""
     return _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -39,7 +39,7 @@ def _connect(path: str) -> sqlite3.Connection:
 
 
 class Database:
-    """Eine geöffnete, migrierte b2stacker-Datenbank."""
+    """An open, migrated b2stacker database."""
 
     def __init__(self, path: str):
         self.path = path
@@ -47,7 +47,7 @@ class Database:
         self._all: list[sqlite3.Connection] = []
         self._lock = threading.Lock()
 
-    # ------------------------------------------------------------ Verbindungen
+    # ------------------------------------------------------------ connections
     @property
     def con(self) -> sqlite3.Connection:
         c = getattr(self._local, "con", None)
@@ -69,8 +69,8 @@ class Database:
         self._local = threading.local()
 
     def release(self) -> None:
-        """Verbindung des aktuellen Threads schließen. Für kurzlebige Threads (eine HTTP-Anfrage je Thread),
-        damit sich keine offenen Verbindungen ansammeln; die nächste Abfrage öffnet bei Bedarf eine neue."""
+        """Close the current thread's connection. For short-lived threads (one HTTP request per thread),
+        so that open connections do not pile up; the next query opens a new one if needed."""
         c = getattr(self._local, "con", None)
         if c is None:
             return
@@ -83,7 +83,7 @@ class Database:
         except sqlite3.Error:
             pass
 
-    # ------------------------------------------------------------ Abfragen
+    # ------------------------------------------------------------ queries
     def execute(self, sql: str, params: Any = ()) -> sqlite3.Cursor:
         return self.con.execute(sql, params)
 
@@ -102,7 +102,7 @@ class Database:
 
     @contextlib.contextmanager
     def transaction(self) -> Iterator[sqlite3.Connection]:
-        """Schreib-Transaktion; verschachtelte Aufrufe laufen in der äußeren mit."""
+        """Write transaction; nested calls run inside the outer one."""
         c = self.con
         if c.in_transaction:
             yield c
@@ -120,16 +120,16 @@ class Database:
         return int(self.value("PRAGMA user_version", default=0))
 
     def event(self, kind: str, project_id: int | None = None, data_json: str = "{}") -> int:
-        """Ein Ereignis für die History festhalten."""
+        """Record an event for the history."""
         cur = self.execute("INSERT INTO events (at, project_id, kind, data_json) VALUES (?, ?, ?, ?)",
                            (now(), project_id, kind, data_json))
         return int(cur.lastrowid)
 
 
-# ---------------------------------------------------------------- Öffnen und Migrieren
+# ---------------------------------------------------------------- opening and migrating
 
 def _migrate(con: sqlite3.Connection) -> list[int]:
-    """Fehlende Migrationen anwenden, jede in einer eigenen Transaktion. → angewendete Versionen"""
+    """Apply missing migrations, each in its own transaction. → applied versions"""
     current = int(con.execute("PRAGMA user_version").fetchone()[0])
     if current > SCHEMA_VERSION:
         raise DatabaseTooNew(
@@ -137,7 +137,7 @@ def _migrate(con: sqlite3.Connection) -> list[int]:
     done = []
     for version in range(current + 1, SCHEMA_VERSION + 1):
         script = MIGRATIONS[version - 1]
-        # executescript führt vorher ein COMMIT aus; BEGIN … COMMIT macht die Migration atomar.
+        # executescript issues a COMMIT first; BEGIN … COMMIT makes the migration atomic.
         try:
             con.executescript("BEGIN IMMEDIATE;\n%s\nPRAGMA user_version = %d;\nCOMMIT;" % (script, version))
         except BaseException:
@@ -149,10 +149,10 @@ def _migrate(con: sqlite3.Connection) -> list[int]:
 
 
 def open_database(path: str, backup_dir: str | None = None, keep: int = BACKUP_KEEP) -> Database:
-    """Datenbank öffnen (bei Bedarf anlegen) und auf den aktuellen Stand migrieren.
+    """Open the database (create it if needed) and migrate it to the current version.
 
-    Mit ``backup_dir`` wird eine vorhandene Datenbank vorher gesichert: immer vor einer Migration,
-    sonst nur, wenn sie sich seit der letzten Sicherung geändert hat.
+    With ``backup_dir`` an existing database is backed up first: always before a migration,
+    otherwise only if it has changed since the last backup.
     """
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     existed = os.path.exists(path) and os.path.getsize(path) > 0
@@ -176,14 +176,14 @@ def open_database(path: str, backup_dir: str | None = None, keep: int = BACKUP_K
     return Database(path)
 
 
-# ---------------------------------------------------------------- Sicherung
+# ---------------------------------------------------------------- backup
 
 def _stamp() -> str:
     return _dt.datetime.now().strftime("%Y%m%d-%H%M%S")
 
 
 def list_backups(backup_dir: str) -> list[str]:
-    """Vorhandene Sicherungen, neueste zuerst (volle Pfade)."""
+    """Existing backups, newest first (full paths)."""
     try:
         names = [n for n in os.listdir(backup_dir) if _BACKUP_RE.match(n)]
     except OSError:
@@ -211,7 +211,7 @@ def _backup_con(con: sqlite3.Connection, backup_dir: str, keep: int, label: str 
     base = "b2stacker-" + _stamp()
     name = base + ("-" + label if label else "") + ".db"
     n = 1
-    while os.path.exists(os.path.join(backup_dir, name)):     # zwei Sicherungen in derselben Sekunde
+    while os.path.exists(os.path.join(backup_dir, name)):     # two backups in the same second
         n += 1
         name = "%s-%d%s.db" % (base, n, "-" + label if label else "")
     dest = os.path.join(backup_dir, name)
@@ -222,7 +222,7 @@ def _backup_con(con: sqlite3.Connection, backup_dir: str, keep: int, label: str 
     finally:
         out.close()
     if skip_if_unchanged and previous and _same_content(tmp, previous[0]):
-        os.remove(tmp)                      # nichts geändert seit der letzten Sicherung
+        os.remove(tmp)                      # nothing changed since the last backup
         return None
     os.replace(tmp, dest)
     for old in list_backups(backup_dir)[max(1, keep):]:
@@ -234,14 +234,14 @@ def _backup_con(con: sqlite3.Connection, backup_dir: str, keep: int, label: str 
 
 
 def backup(db: Database, backup_dir: str, keep: int = BACKUP_KEEP, label: str = "") -> str:
-    """Konsistente Kopie der laufenden Datenbank anlegen; ältere über ``keep`` hinaus löschen. → Pfad"""
+    """Create a consistent copy of the running database; delete older ones beyond ``keep``. → path"""
     if label and not re.fullmatch(r"[a-z0-9-]+", label):
         raise ValueError(tr("Invalid name for a backup: %r") % label)
     return _backup_con(db.con, backup_dir, keep, label)
 
 
 def restore_backup(backup_path: str, db_path: str) -> None:
-    """Sicherung zurückspielen. Die Datenbank darf dabei nirgends geöffnet sein."""
+    """Restore a backup. The database must not be open anywhere."""
     src = sqlite3.connect("file:%s?mode=ro" % backup_path.replace("?", "%3f").replace("#", "%23"), uri=True)
     try:
         ok = src.execute("PRAGMA integrity_check").fetchone()[0]

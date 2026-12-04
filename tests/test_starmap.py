@@ -1,4 +1,4 @@
-"""Bericht 2 §15: Sterne und Hotpixel eines Frames für das Overlay."""
+"""Report 2 §15: stars and hot pixels of a frame for the overlay."""
 import numpy as np
 
 from astrostack import starmap
@@ -11,7 +11,7 @@ def test_stars_in_original_pixels_and_cached(tmp_path):
     p = str(tmp_path / "L.fits")
     data = star_field(3)
     data = np.array(data, copy=True)
-    data[100, 101] = 60000                                   # ein Hotpixel
+    data[100, 101] = 60000                                   # one hot pixel
     make_fits(p, dict(NINA_LIGHT, OBJECT="X"), data=data)
     d = starmap.frame_stars(p, str(tmp_path / "c"), "RGGB", hot=True)
     assert d["width"] == data.shape[1] and d["height"] == data.shape[0]
@@ -20,6 +20,6 @@ def test_stars_in_original_pixels_and_cached(tmp_path):
     assert 0 <= x < d["width"] and 0 <= y < d["height"] and f > 0 and 0 <= e < 1
     assert d["hot_count"] >= 1 and [101, 100] in d["hot"]
     again = starmap.frame_stars(p, str(tmp_path / "c"), "RGGB")
-    assert again == d                                         # aus dem Cache
+    assert again == d                                         # from the cache
 
 

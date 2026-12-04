@@ -1,11 +1,11 @@
-"""MCP-Werkzeuge des neuen Servers – direkt auf der Dienst-Schicht ``Core`` (kein Umweg über HTTP).
+"""MCP tools of the server – directly on the service layer ``Core`` (no detour via HTTP).
 
-Wird von ``/mcp`` des neuen Servers benutzt (``web/server.py``); die alte App behält ``astrostack/mcp.py``.
-Gleiche Regeln wie dort:
-- Kein Werkzeug löscht, verschiebt oder verändert Bilddateien (auch keine Stacks); Frame-Entscheidungen und
-  Planänderungen sind umkehrbar.
-- Aufträge, die über MCP starten, tragen „· per Claude“ im Titel (``origin="mcp"``).
-- Antworten bleiben kompakt (lange Listen gekürzt), damit die KI schnell bleibt.
+Used by ``/mcp`` of the server (``web/server.py``); the stdio bridge ``astrostack/mcp.py`` forwards to it.
+Rules:
+- No tool deletes, moves or changes image files (not even stacks); frame decisions and plan changes are
+  reversible.
+- Tasks started via MCP carry “· via Claude” in their title (``origin="mcp"``).
+- Answers stay compact (long lists shortened) so that the AI stays fast.
 """
 from __future__ import annotations
 
@@ -50,11 +50,11 @@ def _stack(s: dict) -> dict:
 
 
 class CoreTools:
-    """Ein Werkzeug je Methode; ``a`` sind die Argumente des Aufrufs (dict)."""
+    """One tool per method; ``a`` are the arguments of the call (dict)."""
 
     def __init__(self, get_core, server=None):
-        self.get_core = get_core                     # Core kann wechseln (Wiederherstellung, Arbeitsverzeichnis)
-        self.server = server                         # für Einstellungen (Speichern wirkt auf den laufenden Server)
+        self.get_core = get_core                     # Core can change (restore, working directory)
+        self.server = server                         # for settings (saving acts on the running server)
 
     @property
     def c(self):
@@ -65,7 +65,7 @@ class CoreTools:
             raise ToolError("Project missing (see list_projects).")
         return self.c._pid(name)
 
-    # -------- lesen
+    # -------- read
     def status(self, a):
         from ..settings import Settings
         c = self.c
@@ -147,7 +147,7 @@ class CoreTools:
             out["result"] = mcp._trim(t.result, max_list=15, max_str=600)
         return out
 
-    # -------- ändern / auslösen
+    # -------- change / trigger
     def create_project(self, a):
         name = (a.get("name") or a.get("title") or "").strip()
         r = self.c.create_project(name, a.get("folders") or [], a.get("description") or "")
@@ -371,7 +371,7 @@ def tool_list() -> list[dict]:
 
 
 class CoreServer(mcp.Server):
-    """JSON-RPC wie ``mcp.Server``, aber mit den Werkzeugen auf ``Core``."""
+    """JSON-RPC like ``mcp.Server``, but with the tools on ``Core``."""
 
     def __init__(self, tools: CoreTools):
         super().__init__(tools=tools, out=None, forward=None)
@@ -391,7 +391,7 @@ class CoreServer(mcp.Server):
 
 
 def handler(get_core, server=None):
-    """``mcp_http.Handler`` für ``/mcp`` des neuen Servers."""
+    """``mcp_http.Handler`` for ``/mcp`` of the server."""
     from .. import mcp_http
     logbook.event("mcp_core_ready")
     return mcp_http.Handler(CoreServer(CoreTools(get_core, server)))

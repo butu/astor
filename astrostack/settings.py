@@ -1,4 +1,4 @@
-"""Einstellungen (JSON). Ablage: %APPDATA%\\AstroStack\\settings.json bzw. ~/.config/astrostack/settings.json."""
+"""Settings (JSON). Location: %APPDATA%\\AstroStack\\settings.json or ~/.config/astrostack/settings.json."""
 from __future__ import annotations
 
 import json
@@ -24,25 +24,25 @@ def _default_pixinsight() -> str:
 
 @dataclass
 class Settings:
-    workdir: str = ""                          # Arbeitsverzeichnis (Zwischendateien, Masters, Berichte)
-    preview_cache_dir: str = ""                # lokaler Vorschau-Cache; leer = OS-Standard
-    pixinsight: str = field(default_factory=lambda: _default_pixinsight())   # spät gebunden: Tests ersetzen die Suche
-    sources: list[str] = field(default_factory=list)   # zuletzt verwendete Ordner
+    workdir: str = ""                          # working directory (intermediate files, masters, reports)
+    preview_cache_dir: str = ""                # local preview cache; empty = OS default
+    pixinsight: str = field(default_factory=lambda: _default_pixinsight())   # bound late: tests replace the search
+    sources: list[str] = field(default_factory=list)   # recently used folders
     custom_filters: dict[str, str] = field(default_factory=dict)
     timezone: str = "Europe/Vienna"
     analysis_workers: int = 2
     keep_awake: bool = True
     cleanup_intermediate: bool = True
-    open_results: bool = True                  # Ergebnisse am Ende in PixInsight öffnen
+    open_results: bool = True                  # open the results in PixInsight at the end
     min_free_ram_gb: float = 8.0
     language: str = ""                         # "en", "de" or "" = the system language
-    backup_dir: str = ""                       # zusätzlicher Ort für Datenbank-Sicherungen (neue Oberfläche); leer = nur system/backup
-    watch_interval_s: int = 45                 # Watcher der neuen Oberfläche: so oft werden die Ordner geprüft
-    mcp_token: str = ""                        # Schlüssel für MCP über HTTP (OpenCode, Claude Code …); leer = beim ersten Bedarf erzeugen
-    lan_access: bool = False                   # neue Oberfläche auch im Heimnetz (Handy) erreichbar
-    lan_port: int = 8875                       # Port dafür (alle Netzwerkkarten); nur private Adressen dürfen zugreifen
-    lan_key: str = ""                          # Schlüssel der gekoppelten Handys (Cookie); neu erzeugen meldet alle ab
-    # Ersatz-Standort, wenn die FITS-Daten keinen enthalten (Mondstand, Objekthöhe, Nachtgrenze)
+    backup_dir: str = ""                       # additional place for database backups; empty = only system/backup
+    watch_interval_s: int = 45                 # watcher: how often the folders are checked
+    mcp_token: str = ""                        # key for MCP over HTTP (OpenCode, Claude Code …); empty = created when first needed
+    lan_access: bool = False                   # also reachable in the home network (phone)
+    lan_port: int = 8875                       # port for that (all network adapters); only private addresses may connect
+    lan_key: str = ""                          # key of the paired phones (cookie); regenerating it signs all of them out
+    # fallback location when the FITS data contain none (moon position, object altitude, night boundary)
     site_lat: float | None = None
     site_lon: float | None = None
     site_elev: float | None = None
@@ -58,8 +58,8 @@ class Settings:
 
     @classmethod
     def load(cls) -> "Settings":
-        """Einstellungen laden. Eine kaputte Datei (Absturz beim Speichern, Handbearbeitung) darf den Start
-        nie verhindern: sie wird als ``settings.json.kaputt-<zeit>`` gesichert, es gelten die Standardwerte."""
+        """Load the settings. A broken file (crash while saving, hand editing) must never prevent the start: it is kept
+        as ``settings.json.kaputt-<time>`` and the defaults apply."""
         p = cls.path()
         s = cls()
         problems = []
@@ -71,7 +71,7 @@ class Settings:
                     raise ValueError("not a JSON object")
             except (OSError, ValueError) as e:
                 data = {}
-                problems.append(tr("Settings file unreadable (%s)") % e)
+                problems.append(_Msg("Settings file unreadable (%s)", (e,)))
                 _quarantine(p)
             defaults = cls()
             for k, v in data.items():
@@ -83,7 +83,7 @@ class Settings:
                 elif _type_ok(want, v, k):
                     setattr(s, k, float(v) if isinstance(want, float) or k in _OPTIONAL else v)
                 else:
-                    problems.append(tr("%s=%r invalid, default %r used") % (k, v, want))
+                    problems.append(_Msg("%s=%r invalid, default %r used", (k, v, want)))
         if not s.workdir:
             s.workdir = os.path.join(os.path.expanduser("~"), "AstroStack")
         for msg in problems:
@@ -98,11 +98,25 @@ class Settings:
         data = asdict(self)
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(data, fh, indent=2, ensure_ascii=False)
-        os.replace(tmp, p)                      # atomar: nie eine halb geschriebene Datei
+        os.replace(tmp, p)                      # atomic: never a half-written file
         return p
 
 
-# Probleme beim Laden (für Oberfläche und Protokoll); gilt für den ganzen Prozess.
+class _Msg(str):
+    """A load problem: text in the current language that can be translated again later (language switch)."""
+
+    def __new__(cls, fmt: str, args: tuple):
+        m = super().__new__(cls, tr(fmt) % args)
+        m.fmt, m.args = fmt, args
+        return m
+
+
+def load_problems() -> list[str]:
+    """``LOAD_PROBLEMS`` in the current language."""
+    return [tr(m.fmt) % m.args if isinstance(m, _Msg) else m for m in LOAD_PROBLEMS]
+
+
+# problems while loading (for the user interface and the log); applies to the whole process.
 LOAD_PROBLEMS: list[str] = []
 _OPTIONAL = ("site_lat", "site_lon", "site_elev")
 

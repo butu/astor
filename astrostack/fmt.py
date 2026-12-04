@@ -1,12 +1,12 @@
-"""Anzeigeformate, die überall gleich sein sollen (Feedback 0.13.1: „Datumsformat in der ganzen App einheitlich“)."""
+"""Display formats that should be the same everywhere (“date format uniform across the whole app”)."""
 from __future__ import annotations
 
 import datetime
 
 
 def dm(night: str | None, year: bool | None = None) -> str:
-    """Datum einer Nacht: TT.MM. – mit Jahr (TT.MM.JJJJ), wenn es nicht das laufende Jahr ist.
-    ``year`` erzwingt (True) oder unterdrückt (False) das Jahr."""
+    """Date of a night: DD.MM. – with year (DD.MM.YYYY) when it is not the current year.
+    ``year`` forces (True) or suppresses (False) the year."""
     n = str(night or "")
     if len(n) < 10 or n[4] != "-" or n[7] != "-":
         return "?"
@@ -16,5 +16,5 @@ def dm(night: str | None, year: bool | None = None) -> str:
 
 
 def dmy(night: str | None) -> str:
-    """Datum immer mit Jahr: TT.MM.JJJJ."""
+    """Date always with year: DD.MM.YYYY."""
     return dm(night, year=True)

@@ -1,4 +1,4 @@
-"""Übergabe an WBPP (Weg B): Auftrag, Skripte, Start, Fortschritt, Ergebnis – mit nachgebautem PixInsight."""
+"""Handover to WBPP (route B): job, scripts, start, progress, result – with the fake PixInsight."""
 import json
 import os
 import subprocess
@@ -36,11 +36,11 @@ JS = {bool: "boolean", int: "number", float: "number", str: "string"}
 errs = []
 for k, v in job["params"].items():
     if k not in TYPES:
-        errs.append(k + ": gibt es in WBPP 3.2.0 nicht")
+        errs.append(k + ": does not exist in WBPP 3.2.0")
     elif JS.get(type(v)) != TYPES[k]:
-        errs.append("%s: WBPP erwartet %s, bekommen %s (%s)" % (k, TYPES[k], JS.get(type(v), type(v).__name__), v))
+        errs.append("%s: WBPP expects %s, got %s (%s)" % (k, TYPES[k], JS.get(type(v), type(v).__name__), v))
 if errs:
-    out.update(phase="params", error="Einstellungen passen nicht zu WBPP – nichts gerechnet: " + "; ".join(errs))
+    out.update(phase="params", error="Settings do not fit WBPP – nothing computed: " + "; ".join(errs))
     json.dump(out, open(job["result"], "w"))
     sys.exit(0)
 mode = os.environ.get("FAKE_MODE", "ok")
@@ -130,7 +130,7 @@ def test_scripts_and_command(stacked, tmp_path):
     assert json.load(open(job_path, encoding="utf-8"))["eventScript"].endswith("b2events.js")
     cmd = handover.command(exe, launcher, job_path)
     assert cmd[1:3] == ["-n", "--automation-mode"] and cmd[-1] == "--force-exit"
-    assert cmd[3].count(",") == 1                                     # nur Skript und Auftrag
+    assert cmd[3].count(",") == 1                                     # only script and job
     with pytest.raises(handover.HandoverError, match="Komma"):
         handover.command(exe, os.path.join(str(tmp_path), "a,b", "x.js"), job_path)
 
@@ -155,7 +155,7 @@ def test_run_explains_silent_exit(stacked, tmp_path, monkeypatch):
     launcher, job_path = handover.write_scripts(job, ws.temp, str(tmp_path / "pi" / "bin" / "PixInsight.exe"))
     with open(launcher, encoding="utf-8") as fh:
         body = fh.read().split("\n", 1)[1]
-    with open(launcher, "w", encoding="utf-8") as fh:                  # wie ein Skript ohne #engine v8
+    with open(launcher, "w", encoding="utf-8") as fh:                  # like a script without #engine v8
         fh.write(body)
     res = handover.run("PixInsight.exe", launcher, job_path, popen=popen, poll_s=0.05)
     assert not res.get("ok") and "nicht ausgeführt" in res["error"]
@@ -190,19 +190,19 @@ def test_stack_project_end_to_end(stacked, monkeypatch):
     runner = lambda *a, **kw: handover.run(*a, popen=popen, poll_s=0.05, **kw)          # noqa: E731
     open(os.path.join(ws.temp, "rest-vom-letzten-mal.xisf"), "w").close()
     res = stacking.stack_project(db, ws, pid, exe, runner=runner)
-    assert [r["status"] for r in res] == ["done"] and res[0]["run"] == "HaO3"   # RGB ist aus (keine Flats)
+    assert [r["status"] for r in res] == ["done"] and res[0]["run"] == "HaO3"   # RGB is off (no flats)
     sdir = os.path.join(ws.project_dir("vdB 131"), res[0]["folder"])
     assert res[0]["folder"].endswith("HaO3 0h30") and os.listdir(sdir) == ["masterLight_HaO3.xisf"]
-    assert os.listdir(ws.temp) == []                                          # temp vor und nach dem Lauf geleert
+    assert os.listdir(ws.temp) == []                                          # temp emptied before and after the run
     st = db.one("SELECT * FROM stacks")
     assert st["status"] == "done" and st["frames"] == 3 and st["wbpp_version"] == "3.2.0" and st["size_bytes"] == 1
     assert db.value("SELECT COUNT(*) FROM stack_files WHERE stack_id = ?", (st["id"],)) == 3
     assert db.value("SELECT stacked_at FROM projects") is not None
-    # zweiter Stack bekommt einen eigenen Ordner, der erste bleibt
+    # the second stack gets its own folder, the first stays
     res2 = stacking.stack_project(db, ws, pid, exe, runner=runner)
     assert res2[0]["folder"] != res[0]["folder"]
     assert sorted(os.listdir(ws.project_dir("vdB 131"))) == sorted([res[0]["folder"], res2[0]["folder"], "masters"])
-    # Löschen entfernt nur eigene Dateien
+    # deleting removes only our own files
     open(os.path.join(sdir, "final_final.tif"), "w").close()
     stacking.set_note(db, pid, st["id"], "erster Versuch")
     removed = stacking.delete_stack(db, ws, pid, st["id"])
@@ -244,7 +244,7 @@ def test_masters_are_kept_and_reused(stacked):
     mdir = os.path.join(ws.project_dir("vdB 131"), "masters")
     assert sorted(os.listdir(mdir))[0].startswith("bias_") and len(os.listdir(mdir)) == 2
     assert db.value("SELECT COUNT(*) FROM masters") == 2
-    # zweiter Stack: Master statt Rohframes
+    # second stack: master instead of raw frames
     r2 = stacking.stack_project(db, ws, pid, exe, runner=runner)[0]
     assert sorted((m["kind"], m["reused"]) for m in r2["masters"]) == [("bias", True), ("flat", True)]
     job = handover.build_job(db, _ha(fp.load_plan(db, pid)), os.path.join(ws.temp, "x"), project_id=pid)
@@ -253,7 +253,7 @@ def test_masters_are_kept_and_reused(stacked):
     sid2 = r2["stack_id"]
     assert db.value("SELECT COUNT(*) FROM stack_masters WHERE stack_id = ?", (sid2,)) == 2
     assert db.value("SELECT COUNT(*) FROM masters") == 2
-    # neuer Bias-Frame → anderer Schlüssel für Bias und Flat (Flat wird mit dem Bias kalibriert)
+    # new bias frame → different key for bias and flat (the flat is calibrated with the bias)
     data = db.value("SELECT path FROM source_folders")
     hb = dict(NINA_LIGHT, IMAGETYP="BIAS", EXPOSURE=0.0001, EXPTIME=0.0001)
     make_fits(os.path.join(data, "Bias", "B_0009.fits"), hb, shape=(128, 192), value=501)
@@ -261,12 +261,12 @@ def test_masters_are_kept_and_reused(stacked):
     fp.update_plan(db, pid, ws.root)
     job = handover.build_job(db, _ha(fp.load_plan(db, pid)), os.path.join(ws.temp, "x"), project_id=pid)
     assert job["reusedMasters"] == {} and [f["type"] for f in job["files"]].count("bias") == 5
-    # Prüfsumme fehlt → kein Schlüssel, Rohframes
+    # checksum missing → no key, raw frames
     assert handover.master_key(db, "bias", []) is None
 
 
 def test_wbpp_params_are_numbers_not_text(stacked):
-    """vdB 131 RGB: hotPixelFilterRadius="2" → StarAlignment „numeric value expected“, kein Stack."""
+    """vdB 131 RGB: hotPixelFilterRadius="2" → StarAlignment "numeric value expected", no stack."""
     ws, db, plan, _, _ = stacked
     run = _ha(plan)
     sd = {"hotPixelFilterRadius": "2", "maxStarDistortion": "0.52", "minStructureSize": "4",
@@ -288,7 +288,7 @@ def test_wbpp_params_are_numbers_not_text(stacked):
         wbppschema.normalize({"hotPixelRadius": 2})
     with pytest.raises(wbppschema.WbppParamError, match="ganze Zahl"):
         wbppschema.normalize({"minStructureSize": "2.5"})
-    bad = dict(job, params=dict(job["params"], sensitivity="hoch"))      # Fehler stoppt vor PixInsight
+    bad = dict(job, params=dict(job["params"], sensitivity="hoch"))      # the error stops before PixInsight
     with pytest.raises(handover.HandoverError, match="sensitivity"):
         handover.write_scripts(bad, str(ws.temp), "C:/PixInsight/bin/PixInsight.exe")
 
@@ -302,7 +302,7 @@ def test_type_error_in_wbpp_log_is_explained():
 
 
 def test_schema_matches_real_wbpp_types():
-    """Jede Einstellung im Schema gibt es im echten WBPP 3.2.0 – mit derselben Art (gemessen auf Benjamins PC)."""
+    """Every setting in the schema exists in the real WBPP 3.2.0 – with the same type (measured on Benjamin's PC)."""
     from astrostack import wbppschema
     real = json.load(open(os.path.join(os.path.dirname(__file__), "wbpp_engine_types.json"), encoding="utf-8"))["types"]
     js = {wbppschema.B: "boolean", wbppschema.I: "number", wbppschema.F: "number", wbppschema.S: "string"}
@@ -311,13 +311,13 @@ def test_schema_matches_real_wbpp_types():
 
 
 def test_fake_wbpp_rejects_text_instead_of_number_like_real_wbpp(stacked, tmp_path):
-    """Regression vdB 131 RGB: so ein Auftrag kommt nie mehr bis zu PixInsight – und täte er es, stoppt die
-    Startprüfung sofort statt nach Minuten mit „kein Master“."""
+    """Regression vdB 131 RGB: such a job never reaches PixInsight again – and if it did, the start check stops
+        immediately instead of after minutes with "no master"."""
     ws, db, plan, popen, _ = stacked
     job = handover.build_job(db, _ha(plan), os.path.join(ws.temp, "t"))
     launcher, job_path = handover.write_scripts(job, ws.temp, "C:/PixInsight/bin/PixInsight.exe")
     raw = json.load(open(job_path, encoding="utf-8"))
-    raw["params"]["hotPixelFilterRadius"] = "2"                      # wie 0.11: Text statt Zahl
+    raw["params"]["hotPixelFilterRadius"] = "2"                      # like 0.11: text instead of a number
     json.dump(raw, open(job_path, "w", encoding="utf-8"))
     res = handover.run("PixInsight.exe", launcher, job_path, popen=popen, poll_s=0.02)
     assert not res.get("ok") and res["phase"] == "params" and "hotPixelFilterRadius" in res["error"]

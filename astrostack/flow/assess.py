@@ -1,8 +1,8 @@
-"""Schritt 4 (Teil Lights): bewerten und automatisch aussortieren – jede Entscheidung mit Grund in Klartext.
+"""Step 4 (lights): rate and drop automatically – every decision with a plain-language reason.
 
-Nutzt die erprobte Bewertung ``report.assess`` (Wolken, Hintergrund, Unschärfe je Nacht und Filter, Duplikate
-über die Prüfsumme). Ergebnis landet in ``file_status`` mit ``origin = 'auto'``. Manuelle Entscheidungen
-(``origin = 'manual'``) werden nie überschrieben. Läuft nur auf der Datenbank, ohne eine Datei zu lesen.
+Uses the proven rating ``report.assess`` (clouds, background, blur per night and filter, duplicates via the
+checksum). The result goes to ``file_status`` with ``origin = 'auto'``. Manual decisions
+(``origin = 'manual'``) are never overwritten. Runs on the database only, without reading a file.
 """
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ def _rows(db: dbm.Database, pid: int) -> tuple[list[dict], list]:
 
 
 def assess_project(db: dbm.Database, pid: int, progress=None) -> dict:
-    """Lights bewerten und automatische Entscheidungen speichern. → Zähler und Nacht-Tabelle"""
+    """Rate the lights and store the automatic decisions. → counters and night table"""
     if progress:
         progress(step=tr("Rate frames"))
     rows, unusable = _rows(db, pid)
@@ -82,8 +82,8 @@ def _put(db: dbm.Database, pid: int, fid: int, status: str, reason: str, now: st
 
 
 def decide(db: dbm.Database, pid: int, file_ids: list[int], decision: str, reason: str = "") -> int:
-    """Manuelle Entscheidung: ``use``, ``skip``, ``delete`` (zum Löschen vormerken – löscht nichts) oder ``auto``
-    (zurück zur Automatik). → Anzahl geänderter"""
+    """Manual decision: ``use``, ``skip``, ``delete`` (mark for deletion – deletes nothing) or ``auto``
+    (back to automatic). → number changed"""
     if decision not in ("use", "skip", "delete", "auto"):
         raise ValueError(tr("Decision must be use, skip, delete or auto"))
     n = 0

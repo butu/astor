@@ -1,4 +1,4 @@
-"""Eigenes PixInsight-Skript ausführen: Prüfungen, Ausgabe, Abbruch, Zeitlimit, App und MCP."""
+"""Run a custom PixInsight script: checks, output, cancel, time limit, app and MCP."""
 import subprocess
 import sys
 import threading

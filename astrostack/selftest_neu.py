@@ -1,11 +1,11 @@
-"""Selbsttest der neuen App: kleiner synthetischer Datensatz → automatischer Ablauf → Stacken mit dem echten
-PixInsight über die Übergabe (Weg B).
+"""Self-test of the app: small synthetic data set → automatic pipeline → stacking with the real
+PixInsight via the handover (route B).
 
-Prüft auf dem echten Rechner, was Linux-Tests nicht sehen: PixInsight- und WBPP-Version, Komma im Ordnernamen,
-Netzlaufwerk, Flats je Nacht, von Hand gesetzte Einstellungen (Sternerkennung, Rejection – müssen als richtige
-Art bei WBPP ankommen), Wiederverwendung der Master (zweiter Durchlauf). Testdaten werden nur neu angelegt
-(``b2stacker-selbsttest, mit Komma``); das Testprojekt liegt in einem eigenen Arbeitsverzeichnis
-(``<arbeitsverzeichnis>/selbsttest/neu``) und erscheint nicht in der Projektliste.
+Checks on the real computer what Linux tests cannot see: PixInsight and WBPP version, comma in the folder name,
+network drive, flats per night, settings set by hand (star detection, rejection – must arrive at WBPP with the
+right type), reuse of masters (second pass). Test data are only ever created new
+(``b2stacker-selbsttest, mit Komma``); the test project lives in its own working directory
+(``<workdir>/selbsttest/neu``) and does not appear in the project list.
 """
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def environment(pixinsight: str, workdir: str, folder: str) -> dict:
 
 def run(pixinsight: str, workdir: str, folder: str, progress=None, cancel=None, runner=handover.run,
         with_pixinsight: bool = True) -> dict:
-    """Selbsttest ausführen. → Bericht (auch als JSON in ``<workdir>/selbsttest/bericht-neu-*.json``)"""
+    """Run the self-test. → report (also as JSON in ``<workdir>/selbsttest/bericht-neu-*.json``)"""
     t0 = time.time()
     res = dict(started=datetime.datetime.now().isoformat(timespec="seconds"), steps=[], kind="neu")
 
@@ -81,9 +81,9 @@ def run(pixinsight: str, workdir: str, folder: str, progress=None, cancel=None, 
         step(tr("Flow (discovery to plan)"), bool(runs) and lights >= 8,
              tr("%d runs, %d lights, %d flat sets") % (len(runs), lights, flats))
         if runs:
-            # Einstellungen von Hand wie aus der Oberfläche (Werte als Text eingetippt): Sternerkennung mit allen
-            # Werten, Rejection ausdrücklich. Prüft den Weg, an dem vdB 131 (RGB) gescheitert ist – große Sterne,
-            # angepasste Sternerkennung – mit dem echten WBPP.
+            # settings set by hand as from the user interface (values typed as text): star detection with all
+            # values, rejection explicitly. Checks the path on which vdB 131 (RGB) failed – large stars,
+            # adjusted star detection – with the real WBPP.
             manual = {"star_detection": {"hotPixelFilterRadius": "2", "noiseReductionFilterRadius": "1",
                                          "minStructureSize": "4", "structureLayers": "5", "sensitivity": "0,5",
                                          "peakResponse": "0.5", "maxStarDistortion": "0.6"},

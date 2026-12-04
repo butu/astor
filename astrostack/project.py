@@ -1,4 +1,4 @@
-"""Ablauf für ein Ziel: Scan → Kalibrier-Prüfung → Vermessung → Bericht + Plan."""
+"""Older per-target project folders (up to 0.10): metadata, stack history, frames and thumbnails."""
 from __future__ import annotations
 
 import json
@@ -16,12 +16,12 @@ _STATE_LOCK = threading.RLock()   # sources.json/overrides.json read-modify-writ
 
 
 _WIN_RESERVED = {"con", "prn", "aux", "nul"} | {"com%d" % i for i in range(1, 10)} | {"lpt%d" % i for i in range(1, 10)}
-MAX_NAME = 100          # Ordnername; lange Pfade sind für PixInsight ohnehin ein Risiko
+MAX_NAME = 100          # folder name; long paths are a risk for PixInsight anyway
 
 
 def safe_name(target: str) -> str:
     n = re.sub(r"[^\w\- ]+", "_", target or "").strip()[:MAX_NAME].strip() or tr("unnamed")
-    if n.lower() in _WIN_RESERVED:          # Windows-Gerätenamen sind als Ordner unmöglich
+    if n.lower() in _WIN_RESERVED:          # Windows device names are impossible as folders
         n = "_" + n
     return n
 
@@ -49,18 +49,18 @@ def targets(inv) -> list[str]:
     return seen
 
 
-# ------------------------------------------------------------ Projekte (für Oberfläche/KI)
+# ------------------------------------------------------------ projects (for user interface/AI)
 #
-# Langlebigkeit: Jedes Projekt hat eine project.json mit Schema-Version. Alle Dateien werden tolerant
-# gelesen (fehlende Felder = Standardwerte), Pfade zu eigenen Ergebnissen werden relativ zum Projektordner
-# gespeichert – so lässt sich ein Projekt auch nach Jahren, mit neuer Programmversion oder nach dem
-# Verschieben des Arbeitsverzeichnisses öffnen und weiterführen.
+# longevity: every project has a project.json with a schema version. All files are read tolerantly
+# (missing fields = defaults), paths to own results are stored relative to the project folder
+# – so a project can be opened and continued even after years, with a new program version or after
+# moving the working directory.
 
 SCHEMA = 2
 
 
 def meta(pdir: str) -> dict:
-    """project.json lesen (oder aus älteren Dateien ableiten)."""
+    """Read project.json (or derive it from older files)."""
     m = _read(os.path.join(pdir, "project.json"), None)
     if not isinstance(m, dict):
         src = _read(os.path.join(pdir, "sources.json"), {})
@@ -133,7 +133,7 @@ def list_projects(settings: Settings, include_archived: bool = False) -> list[di
     return out
 
 
-# ------------------------------------------------------------ Stack-Historie
+# ------------------------------------------------------------ stack history
 
 def _rel(pdir: str, path: str | None) -> str | None:
     if not path:
@@ -141,7 +141,7 @@ def _rel(pdir: str, path: str | None) -> str | None:
     try:
         r = os.path.relpath(path, pdir)
         return path if r.startswith("..") else r.replace("\\", "/")
-    except ValueError:            # anderes Laufwerk
+    except ValueError:            # other drive
         return path
 
 
@@ -186,7 +186,7 @@ def stacks(pdir: str, include_removed: bool = False, verify_files: bool = False)
 
 
 def _legacy_stacks(pdir: str) -> list[dict]:
-    """Läufe aus Version 0.1 (runs/<zeit>/status.json) in die Historie übernehmen – ohne Kennzahlen."""
+    """Take over runs from version 0.1 (runs/<time>/status.json) into the history – without key figures."""
     res = []
     rdir = os.path.join(pdir, "runs")
     if not os.path.isdir(rdir):
@@ -212,7 +212,7 @@ def create_project(settings: Settings, title: str, roots: list[str] | None = Non
     """Reserve project metadata before any light frames are available."""
     import datetime
     title = (title or "").strip()
-    if not title:                             # Name ist optional: "Neues Projekt", "Neues Projekt 2", …
+    if not title:                             # the name is optional: "New project", "New project 2", …
         title, n = tr("New project"), 1
         while os.path.exists(project_dir(settings, title)):
             n += 1
@@ -236,7 +236,7 @@ def _canon_roots(roots) -> list[str]:
 
 
 def latest_output(pdir: str, run_name: str) -> str | None:
-    """Neuestes vorhandenes Ergebnis eines Laufs (z. B. RGB als Referenz für HaO3)."""
+    """Newest existing result of a run (e.g. RGB as the reference for HaO3)."""
     for r in reversed(stacks(pdir, verify_files=True)):
         if r.get("run") == run_name:
             for o in r.get("outputs", []):
@@ -245,11 +245,11 @@ def latest_output(pdir: str, run_name: str) -> str | None:
     return None
 
 
-# ------------------------------------------------------------ Arbeitsverzeichnis wechseln
+# ------------------------------------------------------------ change the working directory
 
 
 def project_facts(pdir: str, plan: dict | None = None, st: list | None = None) -> dict:
-    """Eckdaten für das Dashboard: Belichtung, Lights, Nächte, Filter, Stacks."""
+    """Key data for the dashboard: exposure, lights, nights, filters, stacks."""
     plan = plan if plan is not None else _read(os.path.join(pdir, "plan.json"), {})
     st = st if st is not None else stacks(pdir, verify_files=False)
     inv = _read(os.path.join(pdir, "inventory.json"), {})
@@ -308,7 +308,7 @@ def _cached_stack_preview(pdir: str) -> str | None:
 
 
 def thumbnail(pdir: str) -> str | None:
-    """Vorschaubild für die Projekt-Kachel: selbst gewähltes Bild, sonst neuester Stack, sonst ein gutes Rohbild."""
+    """Thumbnail for the project tile: a chosen image, otherwise the newest stack, otherwise a good raw image."""
     own = _local_preview(pdir, meta(pdir).get("thumb"))
     if own and os.path.exists(own):
         return own

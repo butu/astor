@@ -1,14 +1,14 @@
-"""Bilder für die neue Oberfläche: Kachel-Thumbnails und große Vorschauen einzelner Frames.
+"""Images for the user interface: tile thumbnails and large previews of single frames.
 
-- Thumbnail: aus dem bei der Vermessung gespeicherten ``.npy`` (``frame_metrics.thumb`` in
-  ``system/previews/thumbs``) – das Original wird dafür nie gelesen. Gerendert wird einmal als JPEG nach
-  ``system/previews/thumbs-jpg``; der Name enthält den Thumbnail-Namen und die Render-Version.
-- Vorschau: ``previews.frame_preview`` liest das Original (nur auf ausdrücklichen Klick) und legt das JPEG in
-  ``system/previews/frames`` ab; der Dateiname enthält Pfad und Dateistempel, ändert sich das Original, entsteht
-  ein neues JPEG.
+- Thumbnail: from the ``.npy`` stored while measuring (``frame_metrics.thumb`` in ``system/previews/thumbs``)
+  – the original is never read for it. It is rendered once as JPEG into ``system/previews/thumbs-jpg``; the name
+  contains the thumbnail name and the render version.
+- Preview: ``previews.frame_preview`` reads the original (only on an explicit click) and puts the JPEG into
+  ``system/previews/frames``; the file name contains path and file stamp, if the original changes a new JPEG
+  is created.
 
-Ausgeliefert werden nur Dateien, die zu einem Projekt gehören (``project_files``); beliebige Pfade sind nicht
-erreichbar, weil die Oberfläche nur Datei-IDs schickt.
+Only files that belong to a project (``project_files``) are delivered; arbitrary paths are not reachable,
+because the user interface only sends file IDs.
 """
 from __future__ import annotations
 
@@ -21,12 +21,12 @@ from ..flow.measure import THUMBS
 from ..stackqa import stretch
 from ..i18n import tr
 
-RENDER_VERSION = 1            # erhöhen, wenn sich die gerenderten Pixel ändern
+RENDER_VERSION = 1            # raise when the rendered pixels change
 THUMB_WIDTH = 320
 
 
 class MediaError(Exception):
-    """Bild nicht verfügbar; ``status`` ist der HTTP-Code, die Nachricht Klartext."""
+    """Image not available; ``status`` is the HTTP code, the message plain language."""
 
     def __init__(self, msg: str, status: int = 404):
         super().__init__(msg)
@@ -49,7 +49,7 @@ def _render_thumb(npy: str, width: int) -> bytes:
         raise MediaError(tr("Thumbnail unreadable: %s") % e, 422) from None
     if a.ndim != 2 or a.size == 0 or a.dtype.kind not in "fiu":
         raise MediaError(tr("Thumbnail unreadable (shape %s).") % (a.shape,), 422)
-    # float16-Thumbnails laufen bei gesättigten Sternen über (65535 → inf)
+    # float16 thumbnails overflow for saturated stars (65535 → inf)
     a = np.nan_to_num(a.astype(np.float32), nan=0.0, posinf=65535.0, neginf=0.0)
     if float(a.max()) > 1.0:
         a = a / 65535.0
@@ -60,12 +60,12 @@ def _render_thumb(npy: str, width: int) -> bytes:
 
 
 def thumb_version(name: str) -> str:
-    """Version eines gerenderten Thumbnails (Teil von Dateiname, ETag und ``?v=`` der Bild-Adresse)."""
+    """Version of a rendered thumbnail (part of the file name, the ETag and ``?v=`` of the image address)."""
     return "%s-r%d-w%d" % (os.path.splitext(name)[0], RENDER_VERSION, THUMB_WIDTH)
 
 
 def thumb(ws, db, fid: int) -> tuple[str, str]:
-    """Thumbnail-JPEG eines Frames (gerendert und zwischengespeichert). → (Pfad, Version für ETag)"""
+    """Thumbnail JPEG of a frame (rendered and cached). → (path, version for ETag)"""
     row = _known_file(db, fid)
     name = row["thumb"]
     if not name or os.path.basename(name) != name:
@@ -81,7 +81,7 @@ def thumb(ws, db, fid: int) -> tuple[str, str]:
 
 
 def preview(ws, db, fid: int) -> tuple[str, str]:
-    """Große Vorschau eines Frames: beim Vermessen vorbereitet (sofort), sonst aus dem Original. → (Pfad, Version)"""
+    """Large preview of a frame: prepared while measuring (instant), otherwise from the original. → (path, version)"""
     row = _known_file(db, fid)
     if row["checksum"]:
         from ..flow.measure import fast_paths
@@ -98,7 +98,7 @@ def preview(ws, db, fid: int) -> tuple[str, str]:
 
 
 def full(ws, db, fid: int) -> tuple[str, str]:
-    """Volle Auflösung (für starkes Hineinzoomen), einmal gerendert und zwischengespeichert. → (Pfad, Version)"""
+    """Full resolution (for zooming in a lot), rendered once and cached. → (path, version)"""
     row = _known_file(db, fid)
     if row["missing_since"] or not os.path.isfile(row["path"]):
         raise MediaError(tr("Original file not reachable: %s") % row["path"])
@@ -111,7 +111,7 @@ def full(ws, db, fid: int) -> tuple[str, str]:
 
 
 def stars(ws, db, fid: int) -> dict:
-    """Erkannte Sterne eines Frames (Originalpixel) für die Markierung in der Großansicht; zwischengespeichert."""
+    """Detected stars of a frame (original pixels) for marking them in the large view; cached."""
     from .. import starmap
     row = _known_file(db, fid)
     if row["checksum"]:

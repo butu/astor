@@ -1,13 +1,11 @@
-"""Übergabe an PixInsight/WBPP ohne Linken und Kopieren (Konzept Abschnitt 10, Weg B).
+"""Handover to PixInsight/WBPP without linking or copying.
 
-1. ``build_job`` schreibt aus einem Plan-Lauf eine JSON-Auftragsdatei: echte Pfade, Nacht-Schlüssel für die
-   Flat-Zuordnung, Referenzbild, alle WBPP-Einstellungen, Ausgabeordner in ``temp/``.
-2. ``write_scripts`` legt das Startskript (``pjsr/b2launch.js``, WBPP per ``#include``) und das Event-Script
-   in ``temp/`` ab. PixInsight bekommt auf der Kommandozeile nur noch Skript und Auftrag.
-3. ``run`` startet PixInsight, liest den Fortschritt aus der Statusdatei des Event-Scripts und am Ende die
-   Ergebnisdatei des Startskripts.
-
-Status: Prototyp. Auf Benjamins Rechner noch nicht mit echtem PixInsight geprüft (siehe docs/NEUBAU.md).
+1. ``build_job`` writes a JSON job file from a plan run: real paths, night keys for the flat assignment,
+   reference image, all WBPP settings, output folder in ``temp/``.
+2. ``write_scripts`` puts the start script (``pjsr/b2launch.js``, WBPP via ``#include``) and the event script
+   into ``temp/``. PixInsight only gets the script and the job on the command line.
+3. ``run`` starts PixInsight, reads the progress from the event script's status file and at the end the
+   result file of the start script.
 """
 from __future__ import annotations
 
@@ -73,7 +71,7 @@ def pi_path(p: str) -> str:
 
 
 def wbpp_main(pixinsight_exe: str) -> str:
-    """BPP-main.js der PixInsight-Installation, zu der die exe gehört."""
+    """BPP-main.js of the PixInsight installation the exe belongs to."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(pixinsight_exe)))
     return os.path.join(root, "src", "scripts", "BatchPreprocessing", "BPP-main.js")
 
@@ -86,9 +84,9 @@ def _paths(db: dbm.Database, ids: list[int]) -> dict[int, str]:
 
 
 def master_key(db: dbm.Database, kind: str, file_ids, depends_on: str = "") -> str | None:
-    """Schlüssel eines Masters: Art + Prüfsummen der Rohframes (+ Schlüssel des Masters, mit dem kalibriert wird).
-    Gleiche Rohframes bedeuten gleiche Kamera-Einstellungen; kommt ein Frame dazu, ändert sich der Schlüssel.
-    ``None``, solange eine Prüfsumme fehlt (noch nicht vermessen)."""
+    """Key of a master: kind + checksums of the raw frames (+ key of the master used for calibration).
+    The same raw frames mean the same camera settings; if a frame is added, the key changes.
+    ``None`` while a checksum is missing (not measured yet)."""
     ids = sorted(set(file_ids or []))
     if not ids:
         return None
@@ -102,7 +100,7 @@ def master_key(db: dbm.Database, kind: str, file_ids, depends_on: str = "") -> s
 
 
 def master_info(db: dbm.Database, file_ids) -> dict:
-    """Lesbare Eckdaten eines Masters für die Kalibrier-Bibliothek (aus den Headern der Rohframes)."""
+    """Readable key data of a master for the calibration library (from the headers of the raw frames)."""
     ids = sorted(set(file_ids or []))
     if not ids:
         return {}
@@ -121,8 +119,8 @@ def master_info(db: dbm.Database, file_ids) -> dict:
 
 
 def _master(db: dbm.Database, pid: int | None, key: str | None) -> str | None:
-    """Gespeicherter Master zu diesem Schlüssel – zuerst aus dem eigenen Projekt, sonst aus der Kalibrier-Bibliothek
-    (jedes andere Projekt: gleicher Schlüssel = genau dieselben Rohframes, also derselbe Master)."""
+    """Stored master for this key – first from the own project, otherwise from the calibration library
+    (any other project: same key = exactly the same raw frames, so the same master)."""
     if pid is None or key is None:
         return None
     for (path,) in db.query("SELECT path FROM masters WHERE key = ? ORDER BY project_id != ?, id DESC", (key, pid)):
@@ -132,8 +130,8 @@ def _master(db: dbm.Database, pid: int | None, key: str | None) -> str | None:
 
 
 def masters_plan(db: dbm.Database, pid: int, run: dict) -> list[dict]:
-    """Für den Plan: welche Kalibrier-Master beim Stacken wiederverwendet werden – und warum nicht.
-    Dieselbe Rechnung wie in ``build_job`` (gleicher Schlüssel = genau dieselben Rohframes)."""
+    """For the plan: which calibration masters are reused when stacking – and why not.
+    The same calculation as in ``build_job`` (same key = exactly the same raw frames)."""
     out = []
 
     def source(path):
@@ -166,7 +164,7 @@ def masters_plan(db: dbm.Database, pid: int, run: dict) -> list[dict]:
     seen = {}
     for fl in run.get("flats") or []:
         ids = tuple(sorted(fl.get("file_ids") or []))
-        if fl.get("master_path"):                    # Master aus der Bibliothek, von Hand gewählt
+        if fl.get("master_path"):                    # master from the library, chosen by hand
             ids = ("m", fl["master_path"])
             if ids in seen:
                 seen[ids]["label"] += ", " + dm(fl.get("night"))
@@ -194,8 +192,8 @@ def master_flat_label(night: str | None, frames: int | None) -> str:
 
 
 def library_flat_masters(db: dbm.Database, run: dict) -> dict:
-    """Master-Flats aus der Kalibrier-Bibliothek, die zu einem Lauf passen (Filter und Kamera-Einstellungen laut
-    Header der Rohframes), aber nicht schon als Flat-Satz des Projekts angeboten werden. → {"m:<id>": {...}}"""
+    """Master flats from the calibration library that fit a run (filter and camera settings according to the raw
+    frames' headers) but are not already offered as a flat set of the project. → {"m:<id>": {...}}"""
     st = run.get("settings") or {}
     flt = (run.get("filter") or "").lower()
     size = "%sx%s" % (st.get("width"), st.get("height")) if st.get("width") else None
@@ -225,9 +223,9 @@ def library_flat_masters(db: dbm.Database, run: dict) -> dict:
 
 
 def annotate_flat_masters(db: dbm.Database, pid: int, run: dict) -> None:
-    """Im Plan an EINER Stelle sagen, was verwendet wird: Gibt es für den gewählten Flat-Satz schon einen Master,
-    steht bei der Nacht „Master Flat 14.04. (aus 68 Flats)“ – und genauso in der Auswahl (Feedback 0.13.1:
-    oben „68 Flats“, unten „Master wird wiederverwendet“ war widersprüchlich)."""
+    """Say in ONE place of the plan what is used: if the chosen flat set already has a master, the night shows
+    “Master flat 14.04. (from 68 flats)” – and the same in the choice (above “68 flats” and below “master will be
+    reused” was contradictory)."""
     bias_key = master_key(db, "bias", (run.get("bias") or {}).get("file_ids") or [])
     for o in run.get("flat_options") or []:
         if o.get("library"):
@@ -253,9 +251,9 @@ def _option_ids(run: dict, opt: dict) -> list[int]:
 
 def build_job(db: dbm.Database, run: dict, out_dir: str, reference_path: str | None = None,
               project_id: int | None = None) -> dict:
-    """Auftrag für einen Plan-Lauf. Lights und ihre Flats bekommen denselben Nacht-Schlüssel; Flats, die für
-    mehrere Nächte gelten, nur einmal. Mit ``project_id`` werden passende gespeicherte Master statt der
-    Rohframes übergeben (``masterKeys`` im Auftrag sagt, welcher Master zu welchem Schlüssel gehört)."""
+    """Job for one plan run. Lights and their flats get the same night key; flats that apply to several nights only
+    once. With ``project_id`` matching stored masters are passed instead of the raw frames (``masterKeys`` in the
+    job says which master belongs to which key)."""
     if not run.get("light_ids"):
         raise HandoverError(tr("Run %s has no lights.") % run.get("name"))
     lights = _paths(db, run["light_ids"])
@@ -273,7 +271,7 @@ def build_job(db: dbm.Database, run: dict, out_dir: str, reference_path: str | N
     else:
         files += [dict(path=pi_path(p), type="bias") for p in _paths(db, bias_ids).values()]
     for fl in run.get("flats") or []:
-        if fl.get("master_path"):                    # Master aus der Kalibrier-Bibliothek, von Hand gewählt
+        if fl.get("master_path"):                    # master from the calibration library, chosen by hand
             key = ("m", fl["master_path"])
             if key not in session_of_set:
                 sess = session_of_set[key] = "S%d" % (len(session_of_set) + 1)
@@ -285,7 +283,7 @@ def build_job(db: dbm.Database, run: dict, out_dir: str, reference_path: str | N
         key = tuple(sorted(fl["file_ids"]))
         if not key:
             continue
-        if key not in session_of_set:                # Flat-Satz, der für mehrere Nächte gilt, nur einmal
+        if key not in session_of_set:                # a flat set that applies to several nights only once
             sess = session_of_set[key] = "S%d" % (len(session_of_set) + 1)
             keys[sess] = master_key(db, "flat", key, keys["bias"] or "")
             info[sess] = master_info(db, key)
@@ -323,13 +321,13 @@ def build_job(db: dbm.Database, run: dict, out_dir: str, reference_path: str | N
     if any(s["key"] == "cosmetic_correction" and s["value"] for s in run.get("settings") or []) and not dark_ids:
         job["cosmetic"] = True
     if any(s["key"] == "drizzle" and s["value"] for s in run.get("settings") or []):
-        job["drizzle"] = dict(enabled=True, scale=2, dropShrink=0.9)       # je Light-Gruppe (WBPP 3.2.0 geprüft)
+        job["drizzle"] = dict(enabled=True, scale=2, dropShrink=0.9)       # per light group (checked with WBPP 3.2.0)
     _check(job)
     return job
 
 
 def write_scripts(job: dict, temp_dir: str, pixinsight_exe: str) -> tuple[str, str]:
-    """Startskript, Event-Script und Auftrag schreiben. → (Startskript, Auftrag)"""
+    """Write start script, event script and job. → (start script, job)"""
     main = wbpp_main(pixinsight_exe)
     with open(LAUNCHER, encoding="utf-8") as fh:
         code = fh.read().replace("__WBPP_MAIN__", pi_path(main))
@@ -341,7 +339,7 @@ def write_scripts(job: dict, temp_dir: str, pixinsight_exe: str) -> tuple[str, s
     with open(events, "w", encoding="utf-8") as fh:
         fh.write(EVENT_SCRIPT.replace("__STATUS__", job["status"]))
     job = dict(job, eventScript=pi_path(events))
-    if job.get("cosmetic"):                       # Hotpixel ohne Darks: CosmeticCorrection (Auto Detect) in WBPP
+    if job.get("cosmetic"):                       # hot pixels without darks: CosmeticCorrection (Auto Detect) in WBPP
         from .engines.pixinsight import CC_COLD_SIGMA, CC_HOT_SIGMA
         src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pjsr", "cc_builder.js")
         with open(src, encoding="utf-8") as fh:
@@ -351,15 +349,15 @@ def write_scripts(job: dict, temp_dir: str, pixinsight_exe: str) -> tuple[str, s
             fh.write(cc)
         job["params"] = dict(job.get("params") or {}, usePipelineBuilderScript=True,
                              pipelineBuilderScriptFile=pi_path(cc_path))
-    _check(job)                                    # letzte Kontrolle: genau so geht der Auftrag an WBPP
+    _check(job)                                    # last check: this is exactly how the job goes to WBPP
     with open(job_path, "w", encoding="utf-8") as fh:
         json.dump(job, fh, indent=1, ensure_ascii=False)
     return launcher, job_path
 
 
 def _check(job: dict) -> None:
-    """Alle WBPP-Einstellungen gegen ``wbppschema`` prüfen und in die richtige Art bringen (in place).
-    Ein Fehler hier stoppt den Lauf, bevor PixInsight startet – mit Klartext statt „kein Master“ nach Minuten."""
+    """Check all WBPP settings against ``wbppschema`` and convert them to the right type (in place).
+    An error here stops the run before PixInsight starts – with plain language instead of “no master” after minutes."""
     from . import wbppschema
     try:
         notes = wbppschema.normalize_job(job)
@@ -386,7 +384,7 @@ def _read_json(path: str):
 
 def run(exe: str, launcher: str, job_path: str, progress=None, cancel: threading.Event | None = None,
         popen=subprocess.Popen, poll_s: float = 1.0) -> dict:
-    """PixInsight mit dem Auftrag starten und bis zum Ende begleiten. → Ergebnis des Startskripts"""
+    """Start PixInsight with the job and follow it to the end. → result of the start script"""
     job = _read_json(job_path) or {}
     kw = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
               cwd=system.pixinsight_cwd(exe))

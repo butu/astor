@@ -1,12 +1,12 @@
-"""Ein eigenes PixInsight-Skript (PJSR) im Automatik-Modus ausführen – für Diagnose und Entwicklung.
+"""Run a custom PixInsight script (PJSR) in automation mode – for diagnosis and development.
 
-Wird über die App als normaler Auftrag gestartet (sichtbar, abbrechbar, in derselben Warteschlange wie das
-Stacken, also nie parallel zu einem WBPP-Lauf). Das Skript muss im Arbeitsverzeichnis liegen; Rohdaten und
-PixInsight-Installation sind tabu. Die Ausgabe von PixInsight (stdout/stderr) landet zeilenweise im Protokoll
-des Auftrags und vollständig in ``<workdir>/logs/pixinsight-scripts/``.
+Started through the app as a normal job (visible, cancellable, in the same queue as
+stacking, so never in parallel with a WBPP run). The script must be in the working directory; raw data and the
+PixInsight installation are off limits. PixInsight's output (stdout/stderr) goes line by line into the job's
+log and completely into ``<workdir>/logs/pixinsight-scripts/``.
 
-Wichtig (PixInsight 1.9.6): Ein Skript ohne ``#engine v8`` in der ersten Zeile läuft nicht (die alte
-SpiderMonkey-Engine ist veraltet) – PixInsight beendet sich dann ohne Meldung mit Code 0.
+Important (PixInsight 1.9.6): a script without ``#engine v8`` in the first line does not run (the old
+SpiderMonkey engine is obsolete) – PixInsight then exits silently with code 0.
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ class ScriptError(ValueError):
     pass
 
 
-_popen = subprocess.Popen       # in Tests ersetzbar
+_popen = subprocess.Popen       # replaceable in tests
 
 
 def _inside(path: str, root: str) -> bool:
@@ -40,7 +40,7 @@ def _inside(path: str, root: str) -> bool:
 
 
 def check(script: str, workdir: str, args: list[str] | None = None) -> tuple[str, list[str], list[str]]:
-    """Skript und Argumente prüfen. → (absoluter Pfad, Argumente, Hinweise)"""
+    """Check script and arguments. → (absolute path, arguments, notices)"""
     script = (script or "").strip().strip('"')
     if not script:
         raise ScriptError(tr("No script given."))
@@ -71,7 +71,7 @@ def check(script: str, workdir: str, args: list[str] | None = None) -> tuple[str
 
 def run(exe: str, script: str, args: list[str], workdir: str, log=print, cancel: threading.Event | None = None,
         timeout_s: float = DEFAULT_TIMEOUT_S, popen=None) -> dict:
-    """PixInsight mit dem Skript starten und auf das Ende warten. → Ergebnis mit Exit-Code und Ausgabe."""
+    """Start PixInsight with the script and wait for it to finish. → result with exit code and output."""
     if not exe or not os.path.isfile(exe):
         raise ScriptError(tr("PixInsight not found: %s") % (exe or "–"))
     timeout_s = max(10.0, min(float(timeout_s or DEFAULT_TIMEOUT_S), MAX_TIMEOUT_S))

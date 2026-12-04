@@ -1,12 +1,12 @@
-"""Hintergrund-Protokoll – damit ein Mensch oder ein KI-Agent später nachvollziehen kann, was passiert ist.
+"""Background log – so that a human or an AI agent can later follow what happened.
 
-Ablage: <Arbeitsverzeichnis>/logs/
-  events-JJJJ-MM.jsonl   eine Zeile pro Ereignis (JSON): Zeit, Version, Art, Projekt, Dauer, Fehler, Details
-  b2stacker.log          lesbares Textprotokoll inkl. Tracebacks (rotiert, 5 × 5 MB)
-  README.md              Erklärung für Agenten (wird automatisch angelegt)
+Location: <working directory>/logs/
+  events-YYYY-MM.jsonl   one line per event (JSON): time, version, kind, project, duration, error, details
+  b2stacker.log          readable text log incl. tracebacks (rotated, 5 × 5 MB)
+  README.md              explanation for agents (created automatically)
 
-Ereignisarten (kind): app_start, settings, job_start, job_end, analysis, calib_choice, stack_start, stack_step,
-stack_run, stack_end, pixinsight_exit, error, http_error, move_projects …
+Event kinds: app_start, settings, task_start, task_end, analysis, calib_choice, stack_start, stack_step,
+stack_run, stack_end, pixinsight_exit, error, http_error …
 """
 from __future__ import annotations
 
@@ -23,33 +23,32 @@ _lock = threading.Lock()
 _state = {"dir": None}
 log = logging.getLogger("b2stacker")
 
-README = """# b2stacker – Protokolle (für Menschen und KI-Agenten)
+README = """# b2stacker – logs (for humans and AI agents)
 
-Dieses Verzeichnis wird von b2stacker automatisch geschrieben.
+This folder is written automatically by b2stacker.
 
-* `events-JJJJ-MM.jsonl` – strukturierte Ereignisse, eine JSON-Zeile pro Ereignis:
-  `{"ts": "...", "v": "<Programmversion>", "kind": "...", "project": "...", ...}`
-  Wichtige Arten:
-  - `app_start`, `settings` – Programmstart, geänderte Einstellungen
-  - `job_start` / `job_end` – jeder Auftrag (Analyse, Stacking, Kennzahlen) mit `duration_s`, `state`, `error`
-  - `analysis` – Ergebnis einer Analyse: Gruppen, Frames, Flats/Bias-Zuordnung, Warnungen, Dauer je Schritt
-  - `stack_start` – Plan-Zusammenfassung; `stack_step` – Dauer je Schritt (calibrate, register, integrate …)
-  - `pixinsight_exit` – Exit-Code, Kommandozeile (gekürzt), Pfad zum WBPP-Log
-  - `stack_run` – Ergebnis je Lauf inkl. Qualitätskennzahlen; `stack_end` – Gesamtergebnis
-  - `error` / `http_error` – Fehler mit Traceback
-* `b2stacker.log` – dasselbe als lesbarer Text plus vollständige Tracebacks.
-* Je Stacking-Lauf zusätzlich: `projects/<Ziel>/runs/<Zeit>/` mit `astrostack.log`, `status.json`, `plan.json`,
-  `<Lauf>/command.txt` (exakter PixInsight-Aufruf) und `<Lauf>/logs/` (Original-Protokolle von WBPP).
+* `events-YYYY-MM.jsonl` – structured events, one JSON line per event:
+  `{"ts": "...", "v": "<program version>", "kind": "...", "project": "...", ...}`
+  Important kinds:
+  - `app_start`, `app_exit`, `settings` – program start and exit, changed settings
+  - `stack_step` – duration per step (calibrate, register, integrate …); `stack_run` – result per run
+  - `pixinsight_exit` – exit code, command line (shortened), path to the WBPP log
+  - `registration_check`, `stack_diagnosis` – checks of the WBPP result
+  - `mcp_call` – calls from AI agents
+  - `error` – errors with traceback
+* `b2stacker.log` – the same as readable text plus complete tracebacks.
+* `pixinsight-scripts/` – output of PixInsight scripts run through b2stacker.
+* A failed stack keeps the WBPP logs in `projects/<project>/<stack> – failed/logs/`.
 
-Tipps zur Fehlersuche:
-- Letzte Fehler:   `astrostack logs --kind error --last 20`
-- Ein Projekt:     `astrostack logs --project "vdB 15"`
-- Abstürze von PixInsight erkennt man an `pixinsight_exit` mit Code ≠ 0 (z. B. 0xC000041D = meist Speicher).
+Debugging tips:
+- Latest errors:   `b2stacker logs --kind error --last 20`
+- One project:     `b2stacker logs --project "vdB 15"`
+- PixInsight crashes show up as `pixinsight_exit` with a code ≠ 0 (e.g. 0xC000041D = usually memory).
 """
 
 
 def setup(workdir: str) -> str | None:
-    """Protokoll im Arbeitsverzeichnis einrichten (mehrfacher Aufruf ist unschädlich)."""
+    """Set up the log in the working directory (calling it several times is harmless)."""
     d = os.path.join(workdir, "logs")
     if _state["dir"] == d:
         return d
@@ -95,7 +94,7 @@ def _install_hooks():
 
 
 def event(kind: str, **data) -> dict:
-    """Ein Ereignis protokollieren. Nie Ausnahmen werfen – Protokollieren darf nichts kaputt machen."""
+    """Log an event. Never raise exceptions – logging must not break anything."""
     try:
         from . import __version__
     except ImportError:

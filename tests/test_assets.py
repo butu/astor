@@ -1,4 +1,4 @@
-"""Assets: automatisch gefundene oder verknüpfte PSD/TIFF/JPEG-Dateien mit Pillow-Vorschau."""
+"""Assets: automatically found or linked PSD/TIFF/JPEG files with a Pillow preview."""
 import os
 
 import pytest
@@ -34,9 +34,9 @@ def test_auto_discovery_in_declared_source_roots_only_top_levels(tmp_path):
     (data / "lights" / "deep").mkdir(parents=True)
     Image.new("RGB", (20, 20)).save(data / "Andromeda.jpg")
     Image.new("RGB", (20, 20)).save(data / "final" / "rgb.tif")
-    Image.new("RGB", (20, 20)).save(data / "lights" / "nope.jpg")       # Unterordner: nicht scannen
+    Image.new("RGB", (20, 20)).save(data / "lights" / "nope.jpg")       # subfolder: do not scan
     Image.new("RGB", (20, 20)).save(data / "lights" / "deep" / "nope.tif")
-    open(data / "lights" / "L_0001.fits", "wb").write(b"SIMPLE")         # Lights sind nie Assets
+    open(data / "lights" / "L_0001.fits", "wb").write(b"SIMPLE")         # lights are never assets
     json.dump({"roots": [str(data)], "target": "M31"}, open(os.path.join(pdir, "sources.json"), "w"))
     assets.refresh(pdir)
     found = {a["name"]: a for a in assets.discover(pdir)}
@@ -107,7 +107,7 @@ def test_real_psd_composite_preview_if_fixture_present(tmp_path):
         pytest.skip("PSD-Fixture nicht vorhanden")
     pdir = _pdir(tmp_path)
     src = os.path.join(pdir, "final", "Andromeda.psd")
-    shutil.copy(PSD_FIXTURE, src)        # Kopie nur für den Test – das Original wird nicht angefasst
+    shutil.copy(PSD_FIXTURE, src)        # copy only for the test – the original is not touched
     before = open(src, "rb").read()
     assets.refresh(pdir)
     a = next(x for x in assets.discover(pdir) if x["name"] == "Andromeda.psd")

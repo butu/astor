@@ -1,4 +1,4 @@
-"""Langlebigkeit: alte Projekte öffnen, umbenennen, beschreiben, verschieben, Historie mit relativen Pfaden."""
+"""Longevity: open old projects, rename, describe, move, history with relative paths."""
 import json
 import os
 
@@ -7,7 +7,7 @@ from astrostack.settings import Settings
 
 
 def _old_project(base):
-    """Projekt im Format von Version 0.1 (ohne project.json / stacks.json)."""
+    """Project in the format of version 0.1 (without project.json / stacks.json)."""
     pdir = os.path.join(base, "projects", "vdB 15")
     os.makedirs(os.path.join(pdir, "runs", "20261101-135541"))
     os.makedirs(os.path.join(pdir, "final"))
@@ -34,7 +34,7 @@ def test_old_project_opens_and_migrates(tmp_path):
     assert m["schema"] == project.SCHEMA and m["name"] == "vdB 15"
     st = project.stacks(pdir)
     assert st[0]["legacy"] and st[0]["lights"] == 55 and st[0]["outputs"][0]["exists"]
-    # in stacks.json relativ gespeichert
+    # stored relative in stacks.json
     raw = json.load(open(os.path.join(pdir, "stacks.json")))
     assert raw[0]["outputs"][0]["file"] == "final/vdB15_RGB.xisf"
 
@@ -51,7 +51,7 @@ def test_check_pixinsight(tmp_path):
     wb.mkdir(parents=True)
     (wb / "WBPP.js").write_text("")
     assert check_pixinsight(str(exe))["ok"]
-    r = check_pixinsight(str(base))                 # Ordner gewählt → exe wird gefunden
+    r = check_pixinsight(str(base))                 # folder chosen → the exe is found
     assert r["ok"] and r["path"].endswith("PixInsight.exe")
     other = tmp_path / "notepad.exe"
     other.write_bytes(b"")

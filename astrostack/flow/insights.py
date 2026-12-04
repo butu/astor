@@ -1,12 +1,12 @@
-"""Auswertungen über alle Lights eines Projekts – wie im Bericht aus 0.10, aber aus der Datenbank.
+"""Evaluations across all lights of a project – like the 0.10 report, but from the database.
 
-- Nachtübersicht (je Nacht und Filter: Stunden, genutzt, effektiv, FWHM, Mond, Note A/B/C)
-- Rig-Hinweise (Schärfe, Nachführung, Fokus, Dithering, Kühlung, Taupunkt, Offset, Belichtung)
-- Himmelsbahnen (Objekt, Mond, Sonne je Nacht) und Kennzahlen je Filter
-- der ausführliche Bericht als eigenständige HTML-Seite (Vorlage ``report/template.html``)
+- night overview (per night and filter: hours, used, effective, FWHM, moon, grade A/B/C)
+- rig notes (sharpness, tracking, focus, dithering, cooling, dew point, offset, exposure)
+- sky paths (object, moon, sun per night) and key figures per filter
+- the detailed report as a standalone HTML page (template ``report/template.html``)
 
-Die Rechnung dauert bei vielen Nächten ein paar Sekunden (Himmelsbahnen); das Ergebnis wird je Projekt
-zwischengespeichert, bis sich Messwerte oder Entscheidungen ändern.
+With many nights the calculation takes a few seconds (sky paths); the result is cached per project until
+measurements or decisions change.
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ def _key(db: dbm.Database, pid: int):
 
 
 def _overrides(db: dbm.Database, pid: int, rows: list[dict]) -> dict:
-    """Die Entscheidungen des Projekts (auch von Hand) gelten auch für die Auswertung. → {pfad: in|out}"""
+    """The project's decisions (also by hand) apply to the evaluation as well. → {path: in|out}"""
     st_ = {int(r["file_id"]): r["status"] for r in db.query(
         "SELECT file_id, status FROM file_status WHERE project_id = ?", (pid,))}
     out = {}
@@ -57,7 +57,7 @@ def _compute(db: dbm.Database, pid: int, ws) -> dict:
     if not rows:
         return dict(rows=[], nights=[], filters=[], kpi=[], diag=None, sky=None, rec=[], meta={}, unusable=len(unusable),
                     diag_note=tr("No measured lights yet."))
-    for r in rows:                                 # Felder, die der alte Bericht aus metrics.csv kannte
+    for r in rows:                                 # fields the old report knew from metrics.csv
         r.setdefault("frame", os.path.basename(r["path"]))
         r.setdefault("file", os.path.basename(r["path"]))
         r.setdefault("pier", None)
@@ -69,7 +69,7 @@ def _compute(db: dbm.Database, pid: int, ws) -> dict:
     try:
         from ..report.diag import rig_diagnostics
         diag = rig_diagnostics(rows, scale, lambda r: _thumb(ws, r))
-    except Exception as e:  # noqa: BLE001 – Hinweise dürfen die Übersicht nicht verhindern
+    except Exception as e:  # noqa: BLE001 – notes must not prevent the overview
         import logging
         logging.getLogger(__name__).exception("Rig notes")
         diag_note = (tr("The rig notes could not be calculated (%s: %s). This is a bug in b2stacker – please report it; the rest of the evaluation is correct.") % (type(e).__name__, e))
@@ -91,7 +91,7 @@ def _compute(db: dbm.Database, pid: int, ws) -> dict:
         try:
             from ..report.sky import sky_tracks
             sky = sky_tracks(rows, meta0)
-        except Exception:  # noqa: BLE001 – ohne Standort/Koordinaten keine Bahnen
+        except Exception:  # noqa: BLE001 – no paths without location/coordinates
             sky = None
     kpi = []
     for f in filters:
@@ -117,8 +117,8 @@ def _de(x, d=1) -> str:
 
 
 def concrete_tips(rows, ntab, filters) -> list[str]:
-    """Nur Tipps, die man umsetzen kann – sonst keinen. (Feedback: „weitere dunkle Nächte bringen am meisten“ ist zu
-    allgemein.)"""
+    """Only tips that can be acted on – otherwise none. (Feedback: “more dark nights bring the most” is too
+    general.)"""
     tips = []
     sug = [r for r in rows if r.get("status") == "suggest"]
     if sug:
@@ -126,7 +126,7 @@ def concrete_tips(rows, ntab, filters) -> list[str]:
     eff = {}
     for f in filters:
         nf = [n for n in ntab if n["filter"] == f and n.get("n_used")]
-        eff[f] = sum(n["used_h"] for n in nf)       # Stunden = echte Belichtung, nicht die effektive
+        eff[f] = sum(n["used_h"] for n in nf)       # hours = real exposure, not the effective one
         fw = [n["fwhm_as"] for n in nf if n.get("fwhm_as")]
         if len(fw) >= 3:
             med = sorted(fw)[len(fw) // 2]
@@ -159,7 +159,7 @@ def _cached(db: dbm.Database, pid: int, ws) -> dict:
 
 
 def _night_status(n: dict) -> dict:
-    """Bewertung einer Nacht in Klartext: was, warum, was tun."""
+    """Rating of a night in plain language: what, why, what to do."""
     used = n["n_used"]
     if not used:
         why, todo = tr("All frames of this night are dropped."), tr("Nothing to do – the night is not included.")

@@ -1,4 +1,4 @@
-"""Farbsaum-Korrektur, Aufteilen und Kennzahlen an einem synthetischen Master."""
+"""Colour fringe correction, splitting and key figures on a synthetic master."""
 import math
 import os
 

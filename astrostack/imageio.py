@@ -1,4 +1,4 @@
-"""Bilddaten laden (FITS/XISF) und Bayer-Kanäle trennen."""
+"""Load image data (FITS/XISF) and split Bayer channels."""
 from __future__ import annotations
 
 import io
@@ -11,10 +11,10 @@ FULL_SCALE = 65535.0
 
 
 def load(path: str, data: bytes | None = None) -> np.ndarray:
-    """Bild als float32 in ADU (0…65535). XISF-Float [0,1] wird hochskaliert. Form: (H, W) oder (C, H, W).
+    """Image as float32 in ADU (0…65535). XISF float [0,1] is scaled up. Shape: (H, W) or (C, H, W).
 
-    Mit ``data`` (bereits gelesener Dateiinhalt) wird die Datei nicht noch einmal gelesen; ``path`` bestimmt
-    dann nur das Format.
+    With ``data`` (file content already read) the file is not read again; ``path`` then only
+    determines the format.
     """
     low = path.lower()
     if low.endswith(".xisf"):
@@ -32,7 +32,7 @@ def load(path: str, data: bytes | None = None) -> np.ndarray:
     return a
 
 
-_OFFSETS = {  # Position von (R, G1, G2, B) im 2×2-Block (zeile, spalte)
+_OFFSETS = {  # position of (R, G1, G2, B) in the 2×2 block (row, column)
     "RGGB": ((0, 0), (0, 1), (1, 0), (1, 1)),
     "BGGR": ((1, 1), (0, 1), (1, 0), (0, 0)),
     "GRBG": ((0, 1), (0, 0), (1, 1), (1, 0)),
@@ -41,7 +41,7 @@ _OFFSETS = {  # Position von (R, G1, G2, B) im 2×2-Block (zeile, spalte)
 
 
 def split_cfa(a: np.ndarray, bayer: str | None) -> dict[str, np.ndarray]:
-    """CFA-Rohbild → {'R','G','B'} in Superpixel-Auflösung. Mono → {'L'}."""
+    """CFA raw frame → {'R','G','B'} at superpixel resolution. Mono → {'L'}."""
     if not bayer or bayer.upper() not in _OFFSETS:
         return {"L": a}
     (ry, rx), (g1y, g1x), (g2y, g2x), (by, bx) = _OFFSETS[bayer.upper()]

@@ -1,7 +1,8 @@
-"""Neue Oberfläche (astrostack/web/static/index.html) im echten Browser: Playwright + Chromium.
+"""User interface (astrostack/web/static/index.html) in a real browser: Playwright + Chromium.
 
-Der neue Server läuft im Testprozess mit einem kleinen synthetischen Datensatz und nachgebautem PixInsight.
-Ohne Playwright (z. B. in der Windows-CI) werden die Tests übersprungen.
+The server runs in the test process with a small synthetic data set and the fake PixInsight.
+Without Playwright (e.g. in the Windows CI) the tests are skipped.
+
 """
 import json
 import os
@@ -14,7 +15,7 @@ import pytest
 
 try:
     from playwright.sync_api import expect, sync_playwright
-except Exception:  # noqa: BLE001 – Playwright fehlt: alle Tests überspringen
+except Exception:  # noqa: BLE001 – Playwright missing: skip all tests
     sync_playwright = None
 
 from astrostack import core, handover, library
@@ -50,7 +51,7 @@ def make_dataset(root: str) -> str:
 
 
 def fake_pixinsight(root: str):
-    """Nachgebautes PixInsight als echter Unterprozess (wie in test_core) → (exe, runner)."""
+    """Fake PixInsight as a real subprocess (as in test_core) → (exe, runner)."""
     exe = os.path.join(root, "pi", "bin", "PixInsight.exe")
     os.makedirs(os.path.dirname(exe), exist_ok=True)
     open(exe, "w").close()
@@ -67,8 +68,8 @@ def fake_pixinsight(root: str):
 
 def fake_project(co, name: str, n: int, filters=("Ha", "OIII", "SII"), nights=("2026-08-14", "2026-09-02"),
                  thumb: str | None = None, skip_every: int = 7, offline: bool = True, obj: str = "") -> int:
-    """Projekt mit ``n`` erfundenen Lights direkt in der Datenbank (für viele Frames, Monate, Filter).
-    Der Quellordner existiert nicht → „Quelle offline“, die Prüfung lässt die Datensätze in Ruhe."""
+    """Project with ``n`` made-up lights directly in the database (for many frames, months, filters).
+        The source folder does not exist → "source offline", the check leaves the records alone."""
     db, ws = co.db, co.ws
     folders = [os.path.join(ws.root, "gibt-es-nicht", name)] if offline else []
     pid = library.create_project(db, ws, name, folders=folders)
@@ -110,7 +111,7 @@ def settings_file(root: str, workdir: str, pixinsight: str) -> str:
 
 
 class App:
-    """Server + Core im Testprozess; ``url`` für den Browser."""
+    """Server + Core in the test process; ``url`` for the browser."""
 
     def __init__(self, root: str, monkeypatch=None, with_settings: bool = True):
         self.root = root
@@ -132,7 +133,7 @@ class App:
         if not self.srv.stopping.is_set():
             self.srv.stop()
         self.core.close()
-        if self.srv.core is not self.core:                # neues Arbeitsverzeichnis wurde übernommen
+        if self.srv.core is not self.core:                # the new working directory was taken over
             self.srv.core.close()
 
 
@@ -176,18 +177,18 @@ def pid_of(app, name):
 
 
 def pick(page, button, value):
-    """Auswahl an einem Filterknopf (Frames)."""
+    """Selection on a filter button (frames)."""
     page.click(button)
     page.locator("#selPop [data-v='%s']" % value).click()
 
 
 def menu(page, opener, text):
-    """Menü öffnen (Knopf oder Galerie-Kachel) und einen Punkt wählen."""
+    """Open a menu (button or gallery tile) and choose an item."""
     (page.locator(opener) if isinstance(opener, str) else opener).click()
     page.locator("#selPop .mi", has_text=text).click()
 
 
-# ---------------------------------------------------------------- Startseite und neues Projekt
+# ---------------------------------------------------------------- start page and new project
 
 def test_start_page_tiles_search_sort_months_and_new_project(page, app, tmp_path):
     tiles = page.locator(".tile[data-pid]")
@@ -196,19 +197,19 @@ def test_start_page_tiles_search_sort_months_and_new_project(page, app, tmp_path
     expect(vdb.locator(".hrs b")).to_have_text("1,0")                            # 6 Lights à 10 min
     expect(vdb.locator(".fbr")).to_have_count(2)                                  # HaO3 + RGB
     expect(page.locator(".tile", has_text="Herz-Nebel").locator(".pill.err")).to_contain_text("Quelle offline")
-    # Sortieren nach Gesamtbelichtung: Herz-Nebel (40 × 5 min, minus aussortierte) zuerst
+    # sort by total exposure: Heart Nebula (40 × 5 min, minus rejected) first
     page.select_option("#sort", "hours")
     expect(tiles.first).to_contain_text("Herz-Nebel")
     page.select_option("#sort", "first")
-    expect(tiles.first).to_contain_text("Cirrus")                                 # Dezember 2025
-    # Suche nach Name und Objekt
+    expect(tiles.first).to_contain_text("Cirrus")                                 # December 2025
+    # search by name and object
     page.fill("#q", "ic 1805")
     expect(tiles).to_have_count(1)
     expect(tiles.first).to_contain_text("Herz-Nebel")
     page.fill("#q", "")
     expect(tiles).to_have_count(3)
-    # Nach Monat: vdB 131 erscheint im Juli und im Oktober
-    # Akkordeon im Solo-Modus (Feedback 0.13.1): ein Monat offen, zu Beginn der neueste
+    # by month: vdB 131 appears in July and in October
+    # accordion in solo mode (feedback 0.13.1): one month open, the newest at the start
     page.locator("label.tog", has_text="Nach Monat").click()
     heads = page.locator(".hmon .acch")
     expect(heads).to_have_count(5)
@@ -221,7 +222,7 @@ def test_start_page_tiles_search_sort_months_and_new_project(page, app, tmp_path
     page.locator("label.tog", has_text="Nach Monat").click()
     expect(page.locator(".hmon")).to_have_count(0)
 
-    # Neues Projekt über den Dialog (Pfad eintippen)
+    # new project via the dialog (typing the path)
     page.click("#newBtn")
     page.fill("#npName", "Neu")
     page.fill("#npFolders input", os.path.join(app.data, "vdB 131"))
@@ -241,11 +242,11 @@ def test_project_page_rename_describe_and_live_progress(page, app):
     expect(page.locator("#pName")).to_have_text("vdB 131")
     expect(page.locator(".pmeta")).to_contain_text("2 Nächte")
     expect(page.locator("#pTabs a")).to_have_text([re.compile(x) for x in ("Übersicht", "Frames", "Galerie", "Verlauf")])
-    # Quellordner eingeklappt (Ruhe, wenn alles passt)
+    # source folders collapsed (quiet when everything is fine)
     expect(page.locator(".srcrow")).to_have_count(0)
     page.locator("#srcCard [data-ovs]").click()
     expect(page.locator(".srcrow")).to_have_count(1)
-    # Umbenennen (Enter) und Beschreibung
+    # rename (Enter) and description
     page.click("#pRen")
     page.fill("#renIn", "Iris")
     page.press("#renIn", "Enter")
@@ -255,7 +256,7 @@ def test_project_page_rename_describe_and_live_progress(page, app):
     page.fill("#descIn", "Neue Notiz")
     page.click("#descOk")
     expect(page.locator("#pDesc")).to_have_text("Neue Notiz")
-    # ohne Beschreibung steht der Punkt im Menü
+    # without a description the item is in the menu
     app.core.describe(pid, "")
     page.reload()
     expect(page.locator("#pDesc")).to_have_count(0)
@@ -263,7 +264,7 @@ def test_project_page_rename_describe_and_live_progress(page, app):
     page.fill("#descIn", "Wieder da")
     page.click("#descOk")
     expect(page.locator("#pDesc")).to_have_text("Wieder da")
-    # Neu analysieren: Auftrag erscheint live in der Kopfzeile und endet mit „Alles erledigt“
+    # analyze again: the job appears live in the header and ends with "All done"
     menu(page, "#pMenu", "Neu analysieren")
     expect(page.locator("#tind")).to_contain_text("Alles erledigt", timeout=30000)
 
@@ -274,7 +275,7 @@ def test_hide_project_and_bring_it_back(page, app):
     menu(page, "#pMenu", "Aus der Liste entfernen")
     page.click("#askOk")
     expect(page.locator(".tile[data-pid]")).to_have_count(2)
-    assert app.core.project(pid)["name"] == "Cirrus"                              # nur ausgeblendet
+    assert app.core.project(pid)["name"] == "Cirrus"                              # only hidden
     page.click("#setBtn")
     expect(page.locator("#hidList")).to_contain_text("Cirrus")
     page.locator("[data-unhide]").click()
@@ -289,14 +290,14 @@ def test_frames_virtualized_grid_lightbox_and_keyboard(page, app):
     page.goto(app.url + "#/p/%d/frames" % pid)
     page.locator("#vgrid .vt").first.wait_for()
     page.click("#fStat")
-    expect(page.locator("#selPop [data-v='all']")).to_contain_text(re.compile(r"3\s000"))      # Zahl je Status
+    expect(page.locator("#selPop [data-v='all']")).to_contain_text(re.compile(r"3\s000"))      # number per status
     page.keyboard.press("Escape")
     n = page.locator("#vgrid .vt").count()
-    assert 0 < n < 200, n                                                         # nur sichtbare Kacheln im DOM
+    assert 0 < n < 200, n                                                         # only visible tiles in the DOM
     page.locator("#view").evaluate("v => v.scrollTop = v.scrollHeight")
-    expect(page.locator("#vgrid .vt[data-i='2999']")).to_be_attached()             # letzte Kachel gerendert
+    expect(page.locator("#vgrid .vt[data-i='2999']")).to_be_attached()             # last tile rendered
     assert page.locator("#vgrid .vt").count() < 200
-    # Status-Filter und Mehrfachauswahl
+    # status filter and multiple selection
     pick(page, "#fStat", "skip")
     expect(page.locator("#vgrid")).to_contain_text("Keine Frames in dieser Auswahl")
     page.click("#fReset")
@@ -307,16 +308,16 @@ def test_frames_virtualized_grid_lightbox_and_keyboard(page, app):
     expect(page.locator("#selBar")).to_contain_text("5 Frames ausgewählt")
     page.locator("#selBar [data-bulk='skip']").click()
     expect(page.locator("#vgrid .vt.skip")).to_have_count(5)
-    expect(page.locator("#selBar")).to_be_hidden()                                # danach ist die Auswahl aufgehoben
+    expect(page.locator("#selBar")).to_be_hidden()                                # afterwards the selection is cleared
     page.click("#fStat")
     expect(page.locator("#selPop [data-v='skip']")).to_contain_text("5")
     page.keyboard.press("Escape")
-    # Tastatur auf der Auswahl
+    # keyboard on the selection
     first.locator(".cb").click()
     page.keyboard.press("v")
     expect(page.locator("#vgrid .vt.skip")).to_have_count(4)
 
-    # Großansicht im kleinen Projekt mit echten Bildern
+    # large view in the small project with real images
     vdb = pid_of(app, "vdB 131")
     page.goto(app.url + "#/p/%d/frames" % vdb)
     expect(page.locator("#vgrid .vt")).to_have_count(7)
@@ -326,22 +327,22 @@ def test_frames_virtualized_grid_lightbox_and_keyboard(page, app):
     expect(page.locator("#lbN")).to_contain_text("1 von 7")
     expect(page.locator("#lbSide .meta").first).to_contain_text("FWHM")
     expect(page.locator("#lbMore")).to_contain_text("Gain")
-    expect(page.locator("#lbLoad")).to_be_hidden(timeout=15000)                   # große Vorschau geladen
+    expect(page.locator("#lbLoad")).to_be_hidden(timeout=15000)                   # large preview loaded
     ids = [f["id"] for f in app.core.frames(vdb, limit=10)["frames"]]
     st = lambda i: app.core.frames(vdb, limit=10)["frames"][i]                    # noqa: E731
-    page.keyboard.press("n")                                                      # nicht verwenden → weiter
+    page.keyboard.press("n")                                                      # don't use → next
     expect(page.locator("#lbN")).to_contain_text("2 von 7")
     _wait(lambda: st(0)["status"] == "skip" and st(0)["origin"] == "manual")
     page.keyboard.press("ArrowLeft")
     expect(page.locator("#lbSide .lbst")).to_contain_text("Nicht verwendet")
     expect(page.locator("#lbSide .lbst")).to_contain_text("Von dir entschieden")
-    page.keyboard.press("a")                                                      # zurück auf Automatik
+    page.keyboard.press("a")                                                      # back to automatic
     _wait(lambda: st(0)["origin"] is None or st(0)["origin"] == "auto")
     page.keyboard.press("v")
     _wait(lambda: st(0)["status"] == "use" and st(0)["origin"] == "manual")
     for _ in range(8):
         page.keyboard.press("ArrowRight")
-    expect(page.locator("#lbN")).to_contain_text("7 von 7")                       # bleibt am Ende stehen
+    expect(page.locator("#lbN")).to_contain_text("7 von 7")                       # stays at the end
     expect(page.locator("#lbMsg")).to_have_text("letztes Bild")
     page.keyboard.press("Escape")
     expect(lb).to_be_hidden()
@@ -358,7 +359,7 @@ def _wait(cond, timeout=10.0):
     assert cond()
 
 
-# ---------------------------------------------------------------- Plan und Stacken
+# ---------------------------------------------------------------- plan and stacking
 
 def test_options_persist_and_single_run_stack_shows_progress(page, app):
     pid = pid_of(app, "vdB 131")
@@ -372,21 +373,21 @@ def test_options_persist_and_single_run_stack_shows_progress(page, app):
     expect(m).to_contain_text("Optionen · HaO3")
     sel = m.locator("select[data-set$='|local_normalization']")
     s0 = st("local_normalization")
-    expect(sel).to_have_value("auto")                                    # Automatisch (an/aus)
+    expect(sel).to_have_value("auto")                                    # automatic (on/off)
     assert ("an" if s0["auto"] else "aus") in m.locator("button.uisel[data-for='opt_local_normalization']").inner_text()
-    # gleicher Wert wie die Automatik fest wählen: bleibt fest
+    # choosing the same value as the automatic one explicitly: stays fixed
     sel.select_option("true" if s0["auto"] else "false")
     expect(m.locator(".optrow.fixed")).to_have_count(1)
     assert st("local_normalization")["fixed"]
     m.locator("select[data-set$='|rejection']").select_option("winsorized")
     expect(m.locator(".optrow.fixed")).to_have_count(2)
-    # Info-Knopf im Fenster: Grund der Automatik
+    # info button in the dialog: reason of the automatic choice
     m.locator(".optrow", has_text="Pixel-Rejection").locator(".ib").click()
     expect(page.locator("#tipPop")).to_contain_text("Pixel-Rejection")
-    page.keyboard.press("Escape")                                        # Esc schließt erst den Hinweis …
+    page.keyboard.press("Escape")                                        # Esc first closes the hint …
     expect(page.locator("#tipPop")).to_be_hidden()
     expect(m).to_be_visible()
-    page.keyboard.press("Escape")                                        # … dann das Fenster
+    page.keyboard.press("Escape")                                        # … then the dialog
     expect(m).to_be_hidden()
     expect(ha.locator(".rfo")).to_contain_text("2 geändert")
     page.reload()
@@ -396,7 +397,7 @@ def test_options_persist_and_single_run_stack_shows_progress(page, app):
     m.locator("[data-sd$='|structureLayers']").blur()
     expect(m.locator(".sdrow .adj")).to_have_count(1)
     assert st("star_detection")["value"]["structureLayers"] == 6
-    m.locator("[data-sd$='|structureLayers']").fill("")                  # leer = zurück zum Vorschlag
+    m.locator("[data-sd$='|structureLayers']").fill("")                  # empty = back to the suggestion
     m.locator("[data-sd$='|structureLayers']").blur()
     expect(m.locator(".sdrow .adj")).to_have_count(0)
     assert "structureLayers" not in st("star_detection")["edited_keys"]
@@ -404,14 +405,14 @@ def test_options_persist_and_single_run_stack_shows_progress(page, app):
     expect(m.locator(".optrow.fixed")).to_have_count(0)
     m.locator(".mft [data-mx]").click()
     expect(ha.locator(".rfo")).to_contain_text("automatisch")
-    # Lauf umbenennen
+    # rename the run
     ha.hover()
     ha.locator("[data-rren]").click()
     page.fill("#txtIn", "Ha+OIII")
     page.click("#txtOk")
     ha = page.locator(".rstack", has_text="Ha+OIII")
     expect(ha).to_have_count(1)
-    # Nur diesen Filter stacken: Galerie zeigt den laufenden Stack, am Ende genau einen fertigen
+    # stack only this filter: the gallery shows the running stack, at the end exactly one finished one
     app.core.decide(pid, [f["id"] for f in app.core.frames(pid)["frames"] if f["reason"] and f["status"] == "use"], "use")
     go = ha.locator("[data-go]")
     expect(go).to_be_enabled()
@@ -435,7 +436,7 @@ def test_options_persist_and_single_run_stack_shows_progress(page, app):
 
 
 def test_missing_flats_block_until_decided(page, app):
-    """Design v2: fehlende Flats sperren den Filter (und „Alle stacken“), bis Flats gewählt oder „Ohne Flats“ bestätigt ist."""
+    """Design v2: missing flats lock the filter (and "Stack all") until flats are chosen or "Without flats" is confirmed."""
     pid = pid_of(app, "vdB 131")
     co = app.core
     flats = [f["id"] for f in co.frames(pid, type_="flat")["frames"]]
@@ -461,7 +462,7 @@ def test_missing_flats_block_until_decided(page, app):
 
 
 def test_flat_warning_ack_persists_and_expires_with_other_flats(page, app):
-    """„Passt so“: gespeichert und nur für genau diese Flats gültig."""
+    """"Looks good": stored and only valid for exactly these flats."""
     pid = pid_of(app, "vdB 131")
     co = app.core
     run = next(r for r in co.plan(pid)["runs"] if r["filter"] == "HaO3")
@@ -470,12 +471,12 @@ def test_flat_warning_ack_persists_and_expires_with_other_flats(page, app):
     get = lambda: next(r for r in co.plan(pid)["runs"] if r["id"] == run["id"])["flats"][0]  # noqa: E731
     co.edit_plan(pid, runs={run["id"]: {"flat_ok": {f["night"]: f["sig"]}}})
     assert get()["ok"]
-    co.decide(pid, f["file_ids"][:1], "skip")                                     # andere Flats → neu fragen
+    co.decide(pid, f["file_ids"][:1], "skip")                                     # other flats → ask again
     assert get()["sig"] != f["sig"] and not get()["ok"]
     with pytest.raises(ValueError):
         co.edit_plan(pid, runs={run["id"]: {"flat_ok": True}})
     co.decide(pid, f["file_ids"][:1], "auto")
-    # Oberfläche: Warnung im Plan vortäuschen → „Passt so“ speichert die Kennung, „Rückgängig“ löscht sie
+    # UI: fake a warning in the plan → "Looks good" stores the key, "Undo" deletes it
     co.edit_plan(pid, runs={run["id"]: {"flat_ok": None}})
     page.goto(app.url + "#/p/%d/overview" % pid)
     page.locator(".rstack", has_text="HaO3").locator(".nrow").click()
@@ -488,10 +489,10 @@ def test_flat_warning_ack_persists_and_expires_with_other_flats(page, app):
 
 
 def test_frames_to_check_counted_per_night_and_confirmed(page, app):
-    """Gelbe Frames („prüfen“): automatisch verwendet, aber auffällig; V bestätigt, der Zähler geht zurück."""
+    """Yellow frames ("check"): used automatically but conspicuous; V confirms, the counter goes down."""
     pid = pid_of(app, "vdB 131")
     co = app.core
-    # die Teststerne sind länglich: alle 3 HaO3-Lights sind auffällig, werden aber verwendet
+    # the test stars are elongated: all 3 HaO3 lights are conspicuous but used
     auto = [f for f in co.frames(pid)["frames"] if f["filter"] == "HaO3" and f["status"] == "use"]
     assert len(auto) == 3 and all(f["reason"] == "elongated stars" for f in auto)
     page.goto(app.url + "#/p/%d/overview" % pid)
@@ -501,7 +502,7 @@ def test_frames_to_check_counted_per_night_and_confirmed(page, app):
     page.locator(".rstack", has_text="HaO3").locator("[data-frtog]").click()
     expect(page.locator(".ngr .vt.warnf")).to_have_count(3)
     expect(page.locator(".ngr .vt.warnf .why").first).to_contain_text("Sterne leicht oval")
-    page.locator(".ngr .vt.warnf").first.click()                                  # Großansicht aus der Übersicht
+    page.locator(".ngr .vt.warnf").first.click()                                  # large view from the overview
     expect(page.locator("#lb")).to_be_visible()
     expect(page.locator("#lbSide .lbst")).to_contain_text("Mit V bestätigen")
     page.keyboard.press("v")
@@ -515,14 +516,14 @@ def test_frames_to_check_counted_per_night_and_confirmed(page, app):
     expect(row).to_contain_text("Geklärt")
     page.goto(app.url + "#/p/%d/frames" % pid)
     pick(page, "#fStat", "warn")
-    # das Öffnen prüft das Projekt neu (Frames werden neu bewertet) – warten, bis Liste und Kern übereinstimmen
+    # opening re-checks the project (frames are re-rated) – wait until the list and the core agree
     rest = lambda: sum(f["status"] == "use" and f["origin"] != "manual" and bool(f["reason"])  # noqa: E731
                        for f in co.frames(pid)["frames"])
     assert co.tasks.wait_idle(60)
     _wait(lambda: page.locator("#vgrid .vt").count() == rest())
 
 
-# ---------------------------------------------------------------- Ersteinrichtung und Einstellungen
+# ---------------------------------------------------------------- first setup and settings
 
 def test_first_start_setup_and_settings(browser, tmp_path, monkeypatch):
     a = App(str(tmp_path), monkeypatch, with_settings=False)
@@ -536,7 +537,7 @@ def test_first_start_setup_and_settings(browser, tmp_path, monkeypatch):
         work2 = os.path.join(str(tmp_path), "Arbeitsverzeichnis")
         pg.fill("#suWd", work2)
         pg.click("#suGo")
-        expect(pg.locator("#newDlg")).to_be_visible()                 # leer → gilt sofort, ohne Neustart
+        expect(pg.locator("#newDlg")).to_be_visible()                 # empty → applies immediately, without restart
         assert Settings.load().workdir == work2 and os.path.exists(Settings.path())
         assert a.srv.core.ws.root == os.path.abspath(work2)
         pg.click("#newDlg [data-close]")
@@ -552,11 +553,11 @@ def test_first_start_setup_and_settings(browser, tmp_path, monkeypatch):
         a.stop()
 
 
-# ---------------------------------------------------------------- Teil 2: Stacks, Vergleich, Galerie, Verlauf
+# ---------------------------------------------------------------- part 2: stacks, comparison, gallery, history
 
 def fake_stack(co, pid: int, run: str, img, hours: float, frames: int, created_at: str, note: str = "",
                status: str = "done", error: str | None = None) -> int:
-    """Fertigen Stack mit echtem XISF-Master direkt anlegen und vermessen (Qualität + Vorschau)."""
+    """Create a finished stack with a real XISF master directly and measure it (quality + preview)."""
     from astrostack import stackview, xisf
     from astrostack.stacking import stack_name
     import datetime
@@ -601,17 +602,17 @@ def with_stacks(co, pid):
 def test_gallery_stacks_note_cover_and_delete(page, app):
     pid = pid_of(app, "vdB 131")
     a, b, c = with_stacks(app.core, pid)
-    page.goto(app.url + "#/p/%d/stacks" % pid)                                     # alter Link führt in die Galerie
+    page.goto(app.url + "#/p/%d/stacks" % pid)                                     # old link leads to the gallery
     expect(page.locator("#pTabs a.on")).to_contain_text("Galerie")
     cards = page.locator(".gx2[data-sid]")
     expect(cards).to_have_count(3)
     expect(page.locator("#gCount")).to_have_text("3 Bilder")
-    expect(cards.first).to_contain_text("Fehlgeschlagen")                          # neuester zuerst
+    expect(cards.first).to_contain_text("Fehlgeschlagen")                          # newest first
     expect(cards.first).to_contain_text("WBPP hat kein Master erzeugt")
     good = page.locator(".gx2[data-sid='%d']" % b)
     expect(good.locator("img")).to_be_visible()
     expect(good).to_contain_text("14.10.2026 · HaO3")
-    # Ansehen: Qualität und Notiz
+    # view: quality and note
     menu(page, good, "Ansehen")
     expect(page.locator("#gvSide .qv")).to_contain_text("Schärfe (FWHM)")
     page.fill("#gvNote", "Lieblingsversion")
@@ -619,13 +620,13 @@ def test_gallery_stacks_note_cover_and_delete(page, app):
     _wait(lambda: [s for s in app.core.stacks(pid) if s["id"] == b][0]["note"] == "Lieblingsversion")
     page.keyboard.press("Escape")
     expect(page.locator("#gv")).to_be_hidden()
-    # Projektbild → Startseite zeigt die Stack-Vorschau
+    # project image → the start page shows the stack preview
     menu(page, good, "Als Projektbild")
     expect(good.locator(".pill", has_text="Projektbild")).to_be_visible()
     page.goto(app.url + "#/")
     ph = page.locator(".tile[data-pid='%d'] .ph" % pid)
     expect(ph).to_have_attribute("style", re.compile(r"/api/stacks/%d/preview" % b))
-    # Löschen mit Rückfrage
+    # delete with confirmation
     page.goto(app.url + "#/p/%d/gallery" % pid)
     menu(page, page.locator(".gx2[data-sid='%d']" % c), "Löschen")
     expect(page.locator("#askDlg")).to_be_visible()
@@ -650,14 +651,14 @@ def test_compare_overlay_slider_and_values(page, app):
     expect(page.locator("#cmpLa")).to_contain_text("A · ")
     expect(page.locator("#cmpSide")).to_contain_text("Mausrad oder Doppelklick zoomt")
     expect(page.locator("[data-cnote='a']")).to_have_value("Erster Versuch, Mond hell")
-    # Schieber per Tastatur und Maus
+    # slider by keyboard and mouse
     page.keyboard.press("ArrowLeft")
     assert page.locator("#cmpBox").evaluate("e => e.style.getPropertyValue('--x')") == "45%"
     box = page.locator("#cmpBox").bounding_box()
     page.mouse.click(box["x"] + box["width"] * 0.8, box["y"] + box["height"] / 2)
     x = float(page.locator("#cmpBox").evaluate("e => e.style.getPropertyValue('--x')").rstrip("%"))
     assert 78 < x < 82
-    # A/B tauschen, Notiz im Vergleich ändern
+    # swap A/B, change the note in the comparison
     page.click("#cmpSwap")
     expect(page.locator("#cmpLa")).to_contain_text("12h30")
     page.locator("[data-cnote='b']").fill("geändert im Vergleich")
@@ -665,7 +666,7 @@ def test_compare_overlay_slider_and_values(page, app):
     _wait(lambda: [s for s in app.core.stacks(pid) if s["id"] == a][0]["note"] == "geändert im Vergleich")
     page.keyboard.press("Escape")
     expect(cmp).to_be_hidden()
-    # aus der Großansicht eines Stacks vergleichen
+    # compare from the large view of a stack
     menu(page, page.locator(".gx2[data-sid='%d']" % a), "Ansehen")
     expect(page.locator("#gvSide .pill.info", has_text="Stack")).to_be_visible()
     page.click("#gvCmp")
@@ -673,7 +674,7 @@ def test_compare_overlay_slider_and_values(page, app):
     expect(cmp).to_be_visible()
     expect(page.locator("#cmpSide .mtab")).to_be_visible()
     page.keyboard.press("Escape")
-    # und direkt aus dem Menü
+    # and directly from the menu
     menu(page, page.locator(".gx2[data-sid='%d']" % a), "Vergleichen")
     page.locator("#selPop [data-k]").first.click()
     expect(cmp).to_be_visible()
@@ -704,19 +705,19 @@ def test_gallery_add_folder_cover_on_start_tile_and_missing(page, app, tmp_path)
     first.hover()
     first.locator("[data-gcover]").click()
     expect(first.locator(".pill", has_text="Projektbild")).to_be_visible()
-    # Datei fehlt
+    # file missing
     os.remove(single)
     from astrostack import gallery
     gallery.check_missing(app.core.db, pid)
     page.reload()
     expect(page.locator(".gt[data-aid]", has_text="anders.jpg").locator(".pill.err")).to_have_text("Datei fehlt")
-    # Großansicht
+    # large view
     first.locator(".ph").click()
     expect(page.locator("#gv")).to_be_visible()
     expect(page.locator("#gvLoad")).to_be_hidden(timeout=10000)
-    expect(page.locator("#gvInfo")).to_contain_text("Pixel", timeout=10000)          # Maße, Format, Messwerte
+    expect(page.locator("#gvInfo")).to_contain_text("Pixel", timeout=10000)          # dimensions, format, measurements
     page.keyboard.press("Escape")
-    # Startseite: Kachel mit dem gewählten Bild
+    # start page: tile with the chosen image
     page.goto(app.url + "#/")
     expect(page.locator(".tile[data-pid='%d'] .ph" % pid)).to_have_attribute("style", re.compile(r"/api/assets/\d+/thumb"))
     page.wait_for_function("() => [...document.querySelectorAll('.tile .ph')].some(e => e.style.background.includes('/api/assets/'))")
@@ -725,7 +726,7 @@ def test_gallery_add_folder_cover_on_start_tile_and_missing(page, app, tmp_path)
 def test_history_timeline_project_and_global(page, app):
     pid = pid_of(app, "vdB 131")
     with_stacks(app.core, pid)
-    # relative Zeitangabe: das neueste „Gestackt“ liegt immer 10 Tage zurück (feste Daten kippen sonst in „Letzten Monat“)
+    # relative time: the newest "Stacked" is always 10 days ago (fixed dates would otherwise flip to "last month")
     import datetime
     ten_days = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
     app.core.db.execute("UPDATE events SET at = ? WHERE id = (SELECT MAX(id) FROM events WHERE kind = 'stack_done' "
@@ -737,7 +738,7 @@ def test_history_timeline_project_and_global(page, app):
     expect(tl).to_contain_text("Stacken fehlgeschlagen: RGB")
     expect(tl).to_contain_text("Projekt angelegt")
     expect(page.locator(".tli[data-kind='stack_done'] .tw").first).to_contain_text(re.compile(r"Vor \d+ (Tagen|Wochen)"))
-    # Feedback 0.13.1: Klick klappt die Einzelheiten auf (Solo), „Öffnen“ führt zum Inhalt
+    # feedback 0.13.1: a click expands the details (solo), "Open" leads to the content
     sd = page.locator(".tli[data-kind='stack_done']").first
     sd.click()
     expect(sd.locator(".hdet")).to_contain_text("HaO3")
@@ -747,10 +748,10 @@ def test_history_timeline_project_and_global(page, app):
     fd = page.locator(".tli[data-kind='files_discovered']").first
     fd.click()
     expect(fd.locator(".hdet")).to_contain_text("Nacht")
-    expect(page.locator(".tli .hdet")).to_have_count(1)                          # Solo: der vorige ist zu
+    expect(page.locator(".tli .hdet")).to_have_count(1)                          # solo: the previous one is closed
     fd.locator("[data-hgo]").click()
     expect(page).to_have_url(re.compile(r"#/p/%d/frames$" % pid))
-    # Planänderung mit alt → neu
+    # plan change with old → new
     run = app.core.plan(pid)["runs"][0]
     app.core.edit_plan(pid, runs={run["id"]: {"top_percent": 50}})
     page.goto(app.url + "#/p/%d/history" % pid)
@@ -759,7 +760,7 @@ def test_history_timeline_project_and_global(page, app):
     expect(pe.locator(".hdet")).to_contain_text("Automatisch → beste 50 %")
     page.locator("#hSeg button", has_text="Stacks").click()
     expect(page.locator(".tli[data-kind='project_created']")).to_have_count(0)
-    # allgemeiner Verlauf über die Kopfzeile
+    # global history via the header
     page.click("#histBtn")
     expect(page.locator("h1")).to_have_text("Verlauf")
     page.locator("#hSeg button", has_text="Alles").click()
@@ -787,15 +788,15 @@ def test_settings_backup_list_and_restore(page, app, tmp_path):
     expect(page.locator("#askDlg")).to_be_visible()
     page.click("#askOk")
     expect(page.locator("#setDlg")).to_be_hidden()
-    expect(page.locator(".tile[data-pid]")).to_have_count(3)                       # „Später angelegt“ ist weg
+    expect(page.locator(".tile[data-pid]")).to_have_count(3)                       # "Created later" is gone
     assert app.srv.core is not app.core
 
 
 def test_calibration_links_to_exactly_these_frames(page, app):
-    """Kalibrierframes führen per Klick genau zu diesen Frames; „Keine Flats“ steht am Ende der Auswahl, und wenn
-    alles passt, muss nichts abgehakt werden (kein „Passt so“)."""
+    """Calibration frames lead with a click to exactly these frames; "No flats" is at the end of the selection, and when
+        everything fits nothing needs ticking off (no "Looks good")."""
     pid = pid_of(app, "vdB 131")
-    page.goto(app.url + "#/p/%d/plan" % pid)                              # alter Link führt in die Übersicht
+    page.goto(app.url + "#/p/%d/plan" % pid)                              # old link leads to the overview
     expect(page.locator("#pTabs a.on")).to_contain_text("Übersicht")
     ha = page.locator(".rstack", has_text="HaO3")
     ha.locator(".nrow").click()

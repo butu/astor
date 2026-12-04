@@ -1,4 +1,4 @@
-"""Die JavaScript-Teile der Oberfläche und des Berichts müssen fehlerfrei parsen (sonst bleibt die Seite leer)."""
+"""The JavaScript parts of the UI and the report must parse without errors (otherwise the page stays empty)."""
 import os
 import re
 import shutil

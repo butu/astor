@@ -1,20 +1,21 @@
-"""Nachgebautes PixInsight/WBPP für Ende-zu-Ende-Tests – als **eigener Prozess** mit der echten Kommandozeile.
+"""Fake PixInsight/WBPP for end-to-end tests – as a **separate process** with the real command line.
 
-Was nachgebildet wird (so wie es PixInsight 1.9.6 im Automationsmodus tut):
+What is mimicked (as PixInsight 1.9.6 does in automation mode):
 
-* ``-r="script,arg,arg,…"`` wird **am Komma** getrennt – ein Komma im Pfad zerlegt das Argument.
-* Windows-Grenze der Kommandozeile (~32 767 Zeichen): zu lang → der Start scheitert wie bei CreateProcess.
-* Bildtyp kommt **nur aus dem FITS-Header** (IMAGETYP), wie bei WBPP.
-* Grouping Keyword ``ASFLAT_<n>`` im Pfad: jede Light-Gruppe braucht Flats mit demselben Kennwort.
-* Nur 1–2 Roh-Bias/-Darks/-Flats ohne Master → WBPP bricht die Integration ab, kein Master entsteht.
-* Ausgabepfade über 260 Zeichen ohne LongPaths → Fehler beim Schreiben; Vorab-Diagnose meldet LongPaths aus.
-* StarAlignment-Parameter außerhalb ihres Bereichs (z. B. hotPixelFilterRadius 0–2) → Registrierung scheitert,
-  „No active frames to be integrated“, kein Master (Bericht 2 §13).
-* Master wie WBPP mit Autocrop-Variante (``…_RGB.xisf`` und ``…_RGB_autocrop.xisf``).
-* ``FAKEPI_FAIL_REGISTRATION=1`` in der Umgebung: Registrierung scheitert (für Wiederholungs-Tests).
+* ``-r="script,arg,arg,…"`` is split **at commas** – a comma in a path breaks the argument.
+* Windows command line limit (~32,767 characters): too long → the start fails as with CreateProcess.
+* The frame type comes **only from the FITS header** (IMAGETYP), as in WBPP.
+* Grouping keyword ``ASFLAT_<n>`` in the path: every light group needs flats with the same keyword.
+* Only 1–2 raw bias/darks/flats without a master → WBPP aborts the integration, no master is created.
+* Output paths over 260 characters without LongPaths → error when writing; the pre-run diagnosis reports LongPaths off.
+* StarAlignment parameters outside their range (e.g. hotPixelFilterRadius 0–2) → registration fails,
+  "No active frames to be integrated", no master (report 2 §13).
+* Masters like WBPP with an autocrop variant (``…_RGB.xisf`` and ``…_RGB_autocrop.xisf``).
+* ``FAKEPI_FAIL_REGISTRATION=1`` in the environment: registration fails (for retry tests).
 
-Ergebnis: WBPP-artiges Protokoll in ``<out>/logs``, ``registered``/``master`` wie WBPP, und ``fakepi-input.json`` mit
-allem, was angekommen ist – damit Tests die Invarianten prüfen können (welche Dateien, welche Gruppen, welche Pfade).
+Result: a WBPP-like log in ``<out>/logs``, ``registered``/``master`` like WBPP, and ``fakepi-input.json`` with
+everything that arrived – so tests can check the invariants (which files, which groups, which paths).
+
 """
 from __future__ import annotations
 
@@ -30,7 +31,7 @@ ROOT = os.path.dirname(HERE)
 
 
 class ProcRunner:
-    """Runner-Ersatz für pixinsight.run_plan: startet diesen Fake als Prozess mit der echten Kommandozeile."""
+    """Runner replacement: starts this fake as a process with the real command line."""
     last = None
 
     def __init__(self, long_paths: bool = True):
@@ -40,12 +41,12 @@ class ProcRunner:
 
     def start(self, script, items):
         from astrostack.engines import pixinsight as pi
-        cmd = pi.build_command("PixInsight.exe", script, items)      # dieselbe Prüfung wie im echten Lauf
+        cmd = pi.build_command("PixInsight.exe", script, items)      # the same check as in the real run
         args = [sys.executable, os.path.abspath(__file__), "--cmd", cmd]
         if not self.long_paths:
             args.append("--no-long-paths")
         env = dict(os.environ, PYTHONPATH=ROOT + os.pathsep + os.environ.get("PYTHONPATH", ""))
-        if len(subprocess.list2cmdline(args)) > 32767:                # wie CreateProcess (WinError 206)
+        if len(subprocess.list2cmdline(args)) > 32767:                # like CreateProcess (WinError 206)
             raise OSError(206, "Der Dateiname oder die Erweiterung ist zu lang (Kommandozeile)")
         self.proc = subprocess.Popen(args, env=env)
         return cmd
@@ -58,7 +59,7 @@ class ProcRunner:
             self.proc.kill()
 
 
-# ---------------------------------------------------------------- der "PixInsight"-Prozess
+# ---------------------------------------------------------------- the "PixInsight" process
 
 def _imagetyp(path: str) -> str:
     try:
@@ -143,7 +144,7 @@ def main(argv):
         for g, d in sorted(groups.items()):
             if d.get("light") and not d.get("flat"):
                 warnings.append("** Warning: no master flat for light frames group ASFLAT_%s" % g)
-    # Integration der Kalibrierframes
+    # integration of the calibration frames
     master_ok = {}
     for k in ("bias", "dark", "flat", "darkflat"):
         n = len(by.get(k, []))
@@ -153,7 +154,7 @@ def main(argv):
                 k.capitalize(), n, n, n))
     if by.get("flat") and not master_ok["bias"] and not by.get("darkflat"):
         errors.append("*** Error: Flat frames not calibrated: the master bias required … could not be generated")
-    # Ausgabepfade (WBPP hängt lange Namen an)
+    # output paths (WBPP appends long names)
     sample = os.path.join(out, "calibrated", "light", "BIN-1_4144x2822_EXPOSURE-180.00s_FILTER-NoFilter_Mono_0001_c_cc_d.xisf")
     if not long_paths and len(sample) > 256:
         errors.append("*** Error: Cannot create files with a path longer than 256 characters: " + sample)

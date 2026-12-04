@@ -1,9 +1,10 @@
-"""Selbsttest auf dem echten Rechner: kleiner synthetischer Datensatz → Analyse → Stacking mit dem echten PixInsight.
+"""Self-test on the real computer: small synthetic data set → analysis → stacking with the real PixInsight.
 
-Prüft genau die Dinge, die Linux-Tests nicht sehen: Netzlaufwerk, Komma im Ordnernamen, Flat-Gruppen, Symlink-Recht
-(Entwicklermodus), lange Pfade, WBPP-Version und die Hotpixel-Korrektur in PixInsight. Der Testordner wird nur neu
-angelegt (``b2stacker-selbsttest, mit Komma``) – vorhandene Daten werden nicht angefasst. Das Testprojekt liegt in einem
-eigenen Arbeitsordner (``<arbeitsverzeichnis>/selbsttest``) und erscheint nicht in der Projektliste.
+Checks exactly what Linux tests cannot see: network drive, comma in the folder name, flat groups, symlink
+permission (developer mode), long paths, WBPP version and the hot pixel correction in PixInsight. The test
+folder is only created anew (``b2stacker-selbsttest, mit Komma``) – existing data is not touched. The test
+project lives in a working folder of its own (``<working directory>/selbsttest``) and does not appear in the
+project list.
 """
 from __future__ import annotations
 
@@ -31,7 +32,7 @@ def _stars(seed, shape=(800, 1200), n=260, fwhm=3.2, bg=1100):
     img = np.full(shape, float(bg))
     s = fwhm / 2.355
     srng = np.random.default_rng(7)
-    dx, dy = rng.uniform(-6, 6, 2)                       # leichtes Dithering
+    dx, dy = rng.uniform(-6, 6, 2)                       # slight dithering
     for _ in range(n):
         cy, cx = srng.uniform(12, shape[0] - 12) + dy, srng.uniform(12, shape[1] - 12) + dx
         amp = srng.uniform(1500, 22000)
@@ -48,7 +49,7 @@ BASE = {"EXPOSURE": 120.0, "EXPTIME": 120.0, "GAIN": 120, "OFFSET": 30, "BAYERPA
 
 
 def make_dataset(folder: str, log=print) -> str:
-    """Lights (2 Nächte, Kamera gedreht), Flats je Stellung, Bias, Darks – alles unter einem Ordner mit Komma."""
+    """Lights (2 nights, camera rotated), flats per orientation, bias, darks – all under one folder with a comma."""
     root = os.path.join(folder, TEST_DIR)
     if os.path.isdir(root) and os.listdir(root):
         log("Test data present: %s" % root)
@@ -73,7 +74,7 @@ def make_dataset(folder: str, log=print) -> str:
         h = dict(BASE, IMAGETYP="BIAS", EXPOSURE=0.0001, EXPTIME=0.0001)
         data = np.clip(500 + np.random.default_rng(200 + i).normal(0, 8, (800, 1200)), 0, 65535).astype(np.uint16)
         _fits(os.path.join(root, "Bias, Darks, Flats", "Bias", "Gain 120", "Bias_%04d.fits" % i), h, data)
-    for i in range(5):                                   # Darks wie die Lights (120 s, Gain 120, -10 °C)
+    for i in range(5):                                   # darks like the lights (120 s, gain 120, -10 °C)
         h = dict(BASE, IMAGETYP="DARK", **{"DATE-OBS": "2026-01-18T08:00:%02d" % i})
         rng = np.random.default_rng(300 + i)
         data = np.clip(510 + rng.normal(0, 9, (800, 1200)), 0, 65535)

@@ -1,11 +1,11 @@
-"""Schritt 3: Vermessen – jede Datei genau einmal lesen: Prüfsumme, Messwerte und Thumbnail.
+"""Step 3: measure – read every file exactly once: checksum, measurements and thumbnail.
 
-- Lights: Sterne, FWHM, Exzentrizität, Hintergrund, Rauschen … (``analyze``), Thumbnail für die Kachelansicht.
-- Flats: Kanal-Helligkeit, Farbabfall, Vignettierung (``calibcheck``).
-- Bias/Darks: nur die Prüfsumme (für die Master-Schlüssel).
+- Lights: stars, FWHM, eccentricity, background, noise … (``analyze``), thumbnail for the tile view.
+- Flats: channel brightness, colour falloff, vignetting (``calibcheck``).
+- Bias/darks: only the checksum (for the master keys).
 
-Die Prüfsumme findet verschobene Dateien wieder: Fehlt eine Datei mit derselben Prüfsumme, übernimmt die
-neue ihre Entscheidungen und Stack-Zugehörigkeit (Konzept Abschnitt 3, „robust gegen Unordnung“).
+The checksum finds moved files again: if a file with the same checksum is missing, the new one takes over its
+decisions and stack membership (robust against disorder).
 """
 from __future__ import annotations
 
@@ -20,26 +20,26 @@ from .. import db as dbm
 from .headers import meta_from_json
 from ..i18n import tr
 
-MEASURE_VERSION = 1           # erhöhen, wenn sich analyze/calibcheck so ändert, dass alte Messwerte falsch sind
+MEASURE_VERSION = 1           # raise when analyze/calibcheck change so that old measurements are wrong
 THUMBS = "thumbs"
-FAST = "frames-fast"          # große Vorschau (JPEG) und Sterne (JSON) je Light, beim Vermessen erzeugt
+FAST = "frames-fast"          # large preview (JPEG) and stars (JSON) per light, created while measuring
 FAST_W = 1800
 FAST_VERSION = 1
 
 
 def fast_paths(previews_dir: str, checksum: str) -> tuple[str, str]:
-    """Große Vorschau und Sterne eines Lights (Schlüssel: Prüfsumme). → (jpg, json)"""
+    """Large preview and stars of a light (key: checksum). → (jpg, json)"""
     base = os.path.join(previews_dir, FAST, "%s-v%d" % (checksum[:20], FAST_VERSION))
     return base + ".jpg", base + ".json"
 
 
 def _fast_media(raw, meta) -> tuple[bytes | None, dict | None]:
-    """Aus den schon geladenen Pixeln: große Vorschau und Sternliste (für sofortiges Durchblättern)."""
+    """From the pixels already loaded: large preview and star list (for instant browsing)."""
     jpg = stars = None
     try:
         from .. import previews
         jpg = previews._render_jpeg(raw, meta.bayer, FAST_W)[0]
-    except Exception:  # noqa: BLE001 – die Messung zählt, die Vorschau ist Zugabe
+    except Exception:  # noqa: BLE001 – the measurement counts, the preview is an extra
         pass
     try:
         from .. import starmap
@@ -50,7 +50,7 @@ def _fast_media(raw, meta) -> tuple[bytes | None, dict | None]:
 
 
 def _calib_thumb(raw) -> np.ndarray:
-    """Thumbnail wie bei Lights: Mittelwert über 16×16 Pixel (float16)."""
+    """Thumbnail as for lights: mean over 16×16 pixels (float16)."""
     a = np.asarray(raw, dtype=np.float32)
     if a.ndim == 3:
         a = a.mean(axis=0) if a.shape[0] <= 4 else a[..., 0]
@@ -69,7 +69,7 @@ def _fast_media_plain(raw, meta) -> bytes | None:
 
 
 def _work(item):
-    """Im eigenen Prozess: Datei einmal lesen, Prüfsumme + Messung. → (id, ergebnis, fehler)"""
+    """In a process of its own: read the file once, checksum + measurement. → (id, result, error)"""
     fid, path, kind, meta_json = item
     try:
         with open(path, "rb") as fh:
@@ -87,13 +87,13 @@ def _work(item):
             if kind == "flat" and not meta.is_master:
                 from .. import calibcheck
                 out["flat"] = calibcheck.flat_frame_stats(path, meta.bayer, data)
-            # Vorschaubilder auch für Flats, Bias, Darks und Dark-Flats (Kachel + Großansicht, ohne Sterne)
+            # thumbnails also for flats, bias, darks and dark flats (tile + large view, without stars)
             try:
                 from .. import imageio
                 raw = imageio.load(path, data)
                 out["thumb"] = _calib_thumb(raw)
                 out["fast_jpg"] = _fast_media_plain(raw, meta)
-            except Exception:  # noqa: BLE001 – Vorschau ist Zugabe; „Neu analysieren“ holt sie nach
+            except Exception:  # noqa: BLE001 – the preview is an extra; “Analyze again” adds it
                 pass
         return fid, out, None
     except Exception as e:  # noqa: BLE001
@@ -110,7 +110,7 @@ def _num(v):
 
 
 def _relink_moved(db: dbm.Database, fid: int, sha: str) -> int:
-    """Gibt es eine fehlende Datei mit derselben Prüfsumme, übernimmt ``fid`` ihre Entscheidungen. → Anzahl"""
+    """If a missing file has the same checksum, ``fid`` takes over its decisions. → count"""
     olds = db.query("SELECT id FROM files WHERE checksum = ? AND id != ? AND missing_since IS NOT NULL", (sha, fid))
     for o in olds:
         oid = int(o["id"])
@@ -167,7 +167,7 @@ def _write_fast(previews_dir: str, sha: str, jpg: bytes | None, stars: dict | No
 
 
 def _fast_work(item):
-    """Im eigenen Prozess: große Vorschau + Sterne für ein schon vermessenes Light nachholen."""
+    """In a process of its own: add the large preview + stars for a light that is already measured."""
     fid, path, meta_json, sha = item
     try:
         from .. import imageio
@@ -179,8 +179,8 @@ def _fast_work(item):
 
 
 def prepare_fast(db: dbm.Database, ws, pid: int, progress=None, cancel=None, workers: int = 2) -> dict:
-    """Für Lights ohne große Vorschau/Sterne (z. B. aus älteren Versionen) beides nachholen – im Hintergrund,
-    damit die Großansicht sofort das volle Bild zeigt. → Anzahl"""
+    """For lights without a large preview/stars (e.g. from older versions) add both – in the background, so that
+    the large view shows the full image at once. → count"""
     rows = db.query("SELECT f.id, f.path, f.meta_json, f.checksum FROM files f JOIN project_files pf ON pf.file_id = f.id "
                     "WHERE pf.project_id = ? AND f.type = 'light' AND f.missing_since IS NULL AND f.checksum IS NOT NULL "
                     "AND f.header_error IS NULL ORDER BY f.date_obs, f.path", (pid,))

@@ -1,17 +1,17 @@
-"""Watcher: Quellordner und Projektordner regelmäßig auf Änderungen prüfen (Konzept: Ordner & Watcher).
+"""Watcher: regularly check source folders and project folders for changes (concept: folders & watcher).
 
-Nur Standardbibliothek, ohne ``watchdog``: ein Hintergrund-Thread schaut alle ``interval`` Sekunden (Standard 45)
-nach. Billig, weil keine Datei geöffnet und keine Bilddatei einzeln abgefragt wird – nur die Ordner selbst:
-Name, Änderungszeit und Anzahl der Einträge je Unterordner (die Änderungszeit eines Ordners ändert sich, wenn darin
-eine Datei dazukommt, verschwindet oder umbenannt wird – unter Windows/NTFS, SMB und Linux gleich).
+Standard library only, without ``watchdog``: a background thread looks every ``interval`` seconds (default 45).
+Cheap, because no file is opened and no image file is queried individually – only the folders themselves:
+name, modification time and number of entries per subfolder (a folder's modification time changes when a file
+is added, removed or renamed in it – the same on Windows/NTFS, SMB and Linux).
 
-- Quellordner geändert → ``core.refresh`` für das Projekt (der bekannte automatische Ablauf, doppelte Anstöße
-  werden zusammengelegt). Entprellt: erst wenn sich der Ordner zwei Durchgänge lang nicht mehr ändert, also nicht
-  mitten im Kopieren und nicht bei jedem Bild, das NINA während der Nacht schreibt.
-- Projektordner geändert → neue Bilder in die Galerie (``gallery.scan_project_dir``), nicht während gestackt wird.
-- Offline-Quellen (NAS aus, Platte getrennt) kosten nichts: jeder Ordner wird mit kurzer Frist geprüft; wer nicht
-  antwortet, wird einige Durchgänge lang übersprungen.
-- Der erste Durchgang merkt sich nur den Stand (beim Start prüft ``refresh_all`` ohnehin alles).
+- Source folder changed → ``core.refresh`` for the project (the known automatic pipeline; duplicate triggers
+  are merged). Debounced: only once the folder has not changed for two passes, so not in the middle of
+  copying and not for every frame NINA writes during the night.
+- Project folder changed → new images into the gallery (``gallery.scan_project_dir``), not while stacking.
+- Offline sources (NAS off, disk unplugged) cost nothing: every folder is checked with a short timeout; one
+  that does not answer is skipped for a few passes.
+- The first pass only records the state (``refresh_all`` checks everything at startup anyway).
 """
 from __future__ import annotations
 
@@ -24,12 +24,12 @@ from . import gallery
 from .i18n import tr
 
 DEFAULT_INTERVAL = 45.0
-PROBE_TIMEOUT = 2.0          # so lange darf ein Quellordner für die erste Antwort brauchen
-OFFLINE_SKIP = 4             # danach so viele Durchgänge Pause
+PROBE_TIMEOUT = 2.0          # how long a source folder may take for its first answer
+OFFLINE_SKIP = 4             # then pause for this many passes
 
 
 def signature(root: str, skip=None, max_dirs: int = 20000) -> tuple | None:
-    """Fingerabdruck eines Ordnerbaums aus Ordner-Zeitstempeln und Eintragszahlen. None = nicht erreichbar."""
+    """Fingerprint of a folder tree from folder timestamps and entry counts. None = unreachable."""
     skip = {s.lower() for s in (skip or ())}
     out = []
     stack = [root]
@@ -57,21 +57,21 @@ def signature(root: str, skip=None, max_dirs: int = 20000) -> tuple | None:
 
 
 class Watcher:
-    """Hintergrund-Thread; ``get_core`` liefert die aktuelle ``Core`` (sie kann wechseln, z. B. nach einer
-    Wiederherstellung). ``tick()`` ist ein einzelner Durchgang (für Tests ohne Thread)."""
+    """Background thread; ``get_core`` returns the current ``Core`` (it can change, e.g. after a
+    restore). ``tick()`` is a single pass (for tests without a thread)."""
 
     def __init__(self, get_core, interval: float = DEFAULT_INTERVAL):
         self.get_core = get_core
         self.interval = max(0.05, float(interval))
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
-        self._seen: dict[tuple, tuple | None] = {}       # (art, schlüssel) → letzter Fingerabdruck
-        self._pending: dict[tuple, tuple | None] = {}    # geändert, wartet auf Ruhe
-        self._skip: dict[str, int] = {}                  # offline: Pfad → noch zu überspringende Durchgänge
+        self._seen: dict[tuple, tuple | None] = {}       # (kind, key) → last fingerprint
+        self._pending: dict[tuple, tuple | None] = {}    # changed, waiting for quiet
+        self._skip: dict[str, int] = {}                  # offline: path → passes still to skip
         self._core_id = None
         self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="watch-probe")
         self.ticks = 0
-        self.triggered: list[tuple] = []                 # (art, Projekt) – für Tests und Protokoll
+        self.triggered: list[tuple] = []                 # (kind, project) – for tests and the log
 
     # ------------------------------------------------------------ Thread
     def start(self) -> "Watcher":
@@ -95,7 +95,7 @@ class Watcher:
         while not self._stop.is_set():
             try:
                 self.tick()
-            except Exception:  # noqa: BLE001 – der Watcher darf nie sterben
+            except Exception:  # noqa: BLE001 – the watcher must never die
                 try:
                     from . import logbook
                     logbook.error("Watcher")
@@ -108,9 +108,9 @@ class Watcher:
                     pass
             self._stop.wait(self.interval)
 
-    # ------------------------------------------------------------ ein Durchgang
+    # ------------------------------------------------------------ one pass
     def _probe(self, path: str, skip=None) -> tuple | None | bool:
-        """Fingerabdruck mit Frist; False = übersprungen (offline, wird später wieder versucht)."""
+        """Fingerprint with timeout; False = skipped (offline, will be retried later)."""
         if self._skip.get(path, 0) > 0:
             self._skip[path] -= 1
             return False
@@ -118,14 +118,14 @@ class Watcher:
         try:
             sig = fut.result(timeout=PROBE_TIMEOUT)
         except FutureTimeout:
-            self._skip[path] = OFFLINE_SKIP           # hängt (Netzlaufwerk weg): eine Weile in Ruhe lassen
+            self._skip[path] = OFFLINE_SKIP           # hangs (network drive gone): leave it alone for a while
             return False
         if sig is None:
-            self._skip[path] = 1                       # nicht da: nächsten Durchgang auslassen
+            self._skip[path] = 1                       # not there: skip the next pass
         return sig
 
     def _changed(self, key: tuple, sig) -> bool:
-        """Entprellt: True, wenn sich der Stand geändert hat und seit dem letzten Durchgang ruhig ist."""
+        """Debounced: True if the state has changed and has been quiet since the last pass."""
         if key not in self._seen:
             self._seen[key] = sig
             return False
@@ -140,9 +140,9 @@ class Watcher:
         return False
 
     def tick(self) -> list[tuple]:
-        """Einmal alle Projekte prüfen. → ausgelöste Aktionen [(art, projekt_id)]"""
+        """Check all projects once. → triggered actions [(kind, project_id)]"""
         core = self.get_core()
-        if self._core_id != id(core):                   # neue Core (z. B. nach Wiederherstellung): neu anfangen
+        if self._core_id != id(core):                   # new Core (e.g. after a restore): start over
             self._seen.clear()
             self._pending.clear()
             self._core_id = id(core)
@@ -164,12 +164,12 @@ class Watcher:
                 if self._changed(("src", pid, f["path"]), sig):
                     src_changed = True
                 elif sig is not None and not f["online"] and ("src", pid, f["path"]) in self._seen:
-                    src_changed = True                 # war offline, ist wieder da
+                    src_changed = True                 # was offline, is back
                     self._seen[("src", pid, f["path"])] = sig
             if src_changed:
                 core.refresh(pid, reason=tr("new or changed files"))
                 done.append(("refresh", pid))
-            # Projektordner (Galerie)
+            # project folder (gallery)
             pdir = core.ws.project_dir(p["folder"])
             sig = self._probe(pdir, skip=gallery.SKIP_DIRS)
             if sig is False:
@@ -177,7 +177,7 @@ class Watcher:
             key = ("proj", pid, p["folder"])
             if self._changed(key, sig):
                 if any(t.lane == "stack" for t in busy):
-                    self._seen[key] = None              # nach dem Stacken noch einmal ansehen
+                    self._seen[key] = None              # look again after stacking
                     continue
                 res = gallery.scan_project_dir(core.db, core.ws, pid)
                 if res["new"] or res["back"] or res["missing"]:

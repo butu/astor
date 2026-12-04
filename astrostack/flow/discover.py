@@ -1,9 +1,9 @@
-"""Schritt 1: Entdecken – welche Bilddateien liegen in den Quellordnern eines Projekts?
+"""Step 1: discover – which image files are in the source folders of a project?
 
-Öffnet keine Datei: nur Pfad, Größe und Änderungszeit. Neue Dateien werden angelegt, geänderte für die
-folgenden Schritte zurückgesetzt, verschwundene als „Datei fehlt“ markiert (nie gelöscht – Entscheidungen
-bleiben erhalten). Nicht erreichbare Quellordner (NAS aus, Platte getrennt) werden als offline markiert und
-übersprungen; ihre Dateien bleiben unverändert.
+Opens no file: only path, size and modification time. New files are created, changed ones are reset for the
+following steps, vanished ones are marked as “file missing” (never deleted – decisions are kept).
+Unreachable source folders (NAS off, disk disconnected) are marked offline and skipped; their files stay
+unchanged.
 """
 from __future__ import annotations
 
@@ -82,7 +82,7 @@ def discover_folder(db: dbm.Database, pid: int, folder_id: int, path: str, progr
         if progress:
             progress(done=min(start + CHUNK, len(found)))
     else:
-        # Nur nach einem vollständigen Durchlauf als fehlend markieren – ein Abbruch darf nichts „verlieren“.
+        # only mark as missing after a complete pass – an abort must not “lose” anything
         with db.transaction():
             gone = db.query(
                 "SELECT f.id, f.path FROM files f JOIN project_files pf ON pf.file_id = f.id "
@@ -96,10 +96,10 @@ def discover_folder(db: dbm.Database, pid: int, folder_id: int, path: str, progr
 
 
 def discover_project(db: dbm.Database, pid: int, progress=None, cancel=None) -> dict:
-    """Alle Quellordner eines Projekts durchsuchen. → Zusammenfassung
+    """Search all source folders of a project. → summary
 
-    ``new_ids`` (neu angelegte Dateien) und ``event`` (ID des History-Eintrags ``files_discovered``) braucht
-    ``flow.headers.summarize_new``: erst nach dem Header-Lesen sind Typ, Filter, Nacht und Belichtung bekannt."""
+    ``new_ids`` (newly created files) and ``event`` (ID of the history entry ``files_discovered``) are needed by
+    ``flow.headers.summarize_new``: type, filter, night and exposure are only known after reading the headers."""
     folders = db.query("SELECT id, path FROM source_folders WHERE project_id = ? ORDER BY id", (pid,))
     total = dict(folders=[], new=0, changed=0, missing=0, back=0, offline=0, new_ids=[], event=None)
     for i, f in enumerate(folders):

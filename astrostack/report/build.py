@@ -1,4 +1,4 @@
-"""HTML-Bericht für ein Ziel bauen: Übersicht, Kalibrierung, Rig-Diagnose, Stacking-Plan, Charts, Galerie."""
+"""Report helpers: rendering into the HTML template, stretching and thumbnails."""
 from __future__ import annotations
 
 import base64
@@ -13,7 +13,7 @@ from PIL import Image
 
 from ..analyze import thumb_name
 from ..calibcheck import public
-from ..i18n import tr
+from ..i18n import catalog, language, tr
 
 TEMPLATE = os.path.join(os.path.dirname(__file__), "template.html")
 CHARTJS = os.path.join(os.path.dirname(__file__), "vendor", "chart.umd.js")
@@ -36,12 +36,30 @@ def _write_json(path: str, data) -> None:
     os.replace(tmp, path)
 
 
+_T_CALL = re.compile(r"_t\('((?:[^'\\]|\\.)*)'")
+
+
+def report_strings(tpl: str, lang: str) -> dict[str, str]:
+    """Catalog entries the report template needs: ``_t('…')`` calls in its script and static HTML text."""
+    keys = {re.sub(r"\\(.)", r"\1", m) for m in _T_CALL.findall(tpl)}
+    body = tpl[tpl.find("<body"):tpl.find("<script", tpl.find("<body"))]
+    keys |= {html.unescape(t.strip()) for t in re.findall(r">([^<]+)<", body) if t.strip()}
+    keys |= set(re.findall(r'(?:title|aria-label)="([^"]+)"', body))
+    cat = catalog(lang)
+    return {k: cat[k] for k in keys if k in cat}
+
+
 def _render(data: dict, target: str) -> str:
     tpl = open(TEMPLATE, encoding="utf-8").read()
     # Chart.js embedded: the report works without internet at the observatory.
     chartjs = open(CHARTJS, encoding="utf-8").read()
     tpl = tpl.replace('<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>',
                       "<script>" + chartjs.replace("</script", "<\\/script") + "</script>")
+    # only the catalog entries the template uses (the report stays small and works offline)
+    lang = language()
+    tpl = tpl.replace("/*__I18N__*/", "window.B2_I18N=" + json.dumps({"lang": lang, "strings": report_strings(tpl, lang)},
+                                                                     ensure_ascii=False)
+                      .replace("</", "<\\/") + ";", 1)
     return tpl.replace("/*__DATA__*/null", json.dumps(public(data), ensure_ascii=False, default=str).replace("</", "<\\/")).replace(
         "__TITLE__", html.escape(target + tr(" – raw data")))
 

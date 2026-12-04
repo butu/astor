@@ -2,7 +2,7 @@ from astrostack import system
 
 
 def test_tasklist_german_none_running():
-    # deutsches Windows, OEM-Codepage cp850: "ü" = 0x81
+    # German Windows, OEM code page cp850: "ü" = 0x81
     raw = 'INFORMATION: Es werden keine Aufgaben mit den angegebenen Kriterien ausgeführt.'.encode("cp850")
     assert b"\x81" in raw
     assert system.parse_tasklist(system._decode(raw)) == []

@@ -1,10 +1,10 @@
-"""Dienst-Schicht des Neubaus: eine Stelle für Oberfläche, CLI und MCP.
+"""Service layer: one place for the user interface, CLI and MCP.
 
-``Core`` hält Arbeitsverzeichnis, Datenbank und Aufträge zusammen und setzt die Auslöser aus dem Konzept
-(Abschnitt 5) um: App-Start (alle Projekte), Projekt geöffnet, Ordner hinzugefügt, neue Programmversion –
-jeweils läuft der automatische Ablauf im Hintergrund. Nur Stacken braucht einen Klick.
+``Core`` holds working directory, database and tasks together and implements the triggers: app start (all
+projects), project opened, folder added, new program version – each time the automatic flow runs in the
+background. Only stacking needs a click.
 
-Alle Methoden geben einfache dicts/listen zurück (JSON-tauglich) und werfen ``ValueError`` mit Klartext.
+All methods return simple dicts/lists (JSON-ready) and raise ``ValueError`` with plain text.
 """
 from __future__ import annotations
 
@@ -29,10 +29,10 @@ class Core:
         self.pixinsight = pixinsight
         self.workers = workers
         self.tasks = manager or tasks.TaskManager()
-        self.stack_runner = stack_runner              # Ersatz für handover.run (Tests)
-        self.backup_dir = backup_dir or ""            # zusätzlicher, frei wählbarer Sicherungsort
-        self.script_runner = None                     # Ersatz für piscript.run (Tests)
-        self.result_opener = None                     # Ersatz für subprocess.Popen beim Öffnen in PixInsight (Tests)
+        self.stack_runner = stack_runner              # replacement for handover.run (tests)
+        self.backup_dir = backup_dir or ""            # additional, freely chosen backup location
+        self.script_runner = None                     # replacement for piscript.run (tests)
+        self.result_opener = None                     # replacement for subprocess.Popen when opening in PixInsight (tests)
         self._lock = threading.Lock()
         self._mirror_backups()
 
@@ -40,7 +40,7 @@ class Core:
         self.tasks.shutdown()
         self.db.close()
 
-    # ------------------------------------------------------------ Hilfen
+    # ------------------------------------------------------------ helpers
     def _pid(self, project) -> int:
         try:
             return library.find_project(self.db, project)
@@ -49,7 +49,7 @@ class Core:
 
     @staticmethod
     def _stack_options() -> dict:
-        """Einstellungen fürs Stacken (bei jedem Klick neu gelesen): wach halten, Ergebnis öffnen, RAM-Grenze."""
+        """Settings for stacking (read again on every click): keep awake, open the result, RAM limit."""
         from .settings import Settings
         try:
             s = Settings.load()
@@ -61,9 +61,9 @@ class Core:
     def _notify(self, kind: str, **data) -> None:
         self.tasks.hub.publish(kind, data)
 
-    # ------------------------------------------------------------ Projekte
+    # ------------------------------------------------------------ projects
     def projects(self) -> list[dict]:
-        """Startseite: alle Projekte mit Kennzahlen, sofort aus der Datenbank."""
+        """Start page: all projects with key figures, instantly from the database."""
         out = []
         hidden = library.hidden_ids(self.db, self.ws)
         for p in library.list_projects(self.db):
@@ -95,8 +95,8 @@ class Core:
         return out
 
     def _clear_state(self, pid: int) -> dict | None:
-        """Zusammengefasster Status „geklärt“ für die Kachel – dieselbe Regel wie in der Übersicht je Nacht:
-        rot = Flats fehlen, gelb = Flats oder Frames prüfen, grün = alles geklärt. ``None`` = noch kein Plan."""
+        """Combined “clear” state for the tile – the same rule as per night in the overview:
+        red = flats missing, yellow = check flats or frames, green = all clear. ``None`` = no plan yet."""
         plan = fplan.load_plan(self.db, pid)
         runs = (plan or {}).get("runs") or []
         if not runs:
@@ -128,7 +128,7 @@ class Core:
         return None if level is None else dict(level=level, problems=err, todo=todo)
 
     def _cover_url(self, pid: int) -> str | None:
-        """Bild für die Kachel: das gewählte Projektbild, sonst die Vorschau des neuesten Stacks."""
+        """Image for the tile: the chosen project picture, otherwise the preview of the newest stack."""
         row = self.db.one("SELECT a.id, a.path, a.size, a.mtime_ns, a.owned, a.stack_id, a.missing_since FROM projects p "
                           "JOIN assets a ON a.id = p.cover_asset_id WHERE p.id = ? AND a.hidden = 0", (pid,))
         if row is not None and not row["missing_since"]:
@@ -157,7 +157,7 @@ class Core:
 
     def add_folders(self, project, folders: list[str]) -> dict:
         pid = self._pid(project)
-        # hineingezogene Dateien (Drag & Drop) stehen für ihren Ordner; doppelte fallen weg
+        # dropped files (drag & drop) stand for their folder; duplicates are dropped
         seen, clean = set(), []
         for f in folders or []:
             f = (f or "").strip().strip('"')
@@ -182,13 +182,13 @@ class Core:
             folder = library.rename_project(self.db, self.ws, pid, name)
         except (library.LibraryError, PermissionError) as e:
             raise ValueError(str(e)) from None
-        if folder != old:                            # gespeicherte Pfade im Projektordner mitziehen
+        if folder != old:                            # move the stored paths in the project folder along
             gallery.relocate(self.db, pid, self.ws.project_dir(old), self.ws.project_dir(folder))
         self._notify("projects")
         return dict(id=pid, folder=folder)
 
     def hide_project(self, project, hidden: bool = True) -> None:
-        """Projekt aus der Liste nehmen oder zurückholen. Daten, Stacks und Dateien bleiben unverändert."""
+        """Take a project off the list or bring it back. Data, stacks and files stay unchanged."""
         pid = self._pid(project)
         if hidden and any(t.lane == "stack" for t in self.tasks.active(pid)):
             raise ValueError(tr("While this project is being stacked it stays in the list."))
@@ -204,7 +204,7 @@ class Core:
         self._notify("projects")
 
     def open_project(self, project) -> dict:
-        """Projekt geöffnet: Vorrang in der Warteschlange und Prüfung auf Neues im Hintergrund."""
+        """Project opened: priority in the queue and a check for new files in the background."""
         pid = self._pid(project)
         library.touch_opened(self.db, pid)
         self.tasks.prefer_project(pid)
@@ -212,8 +212,8 @@ class Core:
         return self.project(pid)
 
     def folder_suggestions(self, project=None, limit: int = 6) -> list[dict]:
-        """Häufig verwendete Quellordner aus anderen Projekten – z. B. der gemeinsame Flat- und Bias-Ordner – als
-        Ein-Klick-Vorschläge (Feedback 0.13.1). Schon hinzugefügte und Ordner innerhalb davon fallen weg."""
+        """Frequently used source folders from other projects – e.g. the shared flat and bias folder – as one-click
+        suggestions. Folders already added and folders inside them are left out."""
         pid = self._pid(project) if project is not None else None
         mine = [os.path.normcase(os.path.normpath(r[0])) for r in self.db.query(
             "SELECT path FROM source_folders WHERE project_id = ?", (pid,))] if pid else []
@@ -223,7 +223,7 @@ class Core:
             k = os.path.normcase(os.path.normpath(r["path"]))
             if any(k == m or k.startswith(m.rstrip("\\/") + os.sep) for m in mine):
                 continue
-            # Kalibrierordner zuerst: dort liegen Flats/Bias/Darks, die mehrere Projekte teilen
+            # calibration folders first: that is where flats/bias/darks shared by several projects live
             kinds = dict(self.db.query(
                 "SELECT f.type, COUNT(*) FROM files f JOIN project_files pf ON pf.file_id = f.id JOIN source_folders s "
                 "ON s.id = pf.source_folder_id WHERE s.path = ? GROUP BY f.type", (r["path"],)))
@@ -259,7 +259,7 @@ class Core:
         return p
 
     def found_stacks(self, project) -> list[dict]:
-        """masterLight-Dateien in den Quellordnern, die noch kein Stack in der Liste sind (Vorschlag zum Übernehmen)."""
+        """masterLight files in the source folders that are not yet a stack in the list (suggestion to import)."""
         pid = self._pid(project)
         ignored = set(((fplan.load_edits(self.db, pid).get("options") or {}).get("ignored_stacks") or []))
         known = {os.path.normcase(r[0]) for r in self.db.query(
@@ -281,9 +281,9 @@ class Core:
         fplan.edit_plan(self.db, pid, self.ws.root, options={"ignored_stacks": sorted(set(cur) | set(paths))})
         self._notify("project", id=pid)
 
-    # ------------------------------------------------------------ automatischer Ablauf
+    # ------------------------------------------------------------ automatic flow
     def refresh(self, project, reason: str = "", discover: bool = True) -> tasks.Task:
-        """Schritte 1–5 im Hintergrund (doppelte Anstöße werden zusammengelegt)."""
+        """Steps 1–5 in the background (duplicate triggers are merged)."""
         pid = self._pid(project)
         name = self.db.value("SELECT name FROM projects WHERE id = ?", (pid,))
 
@@ -295,7 +295,7 @@ class Core:
                 res["discover"] = flow.discover_project(self.db, pid, progress=task.progress, cancel=cancel)
                 new_ids, event = res["discover"].pop("new_ids"), res["discover"].pop("event")
             res["headers"] = flow.read_headers(self.db, pid, progress=task.progress, cancel=cancel)
-            summarize_new(self.db, event, new_ids)              # Verlauf: „20 neue Lights · Ha · 2 h“
+            summarize_new(self.db, event, new_ids)              # history: “20 new lights · Ha · 2 h”
             if discover:
                 gallery.scan_project_dir(self.db, self.ws, pid)
                 gallery.check_missing(self.db, pid)
@@ -323,7 +323,7 @@ class Core:
                                  lane="analysis", project_id=pid, key="refresh:%d" % pid)
 
     def prepare_media(self, project) -> tasks.Task:
-        """Große Vorschauen und Sterne für die Großansicht im Hintergrund nachholen (Spur ``misc``)."""
+        """Add large previews and stars for the large view in the background (lane ``misc``)."""
         pid = self._pid(project)
         name = self.db.value("SELECT name FROM projects WHERE id = ?", (pid,))
 
@@ -337,7 +337,7 @@ class Core:
                                  key="media:%d" % pid)
 
     def refresh_all(self) -> list[dict]:
-        """App-Start: alle Projekte im Hintergrund prüfen (das geöffnete hat Vorrang, siehe open_project)."""
+        """App start: check all projects in the background (the open one has priority, see open_project)."""
         return [self.refresh(p["id"], reason=tr("program start")).as_dict() for p in library.list_projects(self.db)]
 
     # ------------------------------------------------------------ Frames
@@ -362,8 +362,8 @@ class Core:
         return dict(total=total, offset=offset, frames=[dict(r, name=os.path.basename(r["path"])) for r in rows])
 
     def frame_info(self, file_id: int) -> dict:
-        """Alles zu einem Frame für die Großansicht: Header (Kamera, Gain, Temperatur, Koordinaten …) und Messwerte
-        (FWHM, Sterne, Mond, Objekthöhe …)."""
+        """Everything about a frame for the large view: header (camera, gain, temperature, coordinates …) and measurements
+        (FWHM, stars, moon, object altitude …)."""
         r = self.db.one("SELECT f.id, f.path, f.size, f.meta_json, m.data_json FROM files f LEFT JOIN frame_metrics m "
                         "ON m.file_id = f.id WHERE f.id = ?", (int(file_id),))
         if not r:
@@ -380,7 +380,7 @@ class Core:
                     measured={k: data.get(k) for k in keep_d if data.get(k) is not None})
 
     def task_log(self, task_id: str, lines: int = 120) -> dict:
-        """Die letzten Zeilen des WBPP-Protokolls eines laufenden Stack-Auftrags (Live-Protokoll)."""
+        """The last lines of the WBPP log of a running stack task (live log)."""
         t = self.tasks.get(task_id)
         if t is None:
             raise ValueError(tr("Task not found."))
@@ -401,13 +401,13 @@ class Core:
         return dict(lines=out, file=os.path.basename(log), size=size)
 
     def insights(self, project) -> dict:
-        """Nachtübersicht, Rig-Hinweise (Fokus, Nachführung, Dithering, Taupunkt …), Himmelsbahnen und Kennzahlen –
-        dieselben Auswertungen wie der Bericht aus 0.10, aus den gespeicherten Messwerten."""
+        """Night overview, rig notes (focus, tracking, dithering, dew point …), sky paths and key figures – the same
+        evaluations as the 0.10 report, from the stored measurements."""
         return insights.build(self.db, self._pid(project), self.ws)
 
     def tonight(self, project, night: str | None = None) -> dict:
-        """Sichtbarkeit des Objekts in der kommenden Nacht: Höhe, Mond (Auf-/Untergang, Phase), Dämmerung, beste
-        Zeit. Standort aus den Einstellungen (sonst aus den Headern), Koordinaten des Objekts aus den Headern."""
+        """Visibility of the object in the coming night: altitude, moon (rise/set, phase), twilight, best time.
+        Location from the settings (otherwise from the headers), object coordinates from the headers."""
         from .flow.headers import meta_from_json
         from .report.sky import tonight as _tonight
         from .settings import Settings
@@ -438,7 +438,7 @@ class Core:
         return cache[key]
 
     def report_html(self, project) -> str:
-        """Ausführlicher Bericht (eigene HTML-Seite, wie in 0.10) mit Nächten, Mond, Qualität und Diagrammen."""
+        """Detailed report (a page of its own, as in 0.10) with nights, moon, quality and charts."""
         return insights.report_html(self.db, self._pid(project), self.ws)
 
     def decide(self, project, file_ids: list[int], decision: str, reason: str = "") -> dict:
@@ -450,9 +450,9 @@ class Core:
         self._notify("project", id=pid)
         return dict(changed=n, plan_ready=plan["ready"])
 
-    # ------------------------------------------------------------ Frames löschen (einzige Schreibaktion auf Rohdaten)
+    # ------------------------------------------------------------ deleting frames (the only write action on raw data)
     def deletion_list(self, project) -> dict:
-        """Zum Löschen vorgemerkte Frames mit Größe, Papierkorb ja/nein und Hinderungsgrund."""
+        """Frames marked for deletion with size, recycle bin yes/no and the reason that prevents it."""
         pid = self._pid(project)
         rows = self.db.query(
             "SELECT f.id, f.path, f.type, f.filter, f.night, f.size FROM files f JOIN file_status st "
@@ -479,10 +479,10 @@ class Core:
 
     def delete_frames(self, project, file_ids: list[int], confirm_count: int, allow_permanent: bool = False,
                       origin: str = "ui") -> dict:
-        """Vorgemerkte Frames löschen – nur nach Bestätigung in der Oberfläche, nie per MCP.
+        """Delete marked frames – only after confirmation in the user interface, never via MCP.
 
-        ``confirm_count`` muss der Anzahl entsprechen, die die Oberfläche angezeigt hat. Ohne Papierkorb (NAS)
-        wird nur mit ``allow_permanent`` gelöscht. Jede Löschung landet im Verlauf und im Protokoll."""
+        ``confirm_count`` must equal the number the user interface showed. Without a recycle bin (NAS) deletion only
+        happens with ``allow_permanent``. Every deletion goes into the history and the log."""
         if origin == "mcp":
             raise ValueError(tr("Deleting frames is only possible in the user interface."))
         pid = self._pid(project)
@@ -559,12 +559,12 @@ class Core:
                                              cancel=task.cancel_event, origin=origin, **kw)
             self._notify("project", id=pid)
             done = [r for r in res if r["status"] == "done"]
-            for i, r in enumerate(done):                         # Qualität + Vorschau gleich messen
+            for i, r in enumerate(done):                         # measure quality + preview right away
                 task.progress(step=tr("Measure quality"), done=i, total=len(done), message=r["run"])
                 r["quality"] = {k: v for k, v in stackview.measure(self.db, self.ws, r["stack_id"]).items()
                                 if k in ("fwhm", "fwhm_unit", "noise", "stars", "ecc", "gradient_pct", "error")}
             if done:
-                try:                                             # neue Master → Plan zeigt die Wiederverwendung
+                try:                                             # new masters → the plan shows the reuse
                     fplan.update_plan(self.db, pid, self.ws.root)
                 except Exception:  # noqa: BLE001
                     pass
@@ -580,15 +580,15 @@ class Core:
         return self.tasks.submit("stack", title, work, lane="stack", project_id=pid, origin=origin).as_dict()
 
     def stacks(self, project, measure: bool = True) -> list[dict]:
-        """Alle Stacks, neueste zuerst: Dateien (mit „fehlt“), Größe, Qualität, Vorschau, Notiz.
-        Fehlen bei fertigen Stacks die Qualitätswerte, werden sie im Hintergrund nachgerechnet."""
+        """All stacks, newest first: files (with “missing”), size, quality, preview, note.
+        If finished stacks lack quality values, they are recalculated in the background."""
         pid = self._pid(project)
         filled = self.__dict__.setdefault("_exposure_filled", set())
-        if pid not in filled:                        # übernommene Stacks ohne Gesamtbelichtung (vor 0.14) nachtragen
+        if pid not in filled:                        # add the total exposure for imported stacks without it (before 0.14)
             filled.add(pid)
             try:
                 stackimport.fill_missing(self.db, pid)
-            except Exception:  # noqa: BLE001 – Zusatzinfo
+            except Exception:  # noqa: BLE001 – extra info
                 import logging
                 logging.getLogger(__name__).exception("Exposure of imported stacks")
         cover = self.db.value("SELECT cover_asset_id FROM projects WHERE id = ?", (pid,))
@@ -610,7 +610,7 @@ class Core:
             d["hours"] = round((d.get("exposure_s") or 0) / 3600, 2)
             folder = os.path.basename((d.get("folder") or "").rstrip("/\\"))
             if d.get("name") == d.get("run_label") and folder[:4].isdigit():
-                d["name"] = folder                       # Stacks vor 0.13 hießen nur „RGB“ – Name wie der Ordner
+                d["name"] = folder                       # stacks before 0.13 were only called “RGB” – name like the folder
             q = d["quality"] or {}
             d["preview_url"] = ("/api/stacks/%d/preview?v=%s" % (r["id"], q["preview"])) if q.get("preview") else None
             master = stackview.light_master(self.db, int(r["id"]))
@@ -623,7 +623,7 @@ class Core:
         return out
 
     def measure_stacks(self, project, stack_ids: list[int] | None = None) -> tasks.Task:
-        """Qualität und Vorschau für Stacks ohne Werte im Hintergrund berechnen (Spur ``misc``)."""
+        """Calculate quality and preview for stacks without values in the background (lane ``misc``)."""
         pid = self._pid(project)
 
         def work(task: tasks.Task):
@@ -641,8 +641,8 @@ class Core:
                                  key="quality:%d" % pid)
 
     def import_stacks(self, project, paths: list[str]) -> dict:
-        """Vorhandene Stacks übernehmen (0.10-Projektordner, WBPP-Ausgabe oder einzelne Master-Dateien).
-        Die Dateien bleiben, wo sie sind; Vorschau und Qualität werden danach im Hintergrund berechnet."""
+        """Import existing stacks (0.10 project folders, WBPP output or single master files).
+        The files stay where they are; preview and quality are calculated in the background afterwards."""
         from . import stackimport
         pid = self._pid(project)
         res = stackimport.import_stacks(self.db, pid, paths)
@@ -658,7 +658,7 @@ class Core:
         self._notify("project", id=pid)
 
     def set_stack_exposure(self, project, stack_id: int, hours: float | None) -> None:
-        """Gesamtbelichtung eines übernommenen Stacks von Hand eintragen (wenn sie aus der Datei nicht hervorgeht)."""
+        """Enter the total exposure of an imported stack by hand (when the file does not reveal it)."""
         pid = self._pid(project)
         stackimport.set_exposure(self.db, pid, int(stack_id), hours)
         self._notify("project", id=pid)
@@ -674,7 +674,7 @@ class Core:
         return removed
 
     def compare(self, project, a: int, b: int) -> dict:
-        """Zwei Stacks nebeneinander: Werte (besser/schlechter) und ausgerichtete Vorschauen mit gleichem Strich."""
+        """Two stacks side by side: values (better/worse) and aligned previews with the same stretch."""
         pid = self._pid(project)
         try:
             out = stackview.compare(self.db, self.ws, pid, int(a), int(b))
@@ -706,8 +706,8 @@ class Core:
 
     def run_script(self, script: str, args: list[str] | None = None, timeout_min: float | None = None,
                    origin: str = "ui") -> dict:
-        """Eigenes PixInsight-Skript aus dem Arbeitsverzeichnis als Auftrag in der Spur ``stack`` (nie parallel
-        zum Stacken). Ausgabe zeilenweise als Meldung des Auftrags, vollständig in ``logs/pixinsight-scripts``."""
+        """Own PixInsight script from the working directory as a task in the lane ``stack`` (never in parallel with
+        stacking). Output line by line as the task's message, complete in ``logs/pixinsight-scripts``."""
         from . import piscript
         if not self.pixinsight or not os.path.isfile(self.pixinsight):
             raise ValueError(tr("PixInsight not found – please set it in the settings."))
@@ -726,7 +726,7 @@ class Core:
         title = tr("Script %s") % os.path.basename(path) + (" · per Claude" if origin == "mcp" else "")
         return self.tasks.submit("script", title, work, lane="stack", origin=origin).as_dict()
 
-    # ------------------------------------------------------------ Galerie
+    # ------------------------------------------------------------ gallery
     def gallery(self, project) -> list[dict]:
         pid = self._pid(project)
         out = gallery.listing(self.db, pid, self.ws.project_dir(self.db.value("SELECT folder FROM projects WHERE id = ?",
@@ -734,8 +734,8 @@ class Core:
         for a in out:
             a["thumb_url"] = "/api/assets/%d/thumb?v=%s" % (a["id"], a["version"])
             a["view_url"] = "/api/assets/%d/view?v=%s" % (a["id"], a["version"])
-        # fertige Stacks gehören auch in die Galerie (als Stack gekennzeichnet) – zum direkten Vergleich mit dem
-        # bearbeiteten Bild
+        # finished stacks also belong in the gallery (marked as a stack) – for a direct comparison with the
+        # processed image
         for st in self.stacks(pid, measure=False):
             if st["status"] != "done" or not st.get("master_asset_id"):
                 continue
@@ -771,7 +771,7 @@ class Core:
         self._notify("project", id=pid)
 
     def asset_info(self, asset_id: int) -> dict:
-        """Bild-Infos für die Galerie: Maße, Bittiefe, Header/EXIF, gemessene Sterne/FWHM/Rauschen."""
+        """Image info for the gallery: size, bit depth, header/EXIF, measured stars/FWHM/noise."""
         pid = self.db.value("SELECT project_id FROM assets WHERE id = ?", (int(asset_id),))
         scale = None
         if pid:
@@ -792,11 +792,11 @@ class Core:
 
     # ------------------------------------------------------------ History
     def timeline(self, project=None, limit: int = 100) -> list[dict]:
-        """Verlauf in Klartext, zusammengefasst (allgemein oder für ein Projekt)."""
+        """History in plain language, merged (global or for one project)."""
         return history.timeline(self.db, self._pid(project) if project is not None else None, limit)
 
     def history(self, project=None, limit: int = 200) -> list[dict]:
-        """Rohe Ereignisse (für Fehlersuche, MCP ``logs``)."""
+        """Raw events (for troubleshooting, MCP ``logs``)."""
         sql = ("SELECT e.id, e.at, e.kind, e.data_json, e.project_id, p.name AS project FROM events e "
                "LEFT JOIN projects p ON p.id = e.project_id")
         args: list = []
@@ -806,14 +806,14 @@ class Core:
         rows = self.db.query(sql + " ORDER BY e.at DESC, e.id DESC LIMIT ?", args + [max(1, min(int(limit), 2000))])
         return [dict(r, data=json.loads(r["data_json"] or "{}")) for r in rows]
 
-    # ------------------------------------------------------------ Wartung
+    # ------------------------------------------------------------ maintenance
     def backup(self) -> str:
         path = dbm.backup(self.db, self.ws.backups)
         self._mirror_backups()
         return path
 
     def _mirror_backups(self) -> None:
-        """Sicherungen zusätzlich an den gewählten Ort kopieren (dort ebenfalls die letzten 10)."""
+        """Copy backups additionally to the chosen location (also keeping the last 10 there)."""
         extra = (self.backup_dir or "").strip()
         if not extra or os.path.normcase(os.path.abspath(extra)) == os.path.normcase(self.ws.backups):
             return
@@ -827,12 +827,12 @@ class Core:
                     os.replace(os.path.join(extra, os.path.basename(p) + ".tmp"), os.path.join(extra, os.path.basename(p)))
             for old in dbm.list_backups(extra)[dbm.store.BACKUP_KEEP:]:
                 os.remove(old)
-        except OSError as e:                          # Ort nicht erreichbar: die Sicherung in system/ zählt
+        except OSError as e:                          # location not reachable: the backup in system/ counts
             from . import logbook
             logbook.event("backup_mirror_failed", target=extra, error=str(e))
 
     def backups(self) -> list[dict]:
-        """Vorhandene Sicherungen (system/backup und der gewählte Ort), neueste zuerst."""
+        """Existing backups (system/backup and the chosen location), newest first."""
         seen, out = set(), []
         for where, d in (("system", self.ws.backups), ("extra", self.backup_dir)):
             if not d:
@@ -864,10 +864,10 @@ class Core:
                 return b["path"]
         raise ValueError(tr("Backup not found: %s") % name)
 
-    # ------------------------------------------------------------ Selbsttest, PixInsight öffnen
+    # ------------------------------------------------------------ self-test, open in PixInsight
     def selftest(self, folder: str = "", origin: str = "ui") -> dict:
-        """Selbsttest mit echtem PixInsight als Auftrag in der Spur ``stack`` (nie parallel zum Stacken).
-        ``folder``: wo die Testdaten angelegt werden (z. B. ein NAS-Ordner); Standard: Arbeitsverzeichnis."""
+        """Self-test with real PixInsight as a task in the lane ``stack`` (never in parallel with stacking).
+        ``folder``: where the test data is created (e.g. a NAS folder); default: working directory."""
         from . import selftest_neu
         folder = (folder or "").strip() or self.ws.root
         if not os.path.isdir(folder):
@@ -903,8 +903,8 @@ class Core:
         return out
 
     def reveal(self, path: str, opener=None) -> str:
-        """Datei im Explorer zeigen: Ordner öffnen und die Datei markieren (Feedback 0.13.1). Nur Dateien, die
-        b2stacker kennt (Frames, Bilder, Stacks, Master) – kein beliebiger Pfad von außen."""
+        """Show a file in Explorer: open the folder with the file selected. Only files b2stacker knows (frames, images,
+        stacks, masters) – no arbitrary path from outside."""
         import subprocess
         import sys
         p = os.path.normpath(str(path or ""))
@@ -922,7 +922,7 @@ class Core:
             opener(target)
         elif sys.platform == "win32":
             if os.path.isfile(p):
-                subprocess.Popen(["explorer", "/select,", p])          # Ordner öffnen, Datei markiert
+                subprocess.Popen(["explorer", "/select,", p])          # open the folder, file selected
             else:
                 os.startfile(target)  # noqa: S606
         elif sys.platform == "darwin":
@@ -933,7 +933,7 @@ class Core:
         return target
 
     def open_project_folder(self, project, opener=None) -> str:
-        """Projektordner (Stacks, Galerie) im Explorer öffnen."""
+        """Open the project folder (stacks, gallery) in Explorer."""
         import subprocess
         import sys
         folder = self.db.value("SELECT folder FROM projects WHERE id = ?", (self._pid(project),))
@@ -943,13 +943,13 @@ class Core:
         if opener:
             opener(path)
         elif sys.platform == "win32":
-            os.startfile(path)  # noqa: S606 – Explorer öffnen
+            os.startfile(path)  # noqa: S606 – open Explorer
         else:
             subprocess.Popen(["xdg-open", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return path
 
     def open_stack_folder(self, project, stack_id: int, opener=None) -> str:
-        """Ordner eines Stacks (bei Fehlschlag: mit dem WBPP-Protokoll) im Explorer öffnen."""
+        """Open the folder of a stack (on failure: with the WBPP log) in Explorer."""
         import subprocess
         import sys
         pid = self._pid(project)
@@ -963,13 +963,13 @@ class Core:
         if opener:
             opener(path)
         elif sys.platform == "win32":
-            os.startfile(path)  # noqa: S606 – Explorer öffnen
+            os.startfile(path)  # noqa: S606 – open Explorer
         else:
             subprocess.Popen(["xdg-open", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return path
 
     def open_in_pixinsight(self, project, stack_id: int | None = None, popen=None) -> dict:
-        """Die Master eines Stacks (Standard: neuester fertiger) in PixInsight öffnen."""
+        """Open the masters of a stack (default: newest finished one) in PixInsight."""
         import subprocess
         pid = self._pid(project)
         if not self.pixinsight or not os.path.isfile(self.pixinsight):
@@ -991,10 +991,10 @@ class Core:
         logbook.event("open_in_pixinsight", project=pid, stack=stack_id, files=len(files))
         return dict(opened=files, stack_id=int(stack_id))
 
-    # ------------------------------------------------------------ Kalibrier-Bibliothek
+    # ------------------------------------------------------------ calibration library
     def calibration_library(self) -> list[dict]:
-        """Alle gespeicherten Master-Bias/-Darks/-Flats über alle Projekte. Ein Master wird in jedem Projekt
-        wiederverwendet, dessen Kalibrierframes genau dieselben Rohdateien sind (gleicher Schlüssel)."""
+        """All stored master bias/darks/flats across all projects. A master is reused in every project whose calibration
+        frames are exactly the same raw files (same key)."""
         out = []
         for r in self.db.query("SELECT m.*, p.name AS project FROM masters m JOIN projects p ON p.id = m.project_id "
                                "ORDER BY m.type, m.created_at DESC"):
@@ -1010,9 +1010,9 @@ class Core:
         return out
 
     def calibration_frames(self) -> list[dict]:
-        """Alle rohen Kalibrierframes (Flats, Bias, Darks, Dark-Flats) aus allen Projekten, gruppiert wie sie
-        zusammenpassen: Typ, Kamera, Gain/Offset, Belichtung, Binning, Temperatur – Flats zusätzlich je Filter
-        und Nacht. Je Gruppe: Anzahl, Nächte, Projekte, Größe, fehlende Dateien."""
+        """All raw calibration frames (flats, bias, darks, dark flats) from all projects, grouped by how they belong
+        together: type, camera, gain/offset, exposure, binning, temperature – flats also per filter and night. Per
+        group: count, nights, projects, size, missing files."""
         rows = self.db.query(
             "SELECT f.id, f.type, f.filter, f.exposure, f.gain, f.\"offset\", f.binning, f.ccd_temp, f.night, f.size, "
             "f.missing_since, f.width, f.height, f.date_obs, COALESCE(s.camera, '') AS camera, "
@@ -1051,13 +1051,13 @@ class Core:
             g["nights"] = sorted(g["nights"])
             g["projects"] = sorted(g["projects"])
             out.append(g)
-        out.sort(key=lambda g: g["last"] or "", reverse=True)          # neueste zuerst …
-        out.sort(key=lambda g: (order.get(g["type"], 9), g["camera"]))   # … innerhalb von Typ und Kamera
+        out.sort(key=lambda g: g["last"] or "", reverse=True)          # newest first …
+        out.sort(key=lambda g: (order.get(g["type"], 9), g["camera"]))   # … within type and camera
         return out
 
     def delete_master(self, master_id: int) -> dict:
-        """Gespeicherten Master vergessen und seine Datei löschen (eine von b2stacker erzeugte Datei, keine Rohdaten).
-        Beim nächsten Stack entsteht er bei Bedarf neu aus den Rohframes."""
+        """Forget a stored master and delete its file (a file created by b2stacker, not raw data).
+        The next stack recreates it from the raw frames if needed."""
         if [t for t in self.tasks.active() if t.lane == "stack"]:
             raise ValueError(tr("The calibration library stays unchanged while stacking."))
         r = self.db.one("SELECT * FROM masters WHERE id = ?", (int(master_id),))
@@ -1065,7 +1065,7 @@ class Core:
             raise ValueError(tr("Master not found."))
         root = os.path.realpath(self.ws.root)
         p = os.path.realpath(r["path"])
-        if os.path.isfile(p) and os.path.commonpath([root, p]) == root:   # nur im Arbeitsverzeichnis
+        if os.path.isfile(p) and os.path.commonpath([root, p]) == root:   # only in the working directory
             try:
                 os.remove(p)
             except PermissionError:
@@ -1083,7 +1083,7 @@ class Core:
 
 
 class RestoreError(ValueError):
-    """Zurückspielen gescheitert; ``core`` ist der wieder geöffnete bisherige Stand."""
+    """Restoring failed; ``core`` is the previous state, opened again."""
 
     def __init__(self, msg: str, core: Core):
         super().__init__(msg)
@@ -1091,12 +1091,12 @@ class RestoreError(ValueError):
 
 
 def restore(core: Core, name: str) -> Core:
-    """Datenbank aus einer Sicherung zurückspielen und eine frische ``Core`` liefern.
+    """Restore the database from a backup and return a fresh ``Core``.
 
-    Ablauf (robust, ohne Neustart des Programms): Stacken läuft → abgelehnt. Sonst alle Aufträge abbrechen, die
-    gewählte Sicherung an einen sicheren Ort kopieren (damit das Aufräumen alter Sicherungen sie nicht erwischt),
-    den aktuellen Stand als „vor-wiederherstellen“ sichern, alle Verbindungen schließen, zurückspielen (SQLite-
-    Backup-API, auch WAL-sicher) und neu öffnen. Die alte ``Core`` ist danach geschlossen."""
+    Flow (robust, without restarting the program): stacking running → refused. Otherwise cancel all tasks, copy the
+    chosen backup to a safe place (so that cleaning up old backups does not catch it), back up the current state as
+    “vor-wiederherstellen”, close all connections, restore (SQLite backup API, also WAL-safe) and open again. The
+    old ``Core`` is closed afterwards."""
     import shutil
     src = core.find_backup(name)
     if any(t.lane == "stack" for t in core.tasks.active()):
@@ -1115,7 +1115,7 @@ def restore(core: Core, name: str) -> Core:
         core.close()
         try:
             dbm.restore_backup(tmp, db_path)
-        except Exception as e:  # noqa: BLE001 – z. B. beschädigte Sicherung: bisherigen Stand wieder öffnen
+        except Exception as e:  # noqa: BLE001 – e.g. a damaged backup: open the previous state again
             raise RestoreError(tr("Restoring not possible (%s) – the previous state remains.") % e,
                                Core(root, **args)) from e
     finally:

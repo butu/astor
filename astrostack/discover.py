@@ -1,4 +1,4 @@
-"""Ordner scannen: alle FITS/XISF finden, Header übersetzen, Lights und Kalibriersätze gruppieren."""
+"""Scan folders: find all FITS/XISF, translate headers, group lights and calibration sets."""
 from __future__ import annotations
 
 import os
@@ -13,24 +13,24 @@ from .catalog import canonical, open_catalog
 from .i18n import tr
 
 DEFAULT_SKIP_DIRS = ("work", "final", "_claude", "$recycle.bin", ".git", "__pycache__")
-# NINA-Snapshot-Ordner: Test-Lights ignorieren, Kalibrierframes (z. B. Bias) aber verwenden
+# NINA snapshot folder: ignore test lights, but use calibration frames (e.g. bias)
 SNAPSHOT_DIRS = ("snapshot", "snapshots")
-FLAT_SESSION_GAP_MIN = 10        # neue Flat-Sitzung nach so vielen Minuten Pause …
-FLAT_SESSION_EXP_JUMP = 2.5      # … oder wenn die Belichtung sprunghaft wechselt (Panel-Serien)
+FLAT_SESSION_GAP_MIN = 10        # new flat session after a pause of this many minutes …
+FLAT_SESSION_EXP_JUMP = 2.5      # … or when the exposure jumps (panel series)
 DEFAULT_EXCLUDE_DIRS = ("_rejected", "_verworfen", "_alt", "_bad", "rejected")
 
 
 @dataclass
 class ScanOptions:
     skip_dirs: tuple[str, ...] = DEFAULT_SKIP_DIRS
-    exclude_dirs: tuple[str, ...] = DEFAULT_EXCLUDE_DIRS   # werden gelesen, aber als ausgeschlossen markiert
+    exclude_dirs: tuple[str, ...] = DEFAULT_EXCLUDE_DIRS   # are read, but marked as excluded
     custom_filters: dict[str, str] = field(default_factory=dict)
     workers: int = 8
-    target_map: dict[str, str] = field(default_factory=dict)   # Ziel-Schlüssel → Projekt (vom Benutzer bestätigt)
+    target_map: dict[str, str] = field(default_factory=dict)   # target key → project (confirmed by the user)
     catalog_dir: str | None = None
 
 
-# Katalog-Präfixe: verschiedene Schreibweisen → ein Schlüssel ("Sh2-82", "Sh 2-82", "SH2_82" → "sh2-82")
+# catalogue prefixes: different spellings → one key ("Sh2-82", "Sh 2-82", "SH2_82" → "sh2-82")
 _CATALOGS = [
     (r"(?:m|messier)", "m"), (r"ngc", "ngc"), (r"ic", "ic"), (r"(?:sh\s*2|sharpless)", "sh2-"),
     (r"(?:vdb|van\s*den\s*bergh)", "vdb"), (r"ldn", "ldn"), (r"lbn", "lbn"), (r"(?:abell|ab|pn\s*a66)", "abell"),
@@ -41,8 +41,8 @@ _CATALOGS = [
 
 
 def target_key(name: str | None) -> str:
-    """Zielname vereinheitlichen: Groß/klein, Leerzeichen, Bindestriche, führende Nullen, Katalog-Schreibweisen.
-    Zusätze wie „Panel 2“ bleiben erhalten (Mosaik-Felder sind eigene Projekte)."""
+    """Normalise target names: case, spaces, hyphens, leading zeros, catalogue spellings.
+    Additions like “Panel 2” are kept (mosaic fields are projects of their own)."""
     n = (name or "").strip().lower()
     n = re.sub(r"[_\-.,;:]+", " ", n)
     n = re.sub(r"\s+", " ", n).strip()
@@ -97,7 +97,7 @@ class LightGroup:
     is_osc: bool
     settings: tuple
     frames: list = field(default_factory=list)
-    names: dict = field(default_factory=dict)          # gefundene Schreibweisen → Anzahl
+    names: dict = field(default_factory=dict)          # spellings found → count
 
     def nights(self) -> dict[str, list]:
         d = defaultdict(list)
@@ -124,7 +124,7 @@ class CalibSet:
     folder: str
     exposure: float | None
     frames: list = field(default_factory=list)
-    session: str = ""                 # Startzeit der Sitzung (Flats)
+    session: str = ""                 # start time of the session (flats)
 
     @property
     def id(self) -> str:
@@ -176,7 +176,7 @@ def scan(roots: list[str], opt: ScanOptions | None = None, progress=None) -> Inv
             m = fm.finalize(fm.from_header(raw, path), opt.custom_filters)
             m.excluded = excl
             return m, None
-        except Exception as e:  # defekte Dateien nicht abbrechen lassen
+        except Exception as e:  # do not let defective files abort
             return None, (path, fm.friendly_error(e))
 
     with ThreadPoolExecutor(max_workers=opt.workers) as ex:
@@ -197,18 +197,18 @@ def scan(roots: list[str], opt: ScanOptions | None = None, progress=None) -> Inv
     for m in metas:
         snap = any(p.lower() in SNAPSHOT_DIRS for p in os.path.dirname(m.path).split(os.sep))
         if m.type == fm.LIGHT and not m.is_master:
-            if snap:                       # Testaufnahmen aus dem Snapshot-Ordner nie stacken
+            if snap:                       # never stack test captures from the snapshot folder
                 continue
             target = m.object or _guess_target(m.path, roots, opt.custom_filters)
             tk = target_key(target)
-            target = opt.target_map.get(tk, target)            # bestätigte Zuordnung (z. B. zusammengelegt)
+            target = opt.target_map.get(tk, target)            # confirmed assignment (e.g. merged)
             key = (target_key(target), m.filter, m.settings_key())
             g = lights.get(key)
             if g is None:
                 g = lights[key] = LightGroup(target, m.filter, m.filter_kind, m.is_osc, m.settings_key())
             g.frames.append(m)
             g.names[m.object or target] = g.names.get(m.object or target, 0) + 1
-        elif m.type == fm.FLAT and m.is_master:            # fertiger Master: eigener Satz je Datei
+        elif m.type == fm.FLAT and m.is_master:            # finished master: a set of its own per file
             c = CalibSet(fm.FLAT, m.filter, m.settings_key(), os.path.dirname(m.path),
                          round(m.exposure, 3) if m.exposure is not None else None, [m], session="Master")
             calib[("master", m.path)] = c
@@ -231,7 +231,7 @@ def scan(roots: list[str], opt: ScanOptions | None = None, progress=None) -> Inv
             c = CalibSet(fm.FLAT, flt, settings, folder, exp, list(sess),
                          session=(sess[0].date_loc or sess[0].date_obs or "")[:19])
             calib[(fm.FLAT, flt, settings, folder, c.session, exp)] = c
-    # gleiche Ziele mit verschiedener Schreibweise: einheitlicher Anzeigename (häufigste Schreibweise)
+    # same targets with different spellings: one display name (most frequent spelling)
     by_key: dict[str, dict] = {}
     for g in lights.values():
         d = by_key.setdefault(target_key(g.target), {})
@@ -253,10 +253,10 @@ def scan(roots: list[str], opt: ScanOptions | None = None, progress=None) -> Inv
 
 
 def flat_sessions(frames: list) -> list[list]:
-    """Flats eines Ordners in Sitzungen teilen: nach Zeitlücken oder Belichtungssprüngen.
+    """Split the flats of a folder into sessions: by time gaps or exposure jumps.
 
-    Himmelsflats (NINA Sky-Flat-Assistent) haben pro Frame eine andere Belichtung, weil die Dämmerung
-    heller/dunkler wird – sie gehören trotzdem zusammen. Panel-Serien mit 0,006 s und 0,062 s nicht.
+    Sky flats (NINA sky flat wizard) have a different exposure per frame because the twilight gets brighter/darker –
+    they still belong together. Panel series with 0.006 s and 0.062 s do not.
     """
     fr = sorted(frames, key=lambda f: f.date_obs or f.date_loc or "")
     out, cur = [], []
@@ -289,10 +289,10 @@ def _median_exp(frames):
     return round(v[len(v) // 2], 3) if v else None
 
 
-# Ordner, die nie ein Objektname sind (Bericht 0.8 §5): Datumsangaben in allen gängigen Schreibweisen …
+# folders that are never an object name: dates in all common spellings …
 _DATE_DIR = re.compile(r"(\d{4}-\d{2}-\d{2}.*|\d{1,2}\.\d{1,2}\.(\d{2}|\d{4})?.*|\d{1,2}\.?-\d{1,2}\.\d{1,2}\.\d{2,4}.*|"
                        r"\d{8}(?:[-_].*)?|\d{4}[._]\d{2}[._]\d{2}.*)")
-# … und Sammelbegriffe für Ordner mit Rohdaten
+# … and collective terms for folders with raw data
 _GENERIC_DIR = {"lights", "light", "raw", "subs", "frames", "fits", "data", "daten", "aufnahmen", "rohdaten", "autorun",
                 "plan", "sessions", "session", "night", "nacht", "c11", "pixinsight", "astro"}
 _NAME_OBJECT = re.compile(r"^light[_ -]+([^_]+?)[_ ]", re.I)         # ASIAIR/NINA: Light_IC434_180.0s_…
@@ -314,12 +314,12 @@ def _folder_is_not_object(p: str, custom_filters: dict | None = None) -> bool:
         return True
     if fm.type_from_string(p)[0] != fm.UNKNOWN:
         return True
-    return flt.classify(p, custom_filters) != flt.UNKNOWN          # RGB, Dual, IR, L-Pro, Ha, … (auch eigene Filter)
+    return flt.classify(p, custom_filters) != flt.UNKNOWN          # RGB, Dual, IR, L-Pro, Ha, … (also custom filters)
 
 
 def _guess_target(path: str, roots: list[str], custom_filters: dict | None = None) -> str:
-    """Ohne OBJECT-Header: zuerst der Objektname im Dateinamen (Light_IC434_…), dann der erste Ordner unterhalb der
-    Wurzel, der kein Datum, Bildtyp, Filter oder Sammelbegriff ist, sonst der Name der Wurzel selbst."""
+    """Without an OBJECT header: first the object name in the file name (Light_IC434_…), then the first folder below
+    the root that is not a date, image type, filter or collective term, otherwise the name of the root itself."""
     n = _object_from_name(path)
     if n:
         return n

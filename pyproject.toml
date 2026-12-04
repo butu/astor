@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "astrostack"
 version = "0.15.3"
-description = "Rohdaten sichten, bewerten und mit PixInsight stacken – automatisch, nachvollziehbar, per Klick oder per KI."
+description = "Review, rate and stack astrophotography raw data with PixInsight – automatically, traceably, with a click or through AI."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "GPL-3.0-or-later" }

@@ -1,17 +1,16 @@
-"""Neuer HTTP-Server des Neubaus auf der Dienst-Schicht ``Core`` (nur Standardbibliothek).
+"""HTTP server on the service layer ``Core`` (standard library only).
 
-Start: ``python -m astrostack web`` (Port ab 8775, läuft neben der alten App auf 8765), ``gui`` oder Doppelklick
-(Standard; ``B2_OLD_UI=1`` startet die alte App). Ein Server hält genau eine ``Core``-Instanz; beim Start werden alle Projekte im Hintergrund
-geprüft (Konzept: „App-Start prüft alle Projekte“).
+Start: ``python -m astrostack web`` (port from 8775), ``gui`` or double-click. A server holds exactly one
+``Core`` instance; at start all projects are checked in the background.
 
-Sicherheit wie bei der alten App:
-- gebunden an 127.0.0.1, ``Host`` muss 127.0.0.1, localhost oder [::1] sein (Schutz gegen DNS-Rebinding),
-- jeder POST braucht den Header ``X-Astrostack: 1`` (fremde Webseiten können ihn nicht setzen),
-- kein GET liefert Geheimnisse (der MCP-Schlüssel fehlt in allen Antworten),
-- ``/mcp`` prüft Schlüssel und Origin selbst (``mcp_http``).
+Security:
+- bound to 127.0.0.1, ``Host`` must be 127.0.0.1, localhost or [::1] (protection against DNS rebinding),
+- every POST needs the header ``X-Astrostack: 1`` (other websites cannot set it),
+- no GET returns secrets (the MCP key is missing from all answers),
+- ``/mcp`` checks the key and origin itself (``mcp_http``).
 
-Alle Antworten sind JSON; Fehler kommen als ``{"error": "<Klartext>"}`` (400 Eingabe, 404 unbekannt,
-500 intern – dann auch im Protokoll). Live-Ereignisse gibt es per Server-Sent Events unter ``/api/events``.
+All answers are JSON; errors come as ``{"error": "<plain text>"}`` (400 input, 404 unknown, 500 internal –
+then also in the log). Live events are available as server-sent events at ``/api/events``.
 """
 from __future__ import annotations
 
@@ -39,15 +38,15 @@ from . import media
 from ..i18n import tr
 
 HERE = os.path.dirname(__file__)
-PORT = int(os.environ.get("B2_PORT") or 8775)   # neben der alten App (8765); B2_PORT: Dev-Instanz (dev/start-dev.ps1)
+PORT = int(os.environ.get("B2_PORT") or 8775)   # B2_PORT: development instance (dev/start-dev.ps1)
 MAX_BODY = 10 * 1024 * 1024
 SETTINGS_LOCK = threading.Lock()
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]")
 
 
 def _finite(x):
-    """NaN/inf → None: Python schreibt sonst „NaN“, und der Browser verwirft die ganze Antwort (0.13.0: Nachtübersicht
-    blieb leer, sobald die Rig-Hinweise einen NaN-Median enthielten)."""
+    """NaN/inf → None: otherwise Python writes “NaN”, and the browser discards the whole answer (0.13.0: the night
+    overview stayed empty as soon as the rig notes contained a NaN median)."""
     if isinstance(x, float):
         return x if math.isfinite(x) else None
     if isinstance(x, dict):
@@ -67,24 +66,24 @@ def _json_bytes(data) -> bytes:
 
 
 def public_settings(s: Settings) -> dict:
-    """Einstellungen für die Oberfläche – ohne den MCP-Schlüssel."""
+    """Settings for the user interface – without the MCP key."""
     return {k: v for k, v in asdict(s).items() if k not in ("mcp_token", "lan_key")}
 
 
 class NotFound(Exception):
-    """Route oder Objekt unbekannt → 404."""
+    """Route or object unknown → 404."""
 
 
 # ------------------------------------------------------------------ Server
 
 class WebServer(ThreadingHTTPServer):
-    """HTTP-Server mit eigener ``Core``. Jede Anfrage läuft in einem eigenen (Daemon-)Thread."""
+    """HTTP server with its own ``Core``. Every request runs in a (daemon) thread of its own."""
 
     daemon_threads = True
-    allow_reuse_address = False   # sonst könnten zwei Server denselben Port belegen (Windows)
+    allow_reuse_address = False   # otherwise two servers could use the same port (Windows)
     allow_reuse_port = False
-    heartbeat_s = 15.0            # SSE: Kommentarzeile, damit Proxys/Browser die Verbindung offen halten
-    poll_s = 1.0                  # SSE: so oft wird auf Server-Ende und getrennten Client geprüft
+    heartbeat_s = 15.0            # SSE: comment line so that proxies/browsers keep the connection open
+    poll_s = 1.0                  # SSE: how often server end and disconnected clients are checked
 
     def __init__(self, core: Core, port: int = 0):
         super().__init__(("127.0.0.1", port), Handler)
@@ -92,9 +91,9 @@ class WebServer(ThreadingHTTPServer):
         self.stopping = threading.Event()
         self._mcp = None
         self.watcher = None
-        self.swap_lock = threading.Lock()         # Core-Wechsel (Wiederherstellung) nie doppelt
+        self.swap_lock = threading.Lock()         # never switch the Core (restore) twice
         self.restoring = False
-        self._busy = 0                            # laufende Anfragen (``wait_idle``)
+        self._busy = 0                            # running requests (``wait_idle``)
         self._busy_cv = threading.Condition()
 
     @property
@@ -108,24 +107,24 @@ class WebServer(ThreadingHTTPServer):
             super().process_request_thread(request, client_address)
         finally:
             try:
-                self.core.db.release()        # jede Anfrage hat ihren Thread → Verbindung nicht liegen lassen
+                self.core.db.release()        # every request has its thread → do not leave the connection lying around
             finally:
                 with self._busy_cv:
                     self._busy -= 1
                     self._busy_cv.notify_all()
 
     def wait_idle(self, timeout: float = 10.0) -> bool:
-        """Warten, bis keine Anfrage mehr läuft. Wer danach die Datenbank schließt, reißt keiner Anfrage die Verbindung
-        unter dem Schreiben weg (Windows: „access violation“ in SQLite)."""
+        """Wait until no request is running any more. Whoever closes the database afterwards does not pull the connection
+        from under a request while it writes (Windows: “access violation” in SQLite)."""
         with self._busy_cv:
             return self._busy_cv.wait_for(lambda: self._busy == 0, timeout)
 
     lan_server = None
     lan_error = None
-    lan_key = ""                                  # Schlüssel der gekoppelten Handys (aus den Einstellungen)
+    lan_key = ""                                  # key of the paired phones (from the settings)
 
     def start_lan(self, port: int) -> bool:
-        """Zugang fürs Heimnetz öffnen (``web/lan.py``). → läuft?"""
+        """Open the home-network access (``web/lan.py``). → running?"""
         from . import lan
         if self.lan_server is not None:
             if self.lan_server.server_address[1] == port:
@@ -151,23 +150,23 @@ class WebServer(ThreadingHTTPServer):
             logbook.event("lan_stopped")
 
     def stop(self) -> None:
-        """Server beenden: SSE-Ströme enden, ``serve_forever`` kehrt zurück, der Port wird frei."""
+        """Stop the server: SSE streams end, ``serve_forever`` returns, the port becomes free."""
         self.stopping.set()
         self.stop_lan()
         if self.watcher is not None:
             self.watcher.stop()
         self.shutdown()
         self.server_close()
-        self.wait_idle()                           # SSE-Ströme enden über ``stopping``, alles andere läuft zu Ende
+        self.wait_idle()                           # SSE streams end through ``stopping``, everything else runs to its end
 
     def start_watcher(self, interval: float) -> None:
-        """Watcher für Quell- und Projektordner (``astrostack/watcher.py``) im Hintergrund starten."""
+        """Start the watcher for source and project folders (``astrostack/watcher.py``) in the background."""
         from ..watcher import Watcher
         if self.watcher is None:
             self.watcher = Watcher(lambda: self.core, interval).start()
 
     def mcp_handler(self):
-        """MCP über HTTP: Werkzeuge direkt auf ``Core`` (``web/mcp_tools.py``)."""
+        """MCP over HTTP: tools directly on ``Core`` (``web/mcp_tools.py``)."""
         if self._mcp is None:
             from . import mcp_tools
             self._mcp = mcp_tools.handler(lambda: self.core, self)
@@ -177,8 +176,8 @@ class WebServer(ThreadingHTTPServer):
 def create(port: int = PORT, settings: Settings | None = None, core: Core | None = None,
            refresh: bool = True, tries: int = 20, watch: bool | None = None,
            watch_interval: float | None = None) -> WebServer:
-    """Core aus den Einstellungen bauen (falls nicht übergeben), Server binden, Projekte prüfen lassen und den
-    Watcher starten (Standard: wie ``refresh``). ``port=0`` wählt einen freien Port (Tests)."""
+    """Build the Core from the settings (if not passed), bind the server, have the projects checked and start the
+    watcher (default: like ``refresh``). ``port=0`` picks a free port (tests)."""
     s = settings or Settings.load()
     own = core is None
     core = core or Core(s.workdir, pixinsight=s.pixinsight, workers=s.analysis_workers, backup_dir=s.backup_dir)
@@ -204,11 +203,11 @@ def create(port: int = PORT, settings: Settings | None = None, core: Core | None
     return srv
 
 
-# ------------------------------------------------------------------ Aktionen
+# ------------------------------------------------------------------ actions
 
 def startup_chores() -> None:
-    """Beim Programmstart (wie die alte App): Reste eines Updates aufräumen, den Claude-Eintrag auf die installierte
-    Datei halten und die Update-Prüfung im Hintergrund anstoßen."""
+    """At program start: clean up the remains of an update, keep the Claude entry pointing to the installed file and
+    start the update check in the background."""
     from .. import updater
     try:
         updater.cleanup_after_update()
@@ -231,8 +230,8 @@ def startup_chores() -> None:
 
 
 def save_settings(srv: WebServer, data: dict) -> dict:
-    """Einstellungen prüfen (gleiche Regeln wie die alte App) und speichern; PixInsight-Pfad und Anzahl der
-    Analysen gelten sofort, ein neues Arbeitsverzeichnis erst nach einem Neustart."""
+    """Check and store settings; the PixInsight path and the number of measurements apply at once, a new working
+    directory only after a restart."""
     from .desktop import _setting_value, _site_value
     with SETTINGS_LOCK:
         s = Settings.load()
@@ -266,7 +265,7 @@ def save_settings(srv: WebServer, data: dict) -> dict:
 
 
 def lan_info(srv: WebServer, fresh: bool = False) -> dict:
-    """Heimnetz-Zugang für die Einstellungen: an/aus, Adressen, QR-Code zum Koppeln."""
+    """Home-network access for the settings: on/off, addresses, QR code for pairing."""
     from . import lan
     s = Settings.load()
     running = srv.lan_server is not None
@@ -278,7 +277,7 @@ def lan_info(srv: WebServer, fresh: bool = False) -> dict:
     from .. import updater
     fw = None
     if running:
-        hit = getattr(srv, "_fw_cache", None)           # PowerShell braucht Sekunden – 30 s merken
+        hit = getattr(srv, "_fw_cache", None)           # PowerShell takes seconds – remember for 30 s
         if hit and time.time() - hit[0] < 30 and not fresh:
             fw = hit[1]
         else:
@@ -328,7 +327,7 @@ def set_lan(srv: WebServer, enabled: bool) -> dict:
 
 
 def new_lan_key(srv: WebServer) -> dict:
-    """Neuen Schlüssel erzeugen: alle gekoppelten Handys sind abgemeldet und müssen den QR-Code neu scannen."""
+    """Create a new key: all paired phones are signed out and have to scan the QR code again."""
     from . import lan
     with SETTINGS_LOCK:
         s = Settings.load()
@@ -340,8 +339,8 @@ def new_lan_key(srv: WebServer) -> dict:
 
 
 def _switch_workdir(srv: WebServer, s: Settings) -> bool:
-    """Neues Arbeitsverzeichnis sofort übernehmen – nur solange das alte leer ist (Ersteinrichtung) und nichts
-    läuft; sonst gilt es erst nach einem Neustart. Offene Live-Verbindungen enden und bekommen ``reset``."""
+    """Take over a new working directory at once – only while the old one is empty (first-run setup) and nothing
+    runs; otherwise it applies only after a restart. Open live connections end and receive ``reset``."""
     old = srv.core
     if old.tasks.active() or old.db.value("SELECT COUNT(*) FROM projects"):
         return False
@@ -354,23 +353,23 @@ def _switch_workdir(srv: WebServer, s: Settings) -> bool:
 
 
 def restore_backup(srv: WebServer, name: str) -> dict:
-    """Sicherung zurückspielen (``core.restore``): danach arbeitet der Server mit einer frischen ``Core``;
-    offene Live-Verbindungen enden und die Oberfläche lädt neu (``reset``)."""
+    """Restore a backup (``core.restore``): afterwards the server works with a fresh ``Core``; open live
+    connections end and the user interface reloads (``reset``)."""
     from .. import core as core_mod
     if not isinstance(name, str) or not name:
         raise ValueError(tr("Please choose a backup."))
     with srv.swap_lock:
         old = srv.core
-        old.find_backup(name)                     # unbekannt → 400, bevor irgendetwas angehalten wird
+        old.find_backup(name)                     # unknown → 400 before anything is stopped
         interval = srv.watcher.interval if srv.watcher is not None else None
-        if srv.watcher is not None:               # Watcher anhalten: er darf die Datenbank nicht öffnen
+        if srv.watcher is not None:               # stop the watcher: it must not open the database
             srv.watcher.stop()
             srv.watcher = None
-        srv.restoring = True                      # andere Anfragen bekommen kurz 503 (Oberfläche versucht erneut)
+        srv.restoring = True                      # other requests briefly get 503 (the user interface retries)
         try:
             new = core_mod.restore(old, name)
             srv.core = new
-        except core_mod.RestoreError as e:        # Zurückspielen gescheitert: mit dem bisherigen Stand weiter
+        except core_mod.RestoreError as e:        # restoring failed: continue with the previous state
             srv.core = e.core
             raise ValueError(str(e)) from None
         finally:
@@ -382,15 +381,15 @@ def restore_backup(srv: WebServer, name: str) -> dict:
 
 
 def bootstrap(srv: WebServer) -> dict:
-    """Alles für den ersten Bildschirm in einer Antwort; danach hält ``/api/events`` den Stand aktuell."""
+    """Everything for the first screen in one answer; afterwards ``/api/events`` keeps the state current."""
     from .. import install
     s = Settings.load()
     core = srv.core
     try:
         inst = install.status()
-    except Exception:  # noqa: BLE001 – Installationsstatus ist nur Zusatzinfo
+    except Exception:  # noqa: BLE001 – the installation state is only extra info
         inst = {}
-    return dict(version=__version__, settings=public_settings(s), settings_problems=list(settings_mod.LOAD_PROBLEMS),
+    return dict(version=__version__, settings=public_settings(s), settings_problems=settings_mod.load_problems(),
                 pixinsight_ok=bool(core.pixinsight) and os.path.isfile(core.pixinsight),
                 workdir=core.ws.root, first_run=not os.path.exists(Settings.path()), install=inst,
                 tasks=core.tasks.snapshot(), projects=core.projects())
@@ -408,15 +407,15 @@ def dialogs_web():
 
 
 def quit_server(srv: WebServer) -> dict:
-    """Programm beenden: laufende Aufträge abbrechen, Server stoppen (``main`` räumt danach auf)."""
+    """Quit the program: cancel running tasks, stop the server (``main`` cleans up afterwards)."""
     for t in srv.core.tasks.active():
         srv.core.tasks.cancel(t.id)
     logbook.event("app_quit", ui="web")
 
     def bye():
-        time.sleep(0.3)                       # die Antwort soll noch ankommen
+        time.sleep(0.3)                       # the answer should still arrive
         srv.stop()
-        from .desktop import STATE             # im Programmfenster: Fenster schließen
+        from .desktop import STATE             # in the program window: close the window
         w = STATE.get("window")
         if w is not None:
             try:
@@ -427,7 +426,7 @@ def quit_server(srv: WebServer) -> dict:
     return {"ok": True}
 
 
-# ------------------------------------------------------------------ Eingaben
+# ------------------------------------------------------------------ input
 
 def _int(q: dict, key: str, default: int | None) -> int | None:
     raw = (q.get(key) or [""])[0].strip()
@@ -493,14 +492,14 @@ class Handler(BaseHTTPRequestHandler):
     server: WebServer
     server_version = "b2stacker/" + __version__
 
-    def log_message(self, fmt, *args):  # leise
+    def log_message(self, fmt, *args):  # quiet
         pass
 
     @property
     def core(self) -> Core:
         return self.server.core
 
-    # ---------------------------------------------------------------- Antworten
+    # ---------------------------------------------------------------- answers
     def _send(self, code: int, body: bytes, ctype: str, cache: str = "no-store", headers: dict | None = None):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
@@ -520,7 +519,7 @@ class Handler(BaseHTTPRequestHandler):
         self._json({"error": msg}, code)
 
     def _image(self, path: str, version: str, immutable: bool):
-        """JPEG mit ETag; mit passender ``?v=`` in der URL darf der Browser es dauerhaft behalten."""
+        """JPEG with ETag; with a matching ``?v=`` in the URL the browser may keep it permanently."""
         etag = '"%s"' % hashlib.sha1(version.encode("utf-8")).hexdigest()[:20]
         cache = "private, max-age=31536000, immutable" if immutable else "no-cache"
         if self.headers.get("If-None-Match") == etag:
@@ -580,14 +579,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(400, str(e))
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             return None
-        except Exception as e:  # noqa: BLE001 – Klartext an die Oberfläche, Einzelheiten ins Protokoll
+        except Exception as e:  # noqa: BLE001 – plain text to the user interface, details into the log
             logbook.error("HTTP %s %s" % (self.command, self.path), kind_detail="http_error")
             return self._error(500, tr("Internal error (%s: %s) – details in the log.") % (type(e).__name__, e))
 
     # ---------------------------------------------------------------- GET
     @property
     def remote(self) -> bool:
-        """Anfrage kommt über den Heimnetz-Zugang (Handy)?"""
+        """Does the request come through the home-network access (phone)?"""
         return bool(getattr(self.server, "lan", False))
 
     def _remote_ok(self) -> bool:
@@ -611,8 +610,8 @@ class Handler(BaseHTTPRequestHandler):
             logbook.event("lan_pair_refused", client=self.client_address[0])
             return self._remote_denied()
         logbook.event("lan_paired", client=self.client_address[0], agent=(self.headers.get("User-Agent") or "")[:120])
-        # Keine 302-Weiterleitung: Kam der Aufruf von außen (Kamera-App), gilt die ganze Weiterleitungskette als
-        # seitenübergreifend. Diese Seite setzt das Cookie und öffnet die App dann selbst (gleiche Seite).
+        # No 302 redirect: if the call came from outside (camera app), the whole redirect chain counts as
+        # cross-site. This page sets the cookie and then opens the app itself (same site).
         body = ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
                 "<meta http-equiv=refresh content='1;url=/'>"
                 "<body style='background:#0b0b0c;color:#fff;font:17px system-ui;padding:24px'>"
@@ -628,7 +627,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.remote:
             if parts == ["pair"]:
                 return self._pair(q)
-            if parts == ["test"]:                    # Verbindungstest: ohne Koppeln, verrät nichts
+            if parts == ["test"]:                    # connection test: without pairing, reveals nothing
                 logbook.event("lan_test", client=self.client_address[0])
                 body = ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
                         "<body style='background:#0b0b0c;color:#fff;font:17px system-ui;padding:24px'>"
@@ -641,7 +640,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._remote_denied()
         elif not self._host_ok():
             return self._error(403, tr("Access only from this computer."))
-        if parts == ["mcp"]:                      # MCP über HTTP: nur POST
+        if parts == ["mcp"]:                      # MCP over HTTP: POST only
             return self._send(405, b"", "text/plain", headers={"Allow": "POST"})
         if parts == ["api", "events"]:
             return self._events(q)
@@ -664,7 +663,7 @@ class Handler(BaseHTTPRequestHandler):
         if api == ["update"]:
             from .. import updater
             return self._json(updater.status())
-        if api == ["ping"]:                       # appclient.find (MCP über stdio, CLI) erkennt die neue App
+        if api == ["ping"]:                       # appclient.find (MCP over stdio, CLI) recognises the app
             return self._json({"app": "b2stacker", "ui": "neu", "version": __version__})
         if api == ["projects"]:
             return self._json(c.projects())
@@ -680,7 +679,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(c.timeline(project, limit=_int(q, "limit", 100)))
         if api == ["backups"]:
             return self._json(c.backups())
-        if api == ["claude"]:                                    # Verbindung zur Claude-Desktop-App (MCP)
+        if api == ["claude"]:                                    # connection to the Claude desktop app (MCP)
             from .. import claude_link
             return self._json(claude_link.status())
         if api == ["checklist"]:
@@ -725,7 +724,7 @@ class Handler(BaseHTTPRequestHandler):
             if rest == ["frames"]:
                 fr = c.frames(pid, type_=_str(q, "type", "light"), status=_str(q, "status"),
                               offset=_int(q, "offset", 0), limit=_int(q, "limit", 200))
-                for f in fr["frames"]:                    # dauerhaft cachebare Bild-Adresse für die Kacheln
+                for f in fr["frames"]:                    # permanently cacheable image address for the tiles
                     f["thumb_url"] = ("/api/thumb/%d?v=%s" % (f["id"], media.thumb_version(f["thumb"]))
                                       if f.get("thumb") else None)
                 return self._json(fr)
@@ -755,7 +754,7 @@ class Handler(BaseHTTPRequestHandler):
 
     @staticmethod
     def _file(fn, *args):
-        """Bild-Datei aus Core holen; fehlt sie, gibt es 404 mit Klartext."""
+        """Get an image file from Core; if it is missing, 404 with plain text."""
         try:
             return fn(*args)
         except FileNotFoundError as e:
@@ -764,7 +763,7 @@ class Handler(BaseHTTPRequestHandler):
             raise media.MediaError(tr("Preview not possible: %s") % e, 422) from None
 
     def _project(self, key: str) -> int:
-        """Projekt per ID oder Name; unbekannt → 404 (statt 400 aus ``Core``)."""
+        """Project by ID or name; unknown → 404 (instead of 400 from ``Core``)."""
         try:
             return library.find_project(self.core.db, key)
         except library.LibraryError as e:
@@ -860,7 +859,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 path = (dialogs().pick_folder(_text(b, "initial")) if api == ["pick-folder"] else
                         dialogs().pick_file(_text(b, "initial"), _text(b, "kind")))
-            except RuntimeError as e:                 # kein Dialog verfügbar → Klartext, Pfad eintippen
+            except RuntimeError as e:                 # no dialog available → plain text, type the path
                 raise ValueError(str(e)) from None
             return self._json({"path": path})
         if api == ["reveal"]:
@@ -971,7 +970,7 @@ class Handler(BaseHTTPRequestHandler):
         raise NotFound(tr("not found"))
 
     def _mcp_post(self):
-        """MCP über HTTP: Origin und Schlüssel prüfen, JSON-RPC verarbeiten (wie die alte App)."""
+        """MCP over HTTP: check origin and key, process JSON-RPC."""
         from .. import mcp_http
         try:
             if not mcp_http.origin_ok(self.headers):
@@ -993,7 +992,7 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---------------------------------------------------------------- Server-Sent Events
     def _client_gone(self) -> bool:
-        """Hat der Browser die Verbindung geschlossen? (lesbarer Socket ohne Daten = EOF)"""
+        """Has the browser closed the connection? (readable socket without data = EOF)"""
         try:
             r, _, _ = select.select([self.connection], [], [], 0)
             if not r:
@@ -1003,8 +1002,8 @@ class Handler(BaseHTTPRequestHandler):
             return True
 
     def _events(self, q: dict):
-        """Live-Ereignisse aus ``core.tasks.hub``. Wiederaufnahme über ``Last-Event-ID`` oder ``?last=``;
-        ist die Lücke nicht mehr vollständig im Puffer, kommt ``reset`` (Client lädt ``/api/bootstrap`` neu)."""
+        """Live events from ``core.tasks.hub``. Resume via ``Last-Event-ID`` or ``?last=``; if the gap is no longer
+        completely in the buffer, ``reset`` follows (the client reloads ``/api/bootstrap``)."""
         hub = self.core.tasks.hub
         srv = self.server
         raw = (self.headers.get("Last-Event-ID") or _str(q, "last") or "").strip()
@@ -1016,7 +1015,7 @@ class Handler(BaseHTTPRequestHandler):
                 last = int(raw)
             except ValueError:
                 last, reset = hub.last_id, True
-            if last > hub.last_id or last < 0:         # Nummer aus einem früheren Programmlauf
+            if last > hub.last_id or last < 0:         # number from an earlier program run
                 last, reset = hub.last_id, True
         try:
             self.send_response(200)
@@ -1028,7 +1027,7 @@ class Handler(BaseHTTPRequestHandler):
             if reset:
                 self.wfile.write(sse_format(last, "reset", json.dumps({"last_event": last})))
             next_beat = time.monotonic() + srv.heartbeat_s
-            while not srv.stopping.is_set() and self.core.tasks.hub is hub:   # neues Arbeitsverzeichnis → neu verbinden
+            while not srv.stopping.is_set() and self.core.tasks.hub is hub:   # new working directory → reconnect
                 items, complete = hub.wait(last, srv.poll_s)
                 if not complete:
                     last = hub.last_id
@@ -1053,7 +1052,7 @@ class Handler(BaseHTTPRequestHandler):
 # ------------------------------------------------------------------ Start
 
 def already_running(port: int) -> str | None:
-    """Läuft der neue Server schon auf diesem Port? Dann nur den Browser öffnen."""
+    """Is the server already running on this port? Then only open the browser."""
     import urllib.request
     url = "http://127.0.0.1:%d/" % port
     try:

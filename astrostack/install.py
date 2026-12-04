@@ -1,14 +1,14 @@
-"""Fester Installationsort für b2stacker unter Windows (ohne Admin-Rechte).
+"""Fixed installation place for b2stacker on Windows (without administrator rights).
 
-Bisher lief b2stacker direkt aus dem Download-Ordner (``b2stacker (13).exe``). Folgen: jede neue Version war eine
-neue Datei, der Eintrag in der Claude-App zeigte auf eine alte Kopie, und Updates tauschten eine Datei, die man
-nicht wiederfand. Jetzt:
+b2stacker used to run straight from the download folder (``b2stacker (13).exe``). Consequences: every new version
+was a new file, the entry in the Claude app pointed to an old copy, and updates replaced a file nobody could find.
+Now:
 
-- Ort: ``%LOCALAPPDATA%\\b2stacker\\b2stacker.exe`` (immer derselbe Name).
-- Startet b2stacker von woanders, bietet es „Installieren“ an: kopiert sich dorthin, legt eine
-  Startmenü-Verknüpfung an, biegt einen vorhandenen Claude-Eintrag auf die installierte Datei um und startet von
-  dort neu. Die Download-Datei kann danach gelöscht werden.
-- Der Updater tauscht immer genau diese eine Datei.
+- Place: ``%LOCALAPPDATA%\\b2stacker\\b2stacker.exe`` (always the same name).
+- If b2stacker starts from elsewhere, it offers “Install”: it copies itself there, creates a Start menu
+  shortcut, points an existing Claude entry to the installed file and restarts from there. The downloaded file
+  can be deleted afterwards.
+- The updater always replaces exactly this one file.
 """
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ def status() -> dict:
 
 
 def _shortcut(target: str) -> bool:
-    """Startmenü-Verknüpfung über die Windows-Shell (PowerShell, ohne Zusatzpakete)."""
+    """Start menu shortcut through the Windows shell (PowerShell, without extra packages)."""
     lnk = shortcut_path()
     os.makedirs(os.path.dirname(lnk), exist_ok=True)
     ps = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut('%s');$s.TargetPath='%s';"
@@ -67,9 +67,9 @@ def _shortcut(target: str) -> bool:
 
 
 def install(src: str | None = None, start=None, quit_fn=None) -> dict:
-    """b2stacker an den festen Ort kopieren, Verknüpfung anlegen, Claude-Eintrag umbiegen, von dort starten.
+    """Copy b2stacker to the fixed place, create the shortcut, point the Claude entry to it, start from there.
 
-    ``start(path)`` startet die installierte exe (Standard: losgelöst), ``quit_fn()`` beendet diese Instanz."""
+    ``start(path)`` starts the installed exe (default: detached), ``quit_fn()`` ends this instance."""
     src = src or current_exe()
     if not src:
         raise RuntimeError(tr("Started from source code – installing is only for the exe."))
@@ -89,9 +89,9 @@ def install(src: str | None = None, start=None, quit_fn=None) -> dict:
     try:
         from . import claude_link
         st = claude_link.status()
-        if st.get("installed"):                       # vorhandenen Eintrag auf die installierte Datei umbiegen
+        if st.get("installed"):                       # point an existing entry to the installed file
             claude = claude_link.install(command=dst)
-    except Exception as e:  # noqa: BLE001 – Installation gilt trotzdem
+    except Exception as e:  # noqa: BLE001 – the installation counts anyway
         claude = dict(error=str(e))
     from . import logbook
     logbook.event("installed", source=src, target=dst, shortcut=shortcut, claude=bool(claude and not claude.get("error")))
