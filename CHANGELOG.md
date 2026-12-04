@@ -8,9 +8,11 @@ b2stacker before version 1.0; the entries below keep the old name.
 - **Image type per source folder:** when adding a folder (and in the new project dialog) choose "Detect
   automatically" or a fixed type such as "Only flats". Useful for captures whose header has no image type. It can be
   changed later per folder under Source folders; the images are then read again.
-- **Progress window redesigned:** at the top elapsed and remaining time, number of lights and flats, resulting
-  exposure and nights – check them and cancel early if something is wrong. The window opens from the progress line
-  below the project name and from the running stack in the task list at the top right.
+- **Progress window redesigned, calm and in one column:** a progress ring with the run's title, one line with lights,
+  flats, exposure and nights (check them and cancel early if something is wrong), remaining and elapsed time, and the
+  phases as a timeline – done, now (with what it does), next. WBPP steps and the live log are under "Details";
+  "Cancel stacking" sits at the bottom, away from the close button. Also fits the phone. The window opens from the
+  progress line below the project name and from the running stack in the task list at the top right.
 - **Gallery:** a click on a stack opens the large view with quality and note; the menu is on the right click. Other
   images also have a right-click menu.
 - **Comparison:** both images in full resolution, and B is matched to A's brightness by the nebula's structure instead

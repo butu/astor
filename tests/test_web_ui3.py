@@ -394,6 +394,10 @@ def test_stacking_flow_shows_phases_steps_and_live_log(page, app, tmp_path):
         expect(box.locator(".fstep.done")).to_contain_text("Kalibrier-Master")
         expect(box.locator(".fstep.now")).to_contain_text("Lights kalibrieren")
         expect(box.locator(".fstep.next").first).to_be_visible()
+        expect(box.locator("[data-cancel-stack]")).to_have_text("Stacken abbrechen")
+        expect(box.locator("#flowMore")).to_have_count(0)              # details stay folded for new users
+        box.locator("#flowMoreBtn").click()
+        expect(box.locator("#flowMore")).to_contain_text("Integration [Flat frames]")
         box.locator("#flowLog summary").click()
         expect(page.locator("#flowPre")).to_contain_text("ImageCalibration: 3 von 51", timeout=10000)
         shot(page, "stack-flow")

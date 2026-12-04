@@ -479,36 +479,27 @@ dialog .ft{padding:4px 20px 20px;display:flex;justify-content:flex-end;gap:8px;f
 dialog input[type=text],dialog input[type=number],dialog input[type=password],dialog textarea,dialog select{background:var(--bg);box-shadow:inset 0 0 0 1px var(--ring);height:38px;border-radius:8px;padding:0 12px;font-size:14.5px}
 dialog textarea{height:auto;padding:10px 12px;font-size:14px}
 dialog input:focus,dialog textarea:focus,dialog select:focus{box-shadow:inset 0 0 0 1px rgba(255,255,255,.6)}
-/* stacking progress window: ring + title, three key figures, phase timeline | what is being stacked, details */
-#stackBox{overflow:hidden}
-.sxhd{display:flex;align-items:center;gap:16px;padding:18px 18px 14px;
-  background:radial-gradient(120% 140% at 0% 0%,rgba(53,132,228,.16),transparent 60%)}
-.sxring{position:relative;width:76px;height:76px;flex:none}
+/* stacking progress window, kept calm for new users: ring + title with two plain lines, the phases, one "details" */
+#flowDlg{overflow:hidden;outline:none}#stackBox{max-height:88vh;overflow:auto;container-type:inline-size}
+.sxhd{display:flex;align-items:center;gap:18px;padding:20px 20px 16px}
+.sxring{position:relative;width:72px;height:72px;flex:none}
 .sxring>svg{width:100%;height:100%;transform:rotate(-90deg)}
 .sxring circle{fill:none;stroke-width:6}.sxring .tr{stroke:rgba(255,255,255,.08)}
 .sxring .pr{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset .6s ease}
 .sxring.indet>svg{animation:spin 1.4s linear infinite}
-.sxring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;font-variant-numeric:tabular-nums}
+.sxring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:17px;font-variant-numeric:tabular-nums}
 .sxring b small{font-size:11px;opacity:.6;margin-left:1px}.sxring b svg{width:22px;height:22px;opacity:.7}
-.sxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
-.sxt .sxti{font-size:19px;font-weight:700;line-height:1.25}
-.sxt .sxop{font-size:13px;color:var(--info-2);display:flex;align-items:center;gap:6px;min-width:0}
-.sxkpi{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--div);border-bottom:1px solid var(--div)}
-.sxkpi>div{padding:10px 18px;display:flex;flex-direction:column;gap:1px;min-width:0}
-.sxkpi>div+div{border-left:1px solid var(--div)}
-.sxkpi span{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;opacity:.55}
-.sxkpi b{font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sxgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0}
-.sxgrid>*{padding:14px 18px}.sxgrid>aside{border-left:1px solid var(--div);background:rgba(255,255,255,.02)}
-@media (max-width:720px){.sxgrid{grid-template-columns:1fr}.sxgrid>aside{border-left:0;border-top:1px solid var(--div)}}
-.sxh{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;opacity:.55;margin:0 0 8px}
-.sxwhat{display:flex;flex-direction:column}
-.sxrow{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:7px 0;border-bottom:1px solid var(--div)}
-.sxrow:last-of-type{border-bottom:0}.sxrow span{opacity:.7;font-size:13.5px}
-.sxrow b{font-size:15.5px;text-align:right;font-variant-numeric:tabular-nums}.sxrow b small{display:block;font-size:11.5px;font-weight:400;opacity:.6}
-.fnote{margin-top:10px;padding:9px 11px;border-radius:8px;background:var(--warn-bg);font-size:12.5px;line-height:1.4;display:flex;gap:8px;text-wrap:pretty}
-.fnote svg{color:var(--warn);margin-top:1px}
+.sxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.sxt .sxti{font-size:19px;font-weight:700;line-height:1.25}.sxt .sxti small{font-size:13px;font-weight:400;opacity:.55;margin-left:6px}
+.sxt .sxln{font-size:13.5px;opacity:.7}.sxln>span,.sxtime>span{white-space:nowrap}.sxt .sxtime{font-size:13.5px;color:var(--info-2)}
+#flowX{align-self:flex-start;margin:-8px -8px 0 0}
+.sxbody{padding:4px 20px 8px}
+.sxft{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--div);padding:12px 20px 12px 8px}
+.sxdet{color:rgba(255,255,255,.75)}.sxdet svg{transform:rotate(-90deg);transition:transform .15s}.sxdet.on svg{transform:none}
+.sxcan{margin-left:auto;color:rgba(255,255,255,.85)}.sxcan:hover{background:var(--err-bg);color:var(--err);box-shadow:inset 0 0 0 1px rgba(255,147,140,.35)}
 .btn.danger-ghost{color:var(--err)}
+@container (max-width:440px){.sxhd{gap:14px;padding:16px 14px 12px}.sxring{width:56px;height:56px}.sxring b{font-size:14.5px}
+  .sxt .sxti{font-size:17px}.sxbody{padding:4px 14px 6px}.sxft{padding:10px 14px 10px 2px}.fmore{padding:10px 14px}}
 .fsteps{display:flex;flex-direction:column}
 .fstep{position:relative;display:flex;align-items:flex-start;gap:10px;padding:5px 0 9px;font-size:13.5px}
 .fstep::before{content:"";position:absolute;left:10px;top:27px;bottom:-3px;width:2px;border-radius:1px;background:rgba(255,255,255,.1)}
@@ -520,10 +511,9 @@ dialog input:focus,dialog textarea:focus,dialog select:focus{box-shadow:inset 0 
 .fstep .fb{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding-top:2px}
 .fstep .fl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fstep.now .fl{font-weight:650}
 .fstep .fd{font-size:12px;opacity:.6;text-wrap:pretty}
-.fstep .ft{font-size:12px;opacity:.6;font-variant-numeric:tabular-nums;padding-top:3px;white-space:nowrap}
-.fstep.now .ft{opacity:1;color:var(--info-2)}
-.flow{border-top:1px solid var(--div);padding:6px 18px 12px;display:flex;flex-direction:column}
-.fops{border-top:1px solid var(--div);padding:8px 0}.fops:first-child{border-top:0}
+.fstep .fdur{font-size:12px;opacity:.6;font-variant-numeric:tabular-nums;padding-top:3px;white-space:nowrap}
+.fstep.now .fdur{opacity:1;color:var(--info-2)}
+.fops{padding:8px 0}.fmore{border-top:1px solid var(--div);padding:12px 20px;display:flex;flex-direction:column;gap:4px}.fmh{font-size:12.5px;margin-bottom:2px}.fmore .fops{padding:4px 0 0}
 .fops summary{cursor:pointer;opacity:.75;font-size:13px}.fop{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;padding:3px 0;opacity:.85}
 .fop.failed{color:var(--err)}.fop span:last-child{flex:none;opacity:.65;font-variant-numeric:tabular-nums}
 .rhd,.nrow,.nfh,.vgh,.ovt,.acch{-webkit-user-select:none;user-select:none}
@@ -984,7 +974,7 @@ body.pv .lb .meta,body.pv .gv .meta{font-size:15px;gap:8px 16px;border-color:var
     <div id="impRes"></div></div>
   <div class="ft"><button class="btn" id="impPickF">Choose folders …</button><button class="btn" id="impPickD">Choose files …</button><span class="grow"></span><button class="btn primary" id="impOk">Import</button></div></dialog>
 
-<dialog id="flowDlg" style="width:min(860px,94vw)"><div class="hd"><h2>Progress</h2><button class="btn ghost icon" data-close aria-label="Close"></button></div><div class="bd"><div class="card" id="stackBox"></div></div></dialog>
+<dialog id="flowDlg" style="width:min(560px,94vw)"><div id="stackBox"></div></dialog>
 
 <dialog id="cheatDlg" style="width:min(760px,94vw)"><div class="hd"><h2 id="cheatT">Cheat sheet</h2><button class="btn ghost icon" data-close aria-label="Close"></button></div>
   <div class="bd" id="cheatBody"></div></dialog>
@@ -2826,27 +2816,28 @@ function renderStackBox(){
   const d=st.detail||{},q=st.state==='queued';
   const title=q?(_t("Waiting for PixInsight")+' …'):_t("Stacking")+(d.run?': '+d.run:'');
   const left=q?'':(wbppEta(st)||eta(st.eta_s)||'');
-  const flats=d.flats==null?'…':int(d.flats)+(d.flat_files&&d.flat_files<d.flats?`<small>${_t("as {n} master",{n:int(d.flat_files)})}</small>`:'');
-  const kpi=(l,v,id)=>`<div><span>${l}</span><b${id?` id="${id}"`:''}>${v}</b></div>`;
-  const row=(l,v)=>`<div class="sxrow"><span>${l}</span><b>${v}</b></div>`;
   // ring: share of the WBPP steps done; without a step count it turns (indeterminate)
   const p=st.total&&!q?Math.max(0,Math.min(100,100*st.done/st.total)):0,C=2*Math.PI*34;
   const ring=`<div class="sxring${st.total&&!q?'':' indet'}"><svg viewBox="0 0 76 76"><circle class="tr" cx="38" cy="38" r="34"/>
     <circle class="pr" cx="38" cy="38" r="34" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C*(1-(st.total&&!q?p/100:.25))).toFixed(1)}"/></svg>
     <b>${st.total&&!q?Math.floor(p)+'<small>%</small>':q?ic('clock'):''}</b></div>`;
-  const what=`<aside class="sxwhat"><div class="sxh">${_t("What is being stacked")}</div>
-      ${row('Lights',d.lights!=null?int(d.lights):'–')}${row('Flats',flats)}${row(_t("Exposure"),d.hours!=null?fmtH(d.hours):'–')}${row(_t("Nights"),d.nights!=null?int(d.nights):'–')}
-      <div class="fnote">${ic('warn','s14')}<span>${_t("Check the numbers: if something does not fit (too few lights, flats missing), cancel now – masters already finished are kept.")}</span></div></aside>`;
-  box.innerHTML=`<div class="sxhd">${ring}<div class="sxt"><span class="sxti">${esc(title)}</span><span class="muted small">${d.runs>1?esc(_t("Run {i} of {n}",{i:d.run_index,n:d.runs}))+' · ':''}${esc(S.P.name)}</span>
-        <span class="sxop">${q?'':ic('spinner','s14 spin')}<span class="ell">${esc(st.message||st.step||st.title)}</span></span></div>
-      <button class="btn danger-ghost" data-cancel-stack="${esc(st.id)}">${ic('close','s14')} ${_t("Cancel")}</button></div>
-    <div class="sxkpi">${kpi(_t("Elapsed"),flowElapsed(st)||'–','flowEl')}${kpi(_t("Remaining"),esc(left||'–'))}${kpi(_t("Steps"),st.total&&!q?int(st.done)+' / '+int(st.total):'–')}</div>
-    <div class="sxgrid"><div><div class="sxh">${_t("Phases")}</div>${st.state==='running'?flowSteps(st):`<div class="small muted">${_t("Waiting for PixInsight")} …</div>`}</div>${what}</div>
-    ${st.state==='running'?flowHtml(st):''}`;
+  // what is being stacked, in one plain line (a wrong choice is noticed early)
+  const what=[d.lights!=null&&int(d.lights)+' Lights',d.flats!=null&&int(d.flats)+' Flats',d.hours!=null&&fmtH(d.hours),
+    d.nights!=null&&int(d.nights)+' '+_t("Nights")].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join(' · ');
+  const time=q?'':[left&&esc(left),_t("running for")+` <span id="flowEl">${flowElapsed(st)}</span>`].filter(Boolean).map(x=>`<span>${x}</span>`).join(' · ');
+  box.innerHTML=`<div class="sxhd">${ring}<div class="sxt">
+        <span class="sxti">${esc(title)}${d.runs>1?`<small>${esc(_t("Run {i} of {n}",{i:d.run_index,n:d.runs}))}</small>`:''}</span>
+        ${what?`<span class="sxln">${what}</span>`:''}${time?`<span class="sxtime">${time}</span>`:''}</div>
+      <button class="btn ghost icon" id="flowX" aria-label="${_t("Close")}" title="${_t("Closing the window does not stop stacking")}">${ic('close')}</button></div>
+    <div class="sxbody">${st.state==='running'?flowSteps(st):`<div class="small muted">${_t("Waiting for PixInsight")} …</div>`}</div>
+    ${st.state==='running'&&FLOW.more?flowHtml(st):''}
+    <div class="sxft">${st.state==='running'?`<button class="btn ghost sxdet${FLOW.more?' on':''}" id="flowMoreBtn" aria-expanded="${FLOW.more}">${ic('down','s14')} ${_t("Details")}</button>`:''}
+      <button class="btn outline sxcan" data-cancel-stack="${esc(st.id)}">${_t("Cancel stacking")}</button></div>`;
+  $('#flowX').onclick=()=>dlg.close();
   const c=$('#stackBox [data-cancel-stack]');
   c.onclick=async()=>{if(await ask((_t("Cancel stacking")+'?'),(_t("PixInsight will be closed. Masters already finished are kept")+'.'),_t("Cancel"),true))busy(c,async()=>onTask(await api('/api/tasks/'+encodeURIComponent(st.id)+'/cancel',{})));};
   const lg=$('#flowLog');if(lg)lg.ontoggle=()=>{FLOW.open=lg.open;if(lg.open)pollFlowLog(st.id);};
-  const fo=$('#flowOps');if(fo)fo.ontoggle=()=>{FLOW.ops=fo.open;};
+  const mb=$('#flowMoreBtn');if(mb)mb.onclick=()=>{FLOW.more=!FLOW.more;renderStackBox();};
   const pre=$('#flowPre');if(pre)pre.scrollTop=pre.scrollHeight;
   if(FLOW.open)pollFlowLog(st.id);
   clearInterval(FLOW.tick);FLOW.tick=setInterval(()=>{const el=$('#flowEl'),s=stackBlock().st;
@@ -2873,7 +2864,7 @@ function phaseOf(n){n=String(n||'');
   if(/analys|measur|weight|reference|subframe/i.test(n)&&!/LN /.test(n))return 'measure';
   if(/registr|align/i.test(n))return 'register';if(/normaliz|^LN /i.test(n))return 'ln';if(/integrat/i.test(n))return 'integrate';
   return 'measure';}
-const FLOW={open:false,ops:false,timer:0,id:null,lines:null,tick:0};
+const FLOW={open:false,more:false,timer:0,id:null,lines:null,tick:0};
 const tsec=a=>a?Date.parse(a)/1000:0;
 const durS=s=>s<60?Math.max(1,Math.round(s))+' s':s<3600?Math.round(s/60)+' min':Math.floor(s/3600)+' h '+String(Math.round(s%3600/60)).padStart(2,'0')+' min';
 function wbppEta(st){
@@ -2893,14 +2884,13 @@ function flowSteps(st){
     const t=ops.filter(o=>phaseOf(o.n)===p[0]).reduce((a,o)=>a+((o.e?tsec(o.e):now)-tsec(o.s)),0);
     const failed=ops.some(o=>phaseOf(o.n)===p[0]&&o.st==='failed');
     return `<div class="fstep ${failed?'fail':done?'done':now_?'now':'next'}" title="${esc(p[2])}"><span class="fdot">${failed?ic('warn','s14'):done?ic('check','s14'):now_?ic('spinner','s14 spin'):''}</span>
-      <span class="fb"><span class="fl">${esc(p[1])}</span>${now_?`<span class="fd">${esc(p[2])}</span>`:''}</span><span class="ft">${t>0?durS(t):''}</span></div>`;}).join('')}</div>`;
+      <span class="fb"><span class="fl">${esc(p[1])}</span>${now_?`<span class="fd">${esc(p[2])}</span>`:''}</span><span class="fdur">${now_&&t>0?durS(t):''}</span></div>`;}).join('')}</div>`;
 }
 function flowHtml(st){
   const d=st.detail||{},ops=d.ops||[],now=Date.now()/1000;
-  const list=ops.slice(-8).map(o=>`<div class="fop ${o.st||'run'}"><span class="ell">${esc(o.n)}</span><span>${o.e?durS(tsec(o.e)-tsec(o.s)):(_t("running for")+' ')+durS(now-tsec(o.s))}</span></div>`).join('');
-  return `<div class="flow">
-    ${ops.length?`<details class="fops" id="flowOps" ${FLOW.ops?'open':''}><summary class="small">${_t("WBPP steps (")}${ops.length} ${_t("of")} ${int(st.total||0)})</summary>${list}</details>`:''}
-    <details id="flowLog" class="fops" ${FLOW.open?'open':''}><summary class="small">${_t("Live log from PixInsight")}</summary><pre class="flog" id="flowPre">${esc(FLOW.lines?FLOW.lines.join('\n')||(_t("No log yet – PixInsight is starting")+' …'):(_t("loading")+' …'))}</pre></details></div>`;
+  const list=ops.slice(-8).map(o=>`<div class="fop${o.st==='failed'?' failed':''}"><span class="ell">${esc(o.n)}</span><span>${o.e?durS(tsec(o.e)-tsec(o.s)):(_t("running for")+' ')+durS(now-tsec(o.s))}</span></div>`).join('');
+  return `<div class="fmore" id="flowMore"><div class="fopsl"><div class="fmh">${esc(st.message||st.step||st.title)}</div>${ops.length?`<div class="fmh muted">${_t("WBPP steps (")}${ops.length} ${_t("of")} ${int(st.total||0)})</div>${list}`:''}</div>
+    <details id="flowLog" class="fops" ${FLOW.open?'open':''}><summary>${_t("Live log from PixInsight")}</summary><pre class="flog" id="flowPre">${esc(FLOW.lines?FLOW.lines.join('\n')||(_t("No log yet – PixInsight is starting")+' …'):(_t("loading")+' …'))}</pre></details></div>`;
 }
 function pollFlowLog(id){
   if(FLOW.id===id&&FLOW.timer)return;                       // already running
