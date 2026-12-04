@@ -183,8 +183,11 @@ def pick(page, button, value):
 
 
 def menu(page, opener, text):
-    """Open a menu (button or gallery tile) and choose an item."""
-    (page.locator(opener) if isinstance(opener, str) else opener).click()
+    """Open a menu (button, or gallery tile by right click) and choose an item."""
+    if isinstance(opener, str):
+        page.locator(opener).click()
+    else:
+        opener.click(button="right")
     page.locator("#selPop .mi", has_text=text).click()
 
 
@@ -436,7 +439,7 @@ def test_options_persist_and_single_run_stack_shows_progress(page, app):
 
 
 def test_missing_flats_block_until_decided(page, app):
-    """Design v2: missing flats lock the filter (and "Stack all") until flats are chosen or "Without flats" is confirmed."""
+    """Design v2: missing flats lock the filter until flats are chosen or "Without flats" is confirmed."""
     pid = pid_of(app, "vdB 131")
     co = app.core
     flats = [f["id"] for f in co.frames(pid, type_="flat")["frames"]]
@@ -445,8 +448,7 @@ def test_missing_flats_block_until_decided(page, app):
     ha = page.locator(".rstack", has_text="HaO3")
     expect(ha.locator(".nrow")).to_contain_text("Flats fehlen")
     expect(ha.locator("[data-go]")).to_be_disabled()
-    expect(page.locator("#stackGo")).to_be_disabled()
-    expect(page.locator("#startBar")).to_contain_text("lösen, dann geht es los")
+    expect(page.locator("#stackGo")).to_have_count(0)                           # no "Stack all" below the stacks
     ha.locator(".nrow").click()
     ha.locator("[data-noflats]").click()
     expect(ha).to_contain_text("Staub und Vignettierung")
@@ -614,8 +616,8 @@ def test_gallery_stacks_note_cover_and_delete(page, app):
     good = page.locator(".gx2[data-sid='%d']" % b)
     expect(good.locator("img")).to_be_visible()
     expect(good).to_contain_text("14.10.2026 · HaO3")
-    # view: quality and note
-    menu(page, good, "Ansehen")
+    # a click opens the view with quality and note directly
+    good.click()
     expect(page.locator("#gvSide .qv")).to_contain_text("Schärfe (FWHM)")
     page.fill("#gvNote", "Lieblingsversion")
     page.locator("#gvNote").blur()
@@ -668,7 +670,7 @@ def test_compare_overlay_slider_and_values(page, app):
     _wait(lambda: [s for s in app.core.stacks(pid) if s["id"] == a][0]["note"] == "geändert im Vergleich")
     page.keyboard.press("Escape")
     expect(cmp).to_be_hidden()
-    # compare from the large view of a stack
+    # compare from the large view of a stack (via the right-click menu)
     menu(page, page.locator(".gx2[data-sid='%d']" % a), "Ansehen")
     expect(page.locator("#gvSide .pill.info", has_text="Stack")).to_be_visible()
     page.click("#gvCmp")

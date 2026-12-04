@@ -6,10 +6,12 @@ After every successful stack (and once in the background for older stacks) the l
 - A small linear copy (at most ``SMALL_W`` pixels wide, float16, ``.npy``) and a stretched JPEG preview
   under ``system/previews/stacks/``. Both belong to Astor and disappear with the stack.
 
-Comparing two stacks: both small copies are rendered with the same stretch. First B is registered to A
-(phase correlation, shift only – a rotation between the stacks is not compensated yet)
-and linearly matched to A (same background, same signal level), so that differences in noise and
-sharpness become visible and not just different brightness. The images go to ``system/previews/compare/``.
+Comparing two stacks: both light masters are rendered in full resolution (up to ``COMPARE_MAX_W`` pixels wide)
+with the same stretch. B is registered to A (rotation from star pairs, shift by phase correlation – both measured
+on the small copies, applied to the full images) and linearly matched to A: the brightness scale comes from a fit
+of the smoothed images (signal, not noise), so that differences in noise and sharpness become visible and not just
+different brightness – also when one stack shows much more nebula (Ha against RGB). If a master cannot be read,
+the small copies are used. The images go to ``system/previews/compare/``.
 """
 from __future__ import annotations
 
@@ -28,7 +30,8 @@ from .i18n import tr
 QUALITY_VERSION = 1          # increase when the measurement changes → older stacks are measured again
 SMALL_W = 1200               # width of the linear copy (comparison, preview)
 PREVIEW_W = 1200
-COMPARE_VERSION = 3
+COMPARE_VERSION = 4
+COMPARE_MAX_W = 8000         # comparison in full resolution up to this width (drizzle 2× is halved)
 STACKS_DIR = "stacks"
 COMPARE_DIR = "compare"
 
@@ -125,6 +128,33 @@ def to_jpeg(a: np.ndarray, out: str, quality: int = 86) -> str:
     arr = (np.moveaxis(a, 0, -1) * 255).astype(np.uint8) if a.shape[0] == 3 else (a[0] * 255).astype(np.uint8)
     buf = io.BytesIO()
     Image.fromarray(arr).save(buf, "JPEG", quality=quality)
+    _atomic_write(out, buf.getvalue())
+    return out
+
+
+def _stretched_jpeg(a: np.ndarray, lo: float, b: float, out: str) -> str:
+    """Like ``to_jpeg(apply_stretch(_neutral(a), lo, b))``, but channel by channel straight into 8 bit – a full
+    colour master (6000 × 4000 px) needs a few hundred MB less memory."""
+    from PIL import Image
+
+    from .previews import _atomic_write
+    import io
+    c = a.shape[0]
+    shift = np.zeros(c, np.float32)
+    if c == 3:                                       # as ``_neutral``: roughly balance the colour channels
+        med = np.median(a.reshape(3, -1)[:, ::7], axis=1)
+        shift = (med.mean() - med).astype(np.float32)
+    px = np.empty(a.shape[1:] + ((3,) if c == 3 else ()), np.uint8)
+    for i in range(c):
+        v = apply_stretch(a[i] + shift[i], lo, b)
+        v *= 255
+        if c == 3:
+            px[..., i] = v
+        else:
+            px[...] = v
+        del v
+    buf = io.BytesIO()
+    Image.fromarray(px).save(buf, "JPEG", quality=90)
     _atomic_write(out, buf.getvalue())
     return out
 
@@ -276,17 +306,66 @@ def phase_shift(a: np.ndarray, b: np.ndarray) -> tuple[float, float, float]:
     return float(dy), float(dx), conf
 
 
-def match_linear(b: np.ndarray, a: np.ndarray) -> np.ndarray:
-    """Match B linearly to A: same background (median) and same signal level (99.5 % percentile).
+def linear_fit(b: np.ndarray, a: np.ndarray) -> list[tuple[float, float]]:
+    """Per channel (k, c) so that ``b * k + c`` looks like ``a`` (both registered, the same size, best the small
+    copies). The scale comes from a least-squares fit of the smoothed images without stars and the brightest
+    pixels: smoothing removes the noise (otherwise the fit would shrink B towards its background), stars and
+    clipped cores would pull it. If the fit is not clear (hardly any structure, negative slope), the spread of
+    the smoothed signal decides. The offset puts both backgrounds (medians) on top of each other.
     The noise keeps its proportion – exactly what the comparison should show."""
+    out = []
+    for c in range(b.shape[0]):
+        ca, cb = a[min(c, a.shape[0] - 1)], b[c]
+        ma, mb = float(np.median(ca[::2, ::2])), float(np.median(cb[::2, ::2]))
+        sa, sb = ndi.gaussian_filter(ca, 3.0), ndi.gaussian_filter(cb, 3.0)
+        x, y = sb[::2, ::2].ravel(), sa[::2, ::2].ravel()
+        m = (x < np.percentile(x, 99)) & (y < np.percentile(y, 99)) & (x > np.percentile(x, 1)) & (y > np.percentile(y, 1))
+        k = None
+        if m.sum() > 100:
+            xs, ys = x[m] - x[m].mean(), y[m] - y[m].mean()
+            vx, vy = float((xs * xs).mean()), float((ys * ys).mean())
+            if vx > 1e-14 and vy > 1e-14:
+                r = float((xs * ys).mean()) / math.sqrt(vx * vy)
+                if r > 0.5:
+                    k = float((xs * ys).mean()) / vx
+        if k is None or not (k > 0) or not math.isfinite(k):
+            pa, pb = (float(np.percentile(s[::2, ::2], 99) - np.median(s[::2, ::2])) for s in (sa, sb))
+            k = pa / pb if pb > 1e-9 and pa > 1e-9 else 1.0
+        out.append((k, ma - k * mb))
+    return out
+
+
+def match_linear(b: np.ndarray, a: np.ndarray, fit: list[tuple[float, float]] | None = None) -> np.ndarray:
+    """Match B linearly to A (see ``linear_fit``; ``fit`` from the small copies when B is the full image)."""
+    fit = fit or linear_fit(b, a)
     out = np.empty_like(b)
     for c in range(b.shape[0]):
-        ca = a[min(c, a.shape[0] - 1)]
-        sa, sb = ca[::3, ::3], b[c][::3, ::3]
-        ma, mb = float(np.median(sa)), float(np.median(sb))
-        pa, pb = float(np.percentile(sa, 99.5)), float(np.percentile(sb, 99.5))
-        k = (pa - ma) / (pb - mb) if pb - mb > 1e-9 else 1.0
-        out[c] = (b[c] - mb) * k + ma
+        k, off = fit[c]
+        out[c] = b[c] * k + off
+    return out
+
+
+def _load_full(quality: dict) -> np.ndarray | None:
+    """The light master in full resolution (at most ``COMPARE_MAX_W`` wide) or None (missing, unreadable)."""
+    src = (quality or {}).get("source")
+    if not src or not os.path.isfile(src):
+        return None
+    try:
+        img = stackqa.load_master(src)
+    except Exception:  # noqa: BLE001 – then the small copy is compared
+        return None
+    img = np.nan_to_num(img, nan=0.0, posinf=1.0, neginf=0.0)
+    return shrink(img, COMPARE_MAX_W) if img.shape[2] > COMPARE_MAX_W else img
+
+
+def _to_size(b: np.ndarray, shape: tuple) -> np.ndarray:
+    """B cropped or padded (black) to the size of A (stacks cropped differently)."""
+    if b.shape[1:] == tuple(shape):
+        return b
+    H, W = shape
+    out = np.zeros((b.shape[0], H, W), dtype=b.dtype)
+    h, w = min(H, b.shape[1]), min(W, b.shape[2])
+    out[:, :h, :w] = b[:, :h, :w]
     return out
 
 
@@ -343,40 +422,48 @@ def _render_pair(ws, a: int, b: int, qa: dict, qb: dict) -> dict:
         with open(meta, encoding="utf-8") as fh:
             info = json.load(fh)
     else:
-        A, B = _load_small(ws, qa), _load_small(ws, qb)
+        A, B = _load_full(qa), _load_full(qb)
+        if A is None or B is None:                           # master gone or unreadable: the small copies
+            A, B = _load_small(ws, qa), _load_small(ws, qb)
         if A.shape[0] != B.shape[0]:                         # colour vs. mono: both as luminance
             A, B = A.mean(axis=0, keepdims=True), B.mean(axis=0, keepdims=True)
-        if A.shape[1:] != B.shape[1:]:                       # cropped differently: bring B to A's size
-            H, W = A.shape[1:]
-            Bp = np.zeros_like(A)
-            h, w = min(H, B.shape[1]), min(W, B.shape[2])
-            Bp[:, :h, :w] = B[:, :h, :w]
-            B = Bp
-        angle, rconf = rotation_between(A, B)
+        if A.shape[2] != B.shape[2]:                         # e.g. drizzle 2× against 1×: the larger one is shrunk
+            w = min(A.shape[2], B.shape[2])
+            A, B = (shrink(x, w) if x.shape[2] > w else x for x in (A, B))
+        B = _to_size(B, A.shape[1:])
+        # measuring happens on the small copies, the result is applied to the full images (factor ``f``)
+        sA, sB = shrink(A), shrink(B)
+        angle, rconf = rotation_between(sA, sB)
+        H, W = A.shape[1:]
         if angle is not None:                                # rotated (camera/meridian flip): rotate B back
-            B = np.stack([ndi.rotate(ch, angle, reshape=False, order=1, mode="nearest") for ch in B])
+            for c in range(B.shape[0]):
+                B[c] = ndi.rotate(B[c], angle, reshape=False, order=1, mode="nearest")
             phi = math.radians((angle + 90) % 180 - 90)      # rotated by 180° covers the same area
-            H, W = A.shape[1:]
             my = int(math.ceil(W * abs(math.sin(phi)) / 2 + H * (1 - math.cos(phi)) / 2))
             mx = int(math.ceil(H * abs(math.sin(phi)) / 2 + W * (1 - math.cos(phi)) / 2))
             if H - 2 * my > H // 2 and W - 2 * mx > W // 2:  # only the area covered by both images
                 A, B = A[:, my:H - my, mx:W - mx], B[:, my:H - my, mx:W - mx]
-        dy, dx, conf = phase_shift(A, B)
+            sA, sB = shrink(A), shrink(B)
+        f = A.shape[2] / sA.shape[2]
+        dy, dx, conf = phase_shift(sA, sB)
+        dy, dx = dy * f, dx * f
         ok = conf >= 8 and abs(dy) < A.shape[1] / 3 and abs(dx) < A.shape[2] / 3
         if ok and math.hypot(dy, dx) >= 0.05:
-            B = np.stack([ndi.shift(ch, (dy, dx), order=1, mode="nearest") for ch in B])
+            for c in range(B.shape[0]):
+                B[c] = ndi.shift(B[c], (dy, dx), order=1, mode="nearest")
             # only show the area covered by both images (no border of padded pixels)
             H, W = A.shape[1:]
             y0, y1 = int(math.ceil(max(dy, 0))), H - int(math.ceil(max(-dy, 0)))
             x0, x1 = int(math.ceil(max(dx, 0))), W - int(math.ceil(max(-dx, 0)))
             if y1 - y0 > H // 2 and x1 - x0 > W // 2:
                 A, B = A[:, y0:y1, x0:x1], B[:, y0:y1, x0:x1]
-        B = match_linear(B, A)
-        An, Bn = _neutral(A), _neutral(B)
-        lo, m = stretch_params(An)                           # one stretch for both
+        sA, sB = shrink(A), shrink(B)
+        fit = linear_fit(sB, sA)
+        B = match_linear(B, A, fit)
+        lo, m = stretch_params(_neutral(sA))                 # one stretch for both
         os.makedirs(os.path.dirname(pa), exist_ok=True)
-        to_jpeg(apply_stretch(An, lo, m), pa)
-        to_jpeg(apply_stretch(Bn, lo, m), pb)
+        _stretched_jpeg(A, lo, m, pa)
+        _stretched_jpeg(B, lo, m, pb)
         info = dict(dy=round(dy, 2), dx=round(dx, 2), confidence=round(conf, 1), aligned=bool(ok),
                     rotation=round(-angle, 2) if angle is not None else 0.0,      # B relative to A
                     width=int(A.shape[2]), height=int(A.shape[1]))

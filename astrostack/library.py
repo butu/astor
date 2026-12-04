@@ -26,7 +26,7 @@ def _norm_folder(path: str) -> str:
 
 
 def create_project(db: dbm.Database, ws: Workspace, name: str, description: str = "",
-                   folders: list[str] | None = None) -> int:
+                   folders: list[str] | None = None, folder_types: dict | None = None) -> int:
     name = (name or "").strip()
     if not name:
         raise LibraryError(tr("Please enter a project name."))
@@ -41,27 +41,62 @@ def create_project(db: dbm.Database, ws: Workspace, name: str, description: str 
         pid = int(cur.lastrowid)
         db.execute("INSERT INTO fields (project_id, name, created_at) VALUES (?, 'Hauptfeld', ?)", (pid, now))
         for f in folders or []:
-            _add_folder(db, pid, f)
+            _add_folder(db, pid, f, (folder_types or {}).get(f))
         db.event("project_created", pid, json.dumps({"name": name}))
     os.makedirs(ws.project_dir(folder), exist_ok=True)
     return pid
 
 
-def _add_folder(db: dbm.Database, pid: int, path: str) -> int:
+FRAME_TYPES = ("light", "flat", "dark", "bias")       # fixed image type of a source folder (None = automatic)
+
+
+def check_frame_type(frame_type) -> str | None:
+    if frame_type in (None, "", "auto"):
+        return None
+    if frame_type not in FRAME_TYPES:
+        raise LibraryError(tr("Unknown image type: %s (allowed: auto, %s)") % (frame_type, ", ".join(FRAME_TYPES)))
+    return frame_type
+
+
+def _add_folder(db: dbm.Database, pid: int, path: str, frame_type: str | None = None) -> int:
     path = _norm_folder(path)
-    row = db.one("SELECT id FROM source_folders WHERE project_id = ? AND path = ?", (pid, path))
+    frame_type = check_frame_type(frame_type)
+    row = db.one("SELECT id, frame_type FROM source_folders WHERE project_id = ? AND path = ?", (pid, path))
     if row:
+        if frame_type and frame_type != row["frame_type"]:      # added again with a type: take it over
+            _set_type(db, pid, int(row["id"]), frame_type)
         return int(row[0])
-    cur = db.execute("INSERT INTO source_folders (project_id, path, added_at) VALUES (?, ?, ?)",
-                     (pid, path, dbm.now()))
-    db.event("folder_added", pid, json.dumps({"path": path}))
+    cur = db.execute("INSERT INTO source_folders (project_id, path, added_at, frame_type) VALUES (?, ?, ?, ?)",
+                     (pid, path, dbm.now(), frame_type))
+    db.event("folder_added", pid, json.dumps({"path": path, "frame_type": frame_type}))
     return int(cur.lastrowid)
 
 
-def add_folders(db: dbm.Database, pid: int, paths: list[str]) -> list[int]:
+def add_folders(db: dbm.Database, pid: int, paths: list[str], frame_type: str | None = None) -> list[int]:
     get_project(db, pid)
     with db.transaction():
-        return [_add_folder(db, pid, p) for p in paths]
+        return [_add_folder(db, pid, p, frame_type) for p in paths]
+
+
+def _set_type(db: dbm.Database, pid: int, folder_id: int, frame_type: str | None) -> None:
+    db.execute("UPDATE source_folders SET frame_type = ? WHERE id = ?", (frame_type, folder_id))
+    # read the headers of its images again: a fixed type is applied there, “automatic” detects anew
+    db.execute("UPDATE files SET header_version = NULL WHERE id IN (SELECT file_id FROM project_files "
+               "WHERE project_id = ? AND source_folder_id = ?)", (pid, folder_id))
+    path = db.value("SELECT path FROM source_folders WHERE id = ?", (folder_id,))
+    db.event("folder_type", pid, json.dumps({"path": path, "frame_type": frame_type}))
+
+
+def set_folder_type(db: dbm.Database, pid: int, folder_id: int, frame_type: str | None) -> None:
+    """Image type of a source folder: None = detect from the header, otherwise all images count as this type."""
+    frame_type = check_frame_type(frame_type)
+    row = db.one("SELECT frame_type FROM source_folders WHERE id = ? AND project_id = ?", (folder_id, pid))
+    if not row:
+        raise LibraryError(tr("Folder does not belong to this project."))
+    if row["frame_type"] == frame_type:
+        return
+    with db.transaction():
+        _set_type(db, pid, folder_id, frame_type)
 
 
 def remove_folder(db: dbm.Database, pid: int, folder_id: int) -> None:

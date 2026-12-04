@@ -234,6 +234,12 @@ MIGRATIONS: list[str] = [
     ALTER TABLE assets ADD COLUMN mtime_ns INTEGER;
     CREATE INDEX assets_stack ON assets(stack_id);
     """,
+    # ---------------------------------------------------------------- 3: image type per source folder
+    """
+    -- NULL = detect from the header (light, dark, flat …); otherwise every image in the folder counts as this
+    -- type (e.g. DSLR captures or FITS without IMAGETYP in a folder with only flats)
+    ALTER TABLE source_folders ADD COLUMN frame_type TEXT;
+    """,
 ]
 
 SCHEMA_VERSION = len(MIGRATIONS)

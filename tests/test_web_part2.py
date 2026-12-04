@@ -553,3 +553,29 @@ def test_broken_backup_is_refused_and_old_state_stays(srv2):
     st, body, _ = call(srv, "POST", "api/backups/restore", {"name": name})
     assert st == 400 and "bisherige Stand" in body["error"]
     assert [p["name"] for p in call(srv, "GET", "api/projects")[1]] == ["Bleibt"]
+
+
+def test_linear_fit_matches_brightness_and_ignores_stars():
+    """Feedback 5 Dec 2026: A and B stretched alike – B is scaled to A by its structure, not its brightest pixels."""
+    rng = np.random.default_rng(3)
+    y, x = np.mgrid[0:200, 0:300]
+    neb = np.exp(-((x - 150) ** 2 + (y - 100) ** 2) / (2 * 50.0 ** 2))
+    a = (0.10 + 0.20 * neb + rng.normal(0, 0.002, neb.shape))[None].astype(np.float32)
+    b = (0.02 + 0.05 * neb + rng.normal(0, 0.0005, neb.shape))[None].astype(np.float32)
+    b[0, 20:23, 30:33] = 1.0                                       # a saturated star only in B
+    (k, off), = stackview.linear_fit(b, a)
+    assert 3.6 < k < 4.4 and abs(off - (0.10 - 4 * 0.02)) < 0.02
+    m = stackview.match_linear(b, a)
+    assert abs(float(np.median(m)) - float(np.median(a))) < 0.01
+    flat = np.full((1, 200, 300), 0.3, np.float32) + rng.normal(0, 1e-4, (1, 200, 300)).astype(np.float32)
+    (k, _), = stackview.linear_fit(flat, a)                        # no structure: spread decides, no crash
+    assert k > 0 and np.isfinite(k)
+
+
+def test_job_counts_for_the_progress_window():
+    from astrostack.stacking import job_counts
+    job = {"files": [{"type": "light"}] * 5 + [{"type": "flat"}, {"type": "bias"}],
+           "reusedMasters": {"flat": "x.xisf", "bias": "y.xisf"}}
+    run = {"lights": 9, "flats": [{"file_ids": [1, 2, 3]}, {"file_ids": [3, 4]}]}
+    assert job_counts(job, run) == dict(lights=5, flats=4, flat_files=1, darks=0, bias=1, masters=2)
+    assert job_counts({}, {"lights": 9})["lights"] == 9 and job_counts({}, {})["flats"] == 0

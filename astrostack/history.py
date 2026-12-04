@@ -22,6 +22,10 @@ TYPE_NAMES = {"light": ("Light", "Lights"), "flat": ("Flat", "Flats"), "bias": (
                                                                                             "other files")}
 
 
+# fixed image type of a source folder (``source_folders.frame_type``)
+FOLDER_TYPES = {"light": "only lights", "flat": "only flats", "dark": "only darks", "bias": "only bias"}
+
+
 def hours(h) -> str:
     """Hours as in the user interface: below 10 h with one decimal, otherwise whole (“2.5 h”, “14 h”)."""
     h = float(h or 0)
@@ -156,6 +160,10 @@ def describe(kind: str, evs: list[dict]) -> dict:
                    detail=" · ".join(reversed(paths))[:400], icon="folder-new")
     elif kind == "folder_removed":
         out.update(title=tr("Folder removed"), detail=d.get("path") or "", icon="folder")
+    elif kind == "folder_type":
+        t = d.get("frame_type")
+        out.update(title=tr("Image type of a folder: %s") % (tr(FOLDER_TYPES[t]) if t in FOLDER_TYPES else tr("automatic")),
+                   detail=d.get("path") or "", icon="folder")
     elif kind == "assets_added":
         n = sum(int(e["data"].get("n") or 0) for e in evs)
         watcher = all(e["data"].get("origin") == "watcher" for e in evs)

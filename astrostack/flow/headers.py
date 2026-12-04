@@ -59,10 +59,15 @@ def store_meta(db: dbm.Database, fid: int, meta: fm.FrameMeta, excluded: bool) -
 
 
 def read_headers(db: dbm.Database, pid: int, progress=None, cancel=None, workers: int = 8) -> dict:
+    """Read new and changed files. A source folder with a fixed image type (``source_folders.frame_type``)
+    overrides the type from the header – also for files that were read before (e.g. via another project)."""
     rows = db.query(
-        "SELECT f.id, f.path, f.excluded_dir FROM files f JOIN project_files pf ON pf.file_id = f.id "
+        "SELECT f.id, f.path, f.excluded_dir, s.frame_type AS forced FROM files f "
+        "JOIN project_files pf ON pf.file_id = f.id LEFT JOIN source_folders s ON s.id = pf.source_folder_id "
         "WHERE pf.project_id = ? AND f.missing_since IS NULL "
-        "AND (f.header_version IS NULL OR f.header_version < ?) ORDER BY f.path", (pid, HEADER_VERSION))
+        "AND (f.header_version IS NULL OR f.header_version < ? "
+        "     OR (s.frame_type IS NOT NULL AND f.header_error IS NULL AND COALESCE(f.type, '') != s.frame_type)) "
+        "ORDER BY f.path", (pid, HEADER_VERSION))
     res = dict(read=0, errors=0)
     if not rows:
         return res
@@ -80,6 +85,8 @@ def read_headers(db: dbm.Database, pid: int, progress=None, cancel=None, workers
                                        "WHERE id = ?", (HEADER_VERSION, e or tr("unreadable"), r["id"]))
                             res["errors"] += 1
                         else:
+                            if r["forced"]:
+                                m.type, m.type_reason = r["forced"], "folder"
                             store_meta(db, int(r["id"]), m, bool(r["excluded_dir"]))
                             res["read"] += 1
                 batch = []

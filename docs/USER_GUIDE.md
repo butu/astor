@@ -53,7 +53,10 @@ all nights clear, yellow warning sign = something to check, red sign = flats mis
 or object, sort, group by month. Collapsible sections open with a click anywhere on their header.
 
 **New project** → name, optionally a description, and one or more folders with captures. Lights, flats, bias and darks
-may be mixed in subfolders: Astor detects the type **from the header**, never from the folder name. Folders with
+may be mixed in subfolders: Astor detects the type **from the header**, never from the folder name. If a folder holds
+only one type and its files carry no usable header (e.g. flats without `IMAGETYP`), choose the **image type** next to
+the folder – "Only flats", "Only lights", "Only darks" or "Only bias"; "Detect automatically" is the default. This works
+when adding the folder, in the new project dialog and later per folder under **Source folders**. Folders with
 `_rejected`, `_verworfen` or `_alt` in their name count as sorted out. Folders can be added later (menu **⋮**) or added
 and removed in the overview under **Source folders**; the files themselves stay where they are.
 
@@ -78,7 +81,8 @@ The **overview** shows a **stack card** for each filter: at the top the exposure
 (height = exposure, colour = quality), below it one row per night with exposure, quality (Good/Medium/Weak), moon and
 **status**. The **effective** exposure (weighted by noise – what the night is really worth) appears when you hover
 over it; the hours always count the real exposure time. Clicking a column sorts, clicking the header collapses the
-card. The status tells you what to do:
+card. A **double click** on a header (a filter card, a night, a group in the Frames tab) collapses all of its kind at
+once; another double click opens them all again. The status tells you what to do:
 
 - **Green, Clear:** nothing to do.
 - **Yellow, to check:** flats or single frames are conspicuous. Stacking works anyway.
@@ -95,7 +99,7 @@ Below are three collapsible cards:
   the settings, otherwise from the captures; the object's coordinates from the headers.
 - **Equipment:** measured from the frames – sharpness, tracking, focus, dithering, cooling, dew point, offset,
   exposure, plus tips. Red costs frames, yellow is worth a look, blue is good to know, green is fine.
-- **Source folders:** folders with the number of files, add and remove.
+- **Source folders:** folders with the number of files and their image type, add and remove.
 
 The small round button with the **light bulb** explains everywhere what a value means.
 
@@ -173,10 +177,9 @@ Deleting is the **only** action in which Astor changes your raw data – and onl
 
 ## 6. Stacking
 
-Stacking happens in the **overview**: **"Stack RGB"** stacks only this filter, **"Stack all"** at the very bottom
-stacks all enabled filters one after another. Only with "Stack all" are the further filters registered to the first
-result, so that all line up pixel-exactly. The status line next to it says whether everything is ready or what is
-missing. There is one run per filter (separate for different gain or binning); the pencil next to the name renames it.
+Stacking happens in the **overview**: **"Stack RGB"** stacks this filter. Several filters can be queued one after
+another; they run in turn. (Registering all filters to the first result, so that they line up pixel-exactly, is
+available through the AI tools' `stack` command for all enabled filters.) There is one run per filter (separate for different gain or binning); the pencil next to the name renames it.
 
 - **Flats** are chosen per night (click the night): other flats, a **master from the calibration library** or "No
   flats". If a master from exactly these flats already exists, it is reused. The distance between night and flats is
@@ -185,17 +188,19 @@ missing. There is one run per filter (separate for different gain or binning); t
 - **Options → Adjust …** opens all WBPP settings of the filter. **"Automatic (on)"** follows the recommendation in
   brackets; the light bulb gives the reason. A **fixed value** has a blue border and stays, even if the
   recommendation changes. Also: only the **best X %** of the frames, the **reference frame**, single values of the
-  **star detection**, the space needed and whether the filter is included in "Stack all". "Everything automatic"
+  **star detection**, the space needed and whether the filter is included when all filters are stacked. "Everything automatic"
   resets.
 
 The result goes into the project folder, one folder per stack, e.g. `2026-11-04 Ha 12h30` (master, WBPP log), and into
 the gallery. Master bias, darks and flats are kept and reused the next time (see calibration library). If your folders
 already contain finished `masterLight` files, the gallery offers to import them.
 
-**While stacking**, the gallery shows a tile with progress; clicking it opens the sequence: which phases are done
-(calibration masters, calibrating lights, debayering, measuring, registration, normalization, integration), what is
-running and what is still to come, each with its duration, plus all WBPP steps, a rough remaining time and the
-PixInsight **live log** to expand.
+**While stacking**, the gallery shows a tile with progress. Clicking it – or the progress line below the project
+name, or the running stack in the task list at the top right – opens the progress window. At the top it shows the
+numbers to check early: **elapsed time**, remaining time, **lights**, **flats**, resulting **exposure** and nights. If
+something does not fit, cancel right there; finished calibration masters are kept. Below follow the phases
+(calibration masters, calibrating lights, debayering, measuring, registration, normalization, integration) with their
+durations, all WBPP steps and the PixInsight **live log** to expand.
 
 **Dual- and narrowband filters on a colour camera** (HaO3, SII/OIII, Ha or SII alone): WBPP separates the colour
 channels and stacks each one. Astor then makes the lines from them, like the Ha-OIII extraction in Astro Pixel
@@ -212,9 +217,10 @@ Before starting, Astor checks the free memory (setting "Min. free RAM"). While s
 
 ## 7. Viewing and comparing stacks
 
-Stacks are shown in the **gallery** before the other images. Clicking a stack opens its menu: **Open in PixInsight**,
-**As project picture**, **Open folder**, **View, quality and note** (sharpness, noise, stars, star shape, gradient –
-hovering explains what each value means), **Compare …**, **Cheat sheet** (order of processing in PixInsight, matching
+Stacks are shown in the **gallery** before the other images. Clicking a stack opens the large view with **quality and
+note** (sharpness, noise, stars, star shape, gradient – hovering explains what each value means). A **right click**
+opens its menu: **Open in PixInsight**, **As project picture**, **Open folder**, **View, quality and note**,
+**Compare …**, **Cheat sheet** (order of processing in PixInsight, matching
 RGB or Ha/OIII) and **Delete** (deletes only what Astor created – your own files in the folder stay).
 
 **Import stacks …** (project menu ⋮) brings existing results into the list: the project folder of a 0.10 project
@@ -225,7 +231,8 @@ file, otherwise from the 0.10 file name ("…_4.7h.xisf"); if neither works, ent
 exposure …**.
 
 **Compare:** in a stack's menu, from the large view or in the gallery's ⋮ menu ("Compare newest stack"). Both images
-lie on top of each other with the same stretch; the slider shows A on the left and B on the right. Astor registers
+lie on top of each other in **full resolution** and with the same stretch – B is matched to A's brightness by the
+nebula's structure, so an Ha and an RGB stack look alike; the slider shows A on the left and B on the right. Astor registers
 B to A – even if the camera was rotated. The values with "better/worse" are on the right. The mouse wheel or a double
 click zooms; dragging next to the slider pans the image.
 

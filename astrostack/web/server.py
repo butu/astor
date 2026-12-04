@@ -698,8 +698,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._image(path, version, immutable=_str(q, "v") == version)
         if len(api) == 3 and api[0] == "assets" and api[2] == "info":
             return self._json(c.asset_info(self._fid(api[1])))
-        if len(api) == 3 and api[0] == "assets" and api[2] in ("thumb", "view"):
-            path, version = self._file(c.asset_thumb, self._fid(api[1]), api[2] == "view")
+        if len(api) == 3 and api[0] == "assets" and api[2] in ("thumb", "view", "full"):
+            path, version = self._file(c.asset_thumb, self._fid(api[1]), "full" if api[2] == "full" else api[2] == "view")
             return self._image(path, version, immutable=_str(q, "v") == version)
         if api == ["tasks"]:
             return self._json(c.tasks.snapshot())
@@ -809,8 +809,12 @@ class Handler(BaseHTTPRequestHandler):
             raise NotFound(tr("not found"))
         api = parts[1:]
         if api == ["projects"]:
+            types = b.get("folder_types") or {}
+            if not isinstance(types, dict) or not all(isinstance(k, str) and (v is None or isinstance(v, str))
+                                                      for k, v in types.items()):
+                raise ValueError(tr("%s: path → image type expected") % "folder_types")
             return self._json(c.create_project(_text(b, "name"), _paths(b, "folders", required=False),
-                                               _text(b, "description")))
+                                               _text(b, "description"), types))
         if api == ["settings"]:
             return self._json(save_settings(self.server, b))
         if api == ["backup"]:
@@ -910,7 +914,11 @@ class Handler(BaseHTTPRequestHandler):
                 c.describe(pid, _text(b, "text"))
                 return self._json({"ok": True})
             if rest == ["folders"]:
-                return self._json(c.add_folders(pid, _paths(b, "folders")))
+                return self._json(c.add_folders(pid, _paths(b, "folders"), _text(b, "frame_type") or None))
+            if len(rest) == 3 and rest[0] == "folders" and rest[2] == "type":
+                if not rest[1].isdigit():
+                    raise ValueError(tr("Folder ID must be a number"))
+                return self._json(c.set_folder_type(pid, int(rest[1]), _text(b, "frame_type") or None))
             if len(rest) == 3 and rest[0] == "folders" and rest[2] == "remove":
                 if not rest[1].isdigit():
                     raise ValueError(tr("Folder ID must be a number"))

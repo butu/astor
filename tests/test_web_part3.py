@@ -812,3 +812,53 @@ def test_source_folders_many_at_once_suggestions_and_drop(proj, tmp_path, monkey
     finally:
         _stop(srv)
     assert other
+
+
+def test_folder_image_type_over_http(proj, tmp_path, monkeypatch):
+    """Feedback 5 Dec 2026: image type per source folder – when adding, afterwards per folder, in a new project."""
+    co, pid, data = proj
+    s = _settings(tmp_path, monkeypatch, co.ws.root, co.pixinsight)
+    srv = _serve(co, s)
+    flats = os.path.join(data, "FLAT")
+    try:
+        st, r, _ = call(srv, "POST", "/api/projects", {"name": "Nur Flats", "folders": [flats],
+                                                       "folder_types": {flats: "light"}})
+        assert st == 200
+        assert co.tasks.wait_idle(60)
+        npid = r["id"]
+        f = co.project(npid)["folders"][0]
+        assert f["frame_type"] == "light"
+        st, r, _ = call(srv, "POST", "/api/projects/%d/folders/%d/type" % (npid, f["id"]), {"frame_type": "flat"})
+        assert st == 200 and r["task"]
+        assert co.tasks.wait_idle(60)
+        assert co.project(npid)["folders"][0]["frame_type"] == "flat"
+        st, r, _ = call(srv, "POST", "/api/projects/%d/folders/%d/type" % (npid, f["id"]), {"frame_type": "flats"})
+        assert st == 400
+        st, r, _ = call(srv, "POST", "/api/projects/%d/folders/x/type" % npid, {"frame_type": "flat"})
+        assert st == 400
+        st, r, _ = call(srv, "POST", "/api/projects", {"name": "Kaputt", "folder_types": ["x"]})
+        assert st == 400
+        st, r, _ = call(srv, "POST", "/api/projects/%d/folders" % pid, {"folders": [flats], "frame_type": "dark"})
+        assert st == 200
+        assert co.tasks.wait_idle(60)
+        assert [x["frame_type"] for x in co.project(pid)["folders"] if x["path"] == flats] == ["dark"]
+        ev = [e["title"] for e in co.timeline(npid)]
+        assert any("Bildtyp eines Ordners" in t for t in ev)
+    finally:
+        _stop(srv)
+
+
+def test_asset_full_view_keeps_resolution(c, tmp_path):  # noqa: F811
+    """Comparison of two images: full resolution instead of the 1800 px view."""
+    from PIL import Image
+    co, _data = c
+    pid = co.create_project("Groß", [])["id"]
+    assert co.tasks.wait_idle(30)
+    path = str(tmp_path / "gross.png")
+    Image.new("RGB", (2600, 1300), (90, 120, 200)).save(path)
+    co.add_images(pid, [path])
+    aid = co.gallery(pid)[0]["id"]
+    with Image.open(co.asset_thumb(aid, True)[0]) as im:
+        assert im.width == 1800
+    with Image.open(co.asset_thumb(aid, "full")[0]) as im:
+        assert im.width == 2600

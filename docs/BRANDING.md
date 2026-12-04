@@ -1,6 +1,8 @@
 # Name and logo
 
-Notes from the naming discussion (2026-12-04). The logo is not drawn yet; this is the brief for it.
+Notes from the naming discussion (2026-12-04). The **word mark** exists since 2026-12-05: `docs/logo.svg` (black) and
+`docs/logo-white.svg` ("ASTOR" with "Astrophotography Organizer" below); the app header shows the "ASTOR" part. The
+icon (app icon, favicon) is still open – the brief for it follows.
 
 ## Name
 

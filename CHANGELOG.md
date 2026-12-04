@@ -3,6 +3,27 @@
 Newest version first. The section of the current version also appears in Astor's update dialog. Astor was called
 b2stacker before version 1.0; the entries below keep the old name.
 
+## 1.1.0 – 2026-12-05
+
+- **Image type per source folder:** when adding a folder (and in the new project dialog) choose "Detect
+  automatically" or a fixed type such as "Only flats". Useful for captures whose header has no image type. It can be
+  changed later per folder under Source folders; the images are then read again.
+- **Progress window redesigned:** at the top elapsed and remaining time, number of lights and flats, resulting
+  exposure and nights – check them and cancel early if something is wrong. The window opens from the progress line
+  below the project name and from the running stack in the task list at the top right.
+- **Gallery:** a click on a stack opens the large view with quality and note; the menu is on the right click. Other
+  images also have a right-click menu.
+- **Comparison:** both images in full resolution, and B is matched to A's brightness by the nebula's structure instead
+  of the brightest pixels – Ha against RGB no longer looks weak against strong.
+- **Double click on a header** (filter card, night, Frames group) collapses all of its kind; again opens all.
+- Setting the status of selected frames updates the list at once (before: only after collapsing and opening).
+- The exposure bars on the start page tiles are white.
+- The overview no longer has the status line and "Stack all" below the stacks; each filter is stacked with its own
+  button.
+- Phone: the night table fits the screen, the tabs are more compact, adding folders is hidden (it needs the computer).
+- Auto-crop showed "an" in the English interface; now translated.
+- **New logo:** the word mark "ASTOR" in the header, in the README and as `docs/logo.svg`.
+
 ## 1.0.0 – 2026-12-04
 
 **b2stacker is now Astor – Astrophotography Organizer,** and an open source project.

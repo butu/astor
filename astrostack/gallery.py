@@ -268,16 +268,17 @@ def render(path: str, width: int = THUMB_W) -> bytes:
 
 
 VIEW_W = 1800
+FULL_W = 8000                # comparison: full resolution (larger images are shrunk)
 
 
 def thumb(db: dbm.Database, ws, aid: int, width: int = THUMB_W) -> tuple[str, str]:
-    """Thumbnail (``THUMB_W``) or large view (``VIEW_W``) of a gallery image or stack master from the cache.
-    → (path, version)"""
+    """Thumbnail (``THUMB_W``), large view (``VIEW_W``) or full resolution (``FULL_W``, comparison) of a gallery
+    image or stack master from the cache. → (path, version)"""
     from .previews import _atomic_write
     row = db.one("SELECT id, path, size, mtime_ns, missing_since, owned, stack_id FROM assets WHERE id = ?", (aid,))
     if row is None:
         raise FileNotFoundError(tr("Image not found."))
-    if row["owned"] and row["stack_id"]:                   # stack master: take the stack preview
+    if row["owned"] and row["stack_id"] and width <= VIEW_W:   # stack master: take the stack preview
         from . import stackview
         q = json.loads(db.value("SELECT quality_json FROM stacks WHERE id = ?", (row["stack_id"],)) or "null")
         p = stackview.preview_path(ws, q)

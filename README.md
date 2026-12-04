@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo-white.svg">
+  <img src="docs/logo.svg" alt="Astor – Astrophotography Organizer" width="360">
+</picture>
+
 # Astor – Astrophotography Organizer
 
 Review, rate and stack astrophotography raw data with **PixInsight** – automatically, traceably,

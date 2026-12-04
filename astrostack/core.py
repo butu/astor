@@ -146,16 +146,20 @@ class Core:
                 return "/api/stacks/%d/preview?v=%s" % (r["id"], q["preview"])
         return None
 
-    def create_project(self, name: str, folders: list[str] | None = None, description: str = "") -> dict:
+    def create_project(self, name: str, folders: list[str] | None = None, description: str = "",
+                       folder_types: dict | None = None) -> dict:
+        """``folder_types``: path → image type of the folder (light, flat, dark, bias; missing = automatic)."""
         try:
-            pid = library.create_project(self.db, self.ws, name, description, folders)
+            pid = library.create_project(self.db, self.ws, name, description, folders, folder_types)
         except library.LibraryError as e:
             raise ValueError(str(e)) from None
         self._notify("projects")
         task = self.refresh(pid, reason=tr("Project created"))
         return dict(id=pid, task=task.as_dict())
 
-    def add_folders(self, project, folders: list[str]) -> dict:
+    def add_folders(self, project, folders: list[str], frame_type: str | None = None) -> dict:
+        """Add source folders; ``frame_type`` (light, flat, dark, bias) = all their images count as this type,
+        None = detect from the header."""
         pid = self._pid(project)
         # dropped files (drag & drop) stand for their folder; duplicates are dropped
         seen, clean = set(), []
@@ -167,8 +171,20 @@ class Core:
             if f and k not in seen:
                 seen.add(k)
                 clean.append(f)
-        library.add_folders(self.db, pid, clean)
+        try:
+            library.add_folders(self.db, pid, clean, frame_type)
+        except library.LibraryError as e:
+            raise ValueError(str(e)) from None
         return dict(id=pid, task=self.refresh(pid, reason=tr("Folder added")).as_dict())
+
+    def set_folder_type(self, project, folder_id: int, frame_type: str | None) -> dict:
+        pid = self._pid(project)
+        try:
+            library.set_folder_type(self.db, pid, int(folder_id), frame_type)
+        except library.LibraryError as e:
+            raise ValueError(str(e)) from None
+        self._notify("project", id=pid)
+        return dict(id=pid, task=self.refresh(pid, reason=tr("Image type of a folder changed"), discover=False).as_dict())
 
     def remove_folder(self, project, folder_id: int) -> None:
         pid = self._pid(project)
@@ -238,8 +254,8 @@ class Core:
         pid = self._pid(project)
         p = dict(library.get_project(self.db, pid))
         p["folders"] = [dict(r) for r in self.db.query(
-            "SELECT id, path, online, checked_at, (SELECT COUNT(*) FROM project_files pf WHERE pf.source_folder_id = "
-            "s.id) AS files FROM source_folders s WHERE project_id = ? ORDER BY id", (pid,))]
+            "SELECT id, path, online, checked_at, frame_type, (SELECT COUNT(*) FROM project_files pf WHERE "
+            "pf.source_folder_id = s.id) AS files FROM source_folders s WHERE project_id = ? ORDER BY id", (pid,))]
         p["folder_suggestions"] = self.folder_suggestions(pid)
         counts = dict(self.db.query(
             "SELECT COALESCE(f.type, 'neu'), COUNT(*) FROM files f JOIN project_files pf ON pf.file_id = f.id "
@@ -795,8 +811,10 @@ class Core:
             scale = sorted(vals)[len(vals) // 2] if vals else None
         return gallery.info(self.db, self.ws, int(asset_id), scale)
 
-    def asset_thumb(self, asset_id: int, large: bool = False) -> tuple[str, str]:
-        return gallery.thumb(self.db, self.ws, int(asset_id), gallery.VIEW_W if large else gallery.THUMB_W)
+    def asset_thumb(self, asset_id: int, large: bool | str = False) -> tuple[str, str]:
+        """``large``: False = thumbnail, True = large view, "full" = full resolution (comparison)."""
+        width = gallery.FULL_W if large == "full" else gallery.VIEW_W if large else gallery.THUMB_W
+        return gallery.thumb(self.db, self.ws, int(asset_id), width)
 
     # ------------------------------------------------------------ History
     def timeline(self, project=None, limit: int = 100) -> list[dict]:

@@ -158,7 +158,7 @@ class CoreTools:
         folders = a.get("folders") or []
         if not folders:
             raise ToolError("folders: at least one folder")
-        r = self.c.add_folders(pid, folders)
+        r = self.c.add_folders(pid, folders, a.get("frame_type") or None)
         return dict(id=pid, job=_task(r["task"]))
 
     def analyze(self, a):
@@ -326,8 +326,11 @@ TOOLS = [
     ("create_project", "Create a new project with source folders; reading and measuring start automatically.",
      {"name": {"type": "string"}, "folders": {"type": "array", "items": {"type": "string"}},
       "description": {"type": "string"}}, ["name"], RW),
-    ("add_folders", "Add source folders to a project (new nights, flats); they are read automatically.",
-     {"project": S_PROJECT, "folders": {"type": "array", "items": {"type": "string"}}}, ["project", "folders"], RW),
+    ("add_folders", "Add source folders to a project (new nights, flats); they are read automatically. frame_type "
+     "(optional): all images of these folders count as this type, e.g. flats from a DSLR without FITS header; "
+     "default auto = detect from the header.",
+     {"project": S_PROJECT, "folders": {"type": "array", "items": {"type": "string"}},
+      "frame_type": {"type": "string", "enum": ["auto", "light", "flat", "dark", "bias"]}}, ["project", "folders"], RW),
     ("analyze", "Check a project for new or changed files now (otherwise automatic). Unchanged frames are not read again; decisions stay.", {"project": S_PROJECT}, ["project"], RW),
     ("set_frames", "Use frames (use), leave them out (skip) or leave them to the automatic (auto). IDs, paths or unique file names from frames. The plan is recalculated at once; reversible.",
      {"project": S_PROJECT, "frames": {"type": "array", "items": {"type": ["string", "integer"]}},

@@ -394,3 +394,30 @@ def test_flat_distance_is_quiet_and_manual_choice_is_confirmed(env):
     f2 = next(x for x in next(y for y in p2["runs"] if y["id"] == r["id"])["flats"] if x["night"] == f["night"])
     assert f2["manual"] and f2["verdict"] == "manual" and f2["file_ids"] == opt["ids"]
     assert all(x["level"] == "info" for x in f2["findings"]) and all(h["level"] == "info" for h in f2["hints"])
+
+
+def test_folder_with_fixed_image_type(env):
+    """A source folder can declare its type (e.g. flats of a DSLR without IMAGETYP); “auto” detects anew."""
+    ws, db, data = env
+    lights = os.path.join(data, "vdB 131", "2026-10-12")
+    pid = library.create_project(db, ws, "vdB 131", folders=[lights], folder_types={lights: "flat"})
+    flow.run_project(db, ws, pid, workers=1)
+    assert dict(db.query("SELECT type, COUNT(*) FROM files GROUP BY type")) == {"flat": 3}
+    meta = json.loads(db.value("SELECT meta_json FROM files LIMIT 1"))
+    assert meta["type_reason"] == "folder"
+    fid = db.value("SELECT id FROM source_folders WHERE project_id = ?", (pid,))
+    library.set_folder_type(db, pid, fid, "auto")
+    flow.run_project(db, ws, pid, workers=1)
+    assert dict(db.query("SELECT type, COUNT(*) FROM files GROUP BY type")) == {"light": 3}
+    # adding the folder again with a type takes the type over
+    library.add_folders(db, pid, [lights], "dark")
+    assert db.value("SELECT frame_type FROM source_folders WHERE id = ?", (fid,)) == "dark"
+    flow.run_project(db, ws, pid, workers=1)
+    assert dict(db.query("SELECT type, COUNT(*) FROM files GROUP BY type")) == {"dark": 3}
+    kinds = [r[0] for r in db.query("SELECT kind FROM events WHERE project_id = ? AND kind LIKE 'folder%' "
+                                    "ORDER BY id", (pid,))]
+    assert kinds == ["folder_added", "folder_type", "folder_type"]
+    with pytest.raises(library.LibraryError, match="flat"):
+        library.set_folder_type(db, pid, fid, "flats")
+    with pytest.raises(library.LibraryError):
+        library.set_folder_type(db, pid, fid + 99, "flat")

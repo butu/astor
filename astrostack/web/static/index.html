@@ -109,7 +109,7 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 2px rgba(53,132,228,.6)
 
 /* ---------- header */
 header.hb{flex:none;position:relative;z-index:20;height:48px;display:flex;align-items:center;gap:4px;padding:0 8px;background:var(--bg);box-shadow:0 1px 0 var(--div)}
-.wordmark{padding:0 10px;font-weight:700;font-size:16px;letter-spacing:-.01em;white-space:nowrap}
+.wordmark{display:inline-flex;align-items:center;padding:0 10px;color:#fff}.wordmark svg{display:block;height:14px;width:auto}
 .crumb{display:flex;align-items:center;gap:6px;min-width:0;font-size:14px;opacity:.7}
 .crumb b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hbtn{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:#fff;font-size:14px;cursor:pointer;white-space:nowrap;min-width:0}
@@ -150,6 +150,7 @@ select[data-ui]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:
 .trow .ts{font-size:13px;opacity:.7;grid-column:1/-1}
 .trow .bar6{grid-column:1/-1}
 .trow.fin .tt{font-weight:500;opacity:.8}
+.trow.go{cursor:pointer}.trow.go:hover{background:rgba(255,255,255,.05)}
 .bar6{height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
 .bar6>div{height:100%;background:var(--accent);transition:width .4s}
 .bar6.indet>div{width:30%!important;animation:indet 1.6s infinite ease-in-out}
@@ -180,6 +181,8 @@ h3{margin:0;font-size:16px;font-weight:700}
 .live .lt{min-width:0}
 .live+.live{margin-top:4px}
 #pLive:empty{display:none}
+.live.lnkl{background:none;border:0;padding:4px 8px;margin:-4px -8px;border-radius:8px;font:inherit;color:var(--info-2);cursor:pointer;text-align:left;max-width:100%}
+.live.lnkl:hover{background:var(--info-bg)}.live.lnkl>svg:last-child{opacity:.6;flex:none}
 .live.q{color:rgba(255,255,255,.55)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:80;background:#262626;border-radius:999px;padding:9px 20px;box-shadow:0 2px 10px rgba(0,0,0,.4);
   font-size:14px;max-width:90vw;text-wrap:pretty;text-align:center}
@@ -264,6 +267,8 @@ h3{margin:0;font-size:16px;font-weight:700}
 .srcrow .n{font-size:13px;opacity:.6;white-space:nowrap}
 .srcadd{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--div)}
 .srcadd input{flex:1}
+.srcrow .srct{flex:none;max-width:190px}.srcrow .srct .uisel{min-height:32px;font-size:13px}
+.frow select{max-width:170px}
 
 /* ---------- Frames */
 .fbar{position:sticky;top:-28px;z-index:5;background:var(--bg);padding:10px 0;margin:-10px 0 -8px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;box-shadow:0 1px 0 var(--div)}
@@ -474,15 +479,54 @@ dialog .ft{padding:4px 20px 20px;display:flex;justify-content:flex-end;gap:8px;f
 dialog input[type=text],dialog input[type=number],dialog input[type=password],dialog textarea,dialog select{background:var(--bg);box-shadow:inset 0 0 0 1px var(--ring);height:38px;border-radius:8px;padding:0 12px;font-size:14.5px}
 dialog textarea{height:auto;padding:10px 12px;font-size:14px}
 dialog input:focus,dialog textarea:focus,dialog select:focus{box-shadow:inset 0 0 0 1px rgba(255,255,255,.6)}
-.flow{border-top:1px solid var(--div);padding:12px 16px 14px;display:flex;flex-direction:column;gap:10px}
-.fsteps{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px}
-.fstep{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.04);font-size:13px}
-.fstep .fdot{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;flex:none;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.25)}
-.fstep.done .fdot{background:var(--ok);box-shadow:none;color:#000}.fstep.now{background:var(--info-bg)}.fstep.now .fdot{box-shadow:none;color:var(--info-2)}
-.fstep.fail .fdot{background:var(--err);box-shadow:none;color:#fff}.fstep.next{opacity:.55}
-.fstep .fl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fstep .ft{font-size:11.5px;opacity:.6;font-variant-numeric:tabular-nums}
-.fops summary{cursor:pointer;opacity:.75}.fop{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;padding:3px 0;opacity:.85}
+/* stacking progress window: ring + title, three key figures, phase timeline | what is being stacked, details */
+#stackBox{overflow:hidden}
+.sxhd{display:flex;align-items:center;gap:16px;padding:18px 18px 14px;
+  background:radial-gradient(120% 140% at 0% 0%,rgba(53,132,228,.16),transparent 60%)}
+.sxring{position:relative;width:76px;height:76px;flex:none}
+.sxring>svg{width:100%;height:100%;transform:rotate(-90deg)}
+.sxring circle{fill:none;stroke-width:6}.sxring .tr{stroke:rgba(255,255,255,.08)}
+.sxring .pr{stroke:var(--accent);stroke-linecap:round;transition:stroke-dashoffset .6s ease}
+.sxring.indet>svg{animation:spin 1.4s linear infinite}
+.sxring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;font-variant-numeric:tabular-nums}
+.sxring b small{font-size:11px;opacity:.6;margin-left:1px}.sxring b svg{width:22px;height:22px;opacity:.7}
+.sxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.sxt .sxti{font-size:19px;font-weight:700;line-height:1.25}
+.sxt .sxop{font-size:13px;color:var(--info-2);display:flex;align-items:center;gap:6px;min-width:0}
+.sxkpi{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--div);border-bottom:1px solid var(--div)}
+.sxkpi>div{padding:10px 18px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.sxkpi>div+div{border-left:1px solid var(--div)}
+.sxkpi span{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;opacity:.55}
+.sxkpi b{font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sxgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0}
+.sxgrid>*{padding:14px 18px}.sxgrid>aside{border-left:1px solid var(--div);background:rgba(255,255,255,.02)}
+@media (max-width:720px){.sxgrid{grid-template-columns:1fr}.sxgrid>aside{border-left:0;border-top:1px solid var(--div)}}
+.sxh{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;opacity:.55;margin:0 0 8px}
+.sxwhat{display:flex;flex-direction:column}
+.sxrow{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:7px 0;border-bottom:1px solid var(--div)}
+.sxrow:last-of-type{border-bottom:0}.sxrow span{opacity:.7;font-size:13.5px}
+.sxrow b{font-size:15.5px;text-align:right;font-variant-numeric:tabular-nums}.sxrow b small{display:block;font-size:11.5px;font-weight:400;opacity:.6}
+.fnote{margin-top:10px;padding:9px 11px;border-radius:8px;background:var(--warn-bg);font-size:12.5px;line-height:1.4;display:flex;gap:8px;text-wrap:pretty}
+.fnote svg{color:var(--warn);margin-top:1px}
+.btn.danger-ghost{color:var(--err)}
+.fsteps{display:flex;flex-direction:column}
+.fstep{position:relative;display:flex;align-items:flex-start;gap:10px;padding:5px 0 9px;font-size:13.5px}
+.fstep::before{content:"";position:absolute;left:10px;top:27px;bottom:-3px;width:2px;border-radius:1px;background:rgba(255,255,255,.1)}
+.fstep:last-child::before{display:none}.fstep.done::before{background:rgba(143,240,164,.45)}
+.fstep .fdot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex:none;box-shadow:inset 0 0 0 2px rgba(255,255,255,.18);position:relative;z-index:1}
+.fstep.done .fdot{background:var(--ok);box-shadow:none;color:#000}
+.fstep.now .fdot{background:var(--accent);box-shadow:0 0 0 4px rgba(53,132,228,.25);color:#fff}
+.fstep.fail .fdot{background:var(--err);box-shadow:none;color:#000}.fstep.next{opacity:.5}
+.fstep .fb{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding-top:2px}
+.fstep .fl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fstep.now .fl{font-weight:650}
+.fstep .fd{font-size:12px;opacity:.6;text-wrap:pretty}
+.fstep .ft{font-size:12px;opacity:.6;font-variant-numeric:tabular-nums;padding-top:3px;white-space:nowrap}
+.fstep.now .ft{opacity:1;color:var(--info-2)}
+.flow{border-top:1px solid var(--div);padding:6px 18px 12px;display:flex;flex-direction:column}
+.fops{border-top:1px solid var(--div);padding:8px 0}.fops:first-child{border-top:0}
+.fops summary{cursor:pointer;opacity:.75;font-size:13px}.fop{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;padding:3px 0;opacity:.85}
 .fop.failed{color:var(--err)}.fop span:last-child{flex:none;opacity:.65;font-variant-numeric:tabular-nums}
+.rhd,.nrow,.nfh,.vgh,.ovt,.acch{-webkit-user-select:none;user-select:none}
 .flog{max-height:260px;overflow:auto;background:#0d0d0d;border-radius:8px;padding:10px;font-size:11.5px;line-height:1.45;white-space:pre-wrap;word-break:break-all;margin:6px 0 0}
 .lbsec{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;opacity:.55;margin:14px 0 4px}
 .hdrs{margin-top:12px}.hdrs summary{cursor:pointer;opacity:.75}.hdrs .meta{margin-top:6px;max-height:320px;overflow:auto;word-break:break-all}
@@ -647,6 +691,16 @@ details>summary{cursor:pointer}
   .dl{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}.dl .m:nth-of-type(2){display:none}
   .lbtop .hl{display:none}
   .tabs{overflow-x:auto;scrollbar-width:none}
+  /* night table: no sideways scrolling – night, exposure, quality in one line, status below, moon hidden */
+  .rtab .rtin{min-width:0}
+  .rtab .rrow{grid-template-columns:52px minmax(0,1fr) auto 16px;gap:4px 10px;padding:12px 14px}
+  .rtab .rrow>:nth-child(4){display:none}
+  .rtab .rrow>:nth-child(5){grid-column:2/4;grid-row:2;font-size:13px;font-weight:500;opacity:.8}
+  .rtab .rrow>:nth-child(6){grid-column:4;grid-row:1}
+  .rtab .rhead>:nth-child(5){display:none}
+  .rtab .reb i{max-width:40px}
+  body .pwrap .tabs{gap:0}body .pwrap .tabs a{padding:12px 10px;font-size:15px;gap:6px}body .pwrap .tabs a>svg{display:none}
+  #zoomCtl{display:none}
 }
 @media (max-width:640px){.stk{grid-template-columns:1fr}.stk .sp{min-height:180px}.tli{grid-template-columns:32px minmax(0,1fr)}.tli .tw{grid-column:2;padding-top:0;order:3}.cmptop select{max-width:120px}}
 @media (max-width:1000px){
@@ -747,7 +801,6 @@ svg.sky{width:100%;height:auto;display:block;background:#141416;border-radius:8p
 .rfo{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;min-height:56px;padding:10px 18px;border-top:1px solid var(--div)}
 .rcal{display:flex;align-items:center;gap:10px}.rci{display:flex;padding:0;border:0;background:none;cursor:help}.rci.okc{color:var(--ok)}.rci.warnc{color:var(--warn)}.rci.infoc{color:var(--info-2)}
 .rcf{padding:0;border:0;background:none;cursor:pointer}.rcf:hover{color:var(--info)}
-.rstart{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:24px;min-height:40px;padding:0 18px}
 .rss{display:flex;align-items:center;gap:10px;font-weight:600;min-width:0}
 /* cards at the bottom */
 .ovc{overflow:hidden}.ovh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:60px;padding:0 18px 0 0}.ovh:hover{background:rgba(255,255,255,.03)}
@@ -831,7 +884,7 @@ body.pv .lb .meta,body.pv .gv .meta{font-size:15px;gap:8px 16px;border-color:var
 </head>
 <body>
 <header class="hb">
-  <a class="wordmark" href="#/">Astor</a>
+  <a class="wordmark" href="#/" aria-label="Astor" title="Astor – Astrophotography Organizer"><svg viewBox="0 171 1833 435" fill="currentColor" aria-hidden="true"><path d="M-0.000402451 598L170.935 179.626H243.254L413.592 598H322.745L294.057 518.509H119.535L90.8466 598H-0.000402451ZM191.854 332.034L147.028 446.19H266.564L221.738 332.034C215.761 316.095 210.78 300.157 206.796 284.219C202.811 301.353 197.831 317.291 191.854 332.034ZM562.732 605.77C529.66 605.77 499.178 598.797 471.287 584.851C443.794 570.507 420.883 547.397 402.554 515.521L474.873 469.499C485.631 491.016 499.178 506.755 515.515 516.716C531.852 526.279 549.184 531.06 567.513 531.06C587.037 531.06 602.377 526.677 613.534 517.911C624.691 509.145 630.269 497.59 630.269 483.246C630.269 469.3 625.886 458.143 617.12 449.776C608.354 441.409 596.6 434.635 581.857 429.455C567.513 424.275 551.774 419.494 534.641 415.111C502.366 406.743 476.666 392.997 457.54 373.871C438.415 354.347 428.852 328.846 428.852 297.368C428.852 272.266 435.028 250.351 447.38 231.624C459.732 212.897 476.865 198.353 498.78 187.993C521.093 177.634 546.993 172.454 576.478 172.454C609.151 172.454 636.445 179.227 658.36 192.775C680.275 206.322 699.002 225.448 714.542 250.152L642.82 294.38C632.859 278.043 622.499 266.09 611.741 258.519C600.983 250.949 587.834 247.163 572.294 247.163C555.559 247.163 541.614 251.347 530.457 259.715C519.699 268.082 514.32 279.239 514.32 293.185C514.32 308.724 520.695 320.08 533.445 327.252C546.594 334.026 562.333 340.202 580.662 345.78C593.014 349.765 606.76 354.546 621.902 360.124C637.441 365.304 652.383 372.676 666.727 382.238C681.072 391.403 692.826 403.755 701.99 419.294C711.155 434.834 715.737 454.557 715.737 478.465C715.737 503.567 709.561 525.681 697.209 544.807C684.857 563.932 667.325 578.874 644.613 589.633C621.902 600.391 594.608 605.77 562.732 605.77ZM857.186 598V254.933H737.65V179.626H1060.4V254.933H940.861V598H857.186ZM1267.04 605.77C1235.96 605.77 1207.07 600.191 1180.38 589.035C1154.08 577.878 1130.97 562.339 1111.04 542.416C1091.52 522.493 1076.18 499.582 1065.02 473.683C1054.27 447.385 1048.89 419.294 1048.89 389.411C1048.89 359.527 1054.27 331.436 1065.02 305.138C1076.18 278.84 1091.52 255.73 1111.04 235.808C1130.97 215.885 1154.08 200.345 1180.38 189.189C1207.07 177.634 1235.96 171.856 1267.04 171.856C1298.12 171.856 1326.81 177.634 1353.1 189.189C1379.4 200.345 1402.31 215.885 1421.84 235.808C1441.36 255.73 1456.5 278.84 1467.26 305.138C1478.42 331.436 1484 359.527 1484 389.411C1484 419.294 1478.42 447.385 1467.26 473.683C1456.5 499.582 1441.36 522.493 1421.84 542.416C1402.31 562.339 1379.4 577.878 1353.1 589.035C1326.81 600.191 1298.12 605.77 1267.04 605.77ZM1267.04 528.072C1294.13 528.072 1317.24 521.896 1336.37 509.544C1355.89 496.793 1370.83 479.859 1381.19 458.741C1391.95 437.623 1397.33 414.513 1397.33 389.411C1397.33 363.91 1391.95 340.6 1381.19 319.482C1370.83 298.364 1355.89 281.43 1336.37 268.68C1317.24 255.929 1294.13 249.554 1267.04 249.554C1239.94 249.554 1216.43 255.929 1196.51 268.68C1176.99 281.43 1161.85 298.364 1151.09 319.482C1140.73 340.6 1135.55 363.91 1135.55 389.411C1135.55 414.513 1140.73 437.623 1151.09 458.741C1161.85 479.859 1176.99 496.793 1196.51 509.544C1216.43 521.896 1239.94 528.072 1267.04 528.072ZM1529.01 598V179.626H1664.09C1711.1 179.626 1747.96 190.583 1774.66 212.498C1801.75 234.014 1815.3 265.293 1815.3 306.333C1815.3 339.405 1806.33 366.101 1788.4 386.422C1770.87 406.743 1746.37 420.291 1714.89 427.064L1832.03 598H1733.42L1644.36 465.316C1638.79 456.948 1633.41 446.788 1628.23 434.834H1612.69V598H1529.01ZM1612.69 359.527H1659.31C1682.02 359.527 1699.55 355.144 1711.9 346.378C1724.25 337.213 1730.43 324.065 1730.43 306.931C1730.43 290.196 1724.25 277.446 1711.9 268.68C1699.55 259.515 1682.02 254.933 1659.31 254.933H1612.69V359.527Z"/></svg></a>
   <span class="crumb" id="crumb"></span>
   <span class="grow"></span>
   <span id="conn"></span>
@@ -1206,8 +1259,11 @@ const SHOW_AFTER=1000;
 const shown=t=>t.lane==='stack'||Date.now()-(t._t0||0)>=SHOW_AFTER;   // always show stacking at once
 function liveHtml(pid){
   const ts=projTasks(pid).filter(shown);
-  return ts.map(t=>`<div class="live${t.state==='queued'?' q':''}">${t.state==='running'?bar(t):ic('clock','s14')}<span class="lt ell">${esc(taskText(t))}</span></div>`).join('');
+  // stacking: the whole line opens the progress window
+  return ts.map(t=>t.lane==='stack'?`<button type="button" class="live lnkl${t.state==='queued'?' q':''}" data-flow="${esc(t.id)}" title="${_t("Show progress")}">${t.state==='running'?bar(t):ic('clock','s14')}<span class="lt ell">${esc(taskText(t))}</span>${ic('next','s14')}</button>`
+    :`<div class="live${t.state==='queued'?' q':''}">${t.state==='running'?bar(t):ic('clock','s14')}<span class="lt ell">${esc(taskText(t))}</span></div>`).join('');
 }
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-flow]');if(b){e.preventDefault();openFlow();}});
 
 // ---------- header: task indicator with popover
 $('#setBtn').innerHTML=ic('gear');
@@ -1231,14 +1287,23 @@ function renderTaskIndicator(){
 }
 function renderTaskPop(){
   const act=[...S.tasks.values()].filter(t=>ACTIVE.includes(t.state));
-  const row=t=>`<div class="trow${ACTIVE.includes(t.state)?'':' fin'}"><div class="tt ell">${esc(t.title)}</div>
+  const row=t=>`<div class="trow${ACTIVE.includes(t.state)?'':' fin'}${t.project_id!=null?' go':''}" ${t.project_id!=null?`data-tgo="${esc(t.id)}" role="button" tabindex="0" title="${t.lane==='stack'&&ACTIVE.includes(t.state)?_t("Show progress"):_t("Go to the project")}"`:''}><div class="tt ell">${esc(t.title)}</div>
     ${ACTIVE.includes(t.state)?`<button class="btn sm" data-cancel="${esc(t.id)}">${_t("Cancel")}</button>`:
       `<span class="pill ${t.state==='done'?'ok':t.state==='failed'?'err':'neutral'}">${{done:_t("done"),failed:_t("Error"),cancelled:_t("cancelled")}[t.state]||t.state}</span>`}
     ${t.state==='running'?bar(t):''}
     <div class="ts">${esc(ACTIVE.includes(t.state)?taskText(t):t.state==='failed'?(t.error||_t("Error")):ago(t.finished))}</div></div>`;
   $('#taskPop').innerHTML=(act.length?`<div class="ph">${_t("Running and waiting")}</div>${act.map(row).join('')}`:`<div class="trow"><div class="tt">${_t("Nothing is running")}.</div><div class="ts">${_t("New data is read and measured automatically in the background")}.</div></div>`)+
     (S.finished.length?`<div class="sep"></div><div class="ph">${_t("Recent")}</div>${S.finished.slice(0,6).map(row).join('')}`:'');
-  $$('#taskPop [data-cancel]').forEach(x=>x.onclick=()=>busy(x,async()=>{const t=await api('/api/tasks/'+encodeURIComponent(x.dataset.cancel)+'/cancel',{});onTask(t);}));
+  $$('#taskPop [data-cancel]').forEach(x=>x.onclick=e=>{e.stopPropagation();busy(x,async()=>{const t=await api('/api/tasks/'+encodeURIComponent(x.dataset.cancel)+'/cancel',{});onTask(t);});});
+  $$('#taskPop [data-tgo]').forEach(x=>{const go_=()=>{const t=S.tasks.get(x.dataset.tgo)||S.finished.find(y=>y.id===x.dataset.tgo);if(t)jumpToTask(t);};
+    x.onclick=e=>{if(!e.target.closest('button'))go_();};x.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go_();}};});
+}
+// header popover → the running action: stacking opens the gallery with the progress window, everything else the project
+function jumpToTask(t){
+  closePops();
+  const stack=t.lane==='stack'&&ACTIVE.includes(t.state),tab=stack||t.kind==='stack'?'gallery':'overview',h='#/p/'+t.project_id+'/'+tab;
+  if(location.hash!==h)location.hash=h;
+  if(stack){const open=()=>{if(S.P&&S.P.id===t.project_id&&!S.P._partial)openFlow();else setTimeout(open,150);};setTimeout(open,50);}
 }
 function openPop(id,anchor,alignLeft){
   const p=$('#'+id);closePops();
@@ -1388,9 +1453,8 @@ function updateLive(){
     const st=projTasks(S.P.id).find(t=>t.lane==='stack'),rt=$('#runTile');
     if(S.route.tab==='gallery'&&(!!st!==!!rt||st&&rt.dataset.task!==st.id))drawGallery();
     else if(rt&&st){rt.outerHTML=runTile(st);$('#runTile').onclick=openFlow;}
-    if(S.route.tab==='overview'&&$('#startBar')){const sig=[S.P.id,st&&st.id+st.state,stackBlock().why].join('|');
-      if(updateLive.sig!==sig){updateLive.sig=sig;if($('#popBack').hidden)renderRuns();}
-      else if(st&&$('#startTxt'))$('#startTxt').textContent=st.state==='queued'?(_t("Waiting for PixInsight")+' …'):(_t("Stacking")+': ')+(st.message||st.step||'');}
+    if(S.route.tab==='overview'&&$('#runBox')){const sig=[S.P.id,st&&st.id+st.state,stackBlock().why].join('|');
+      if(updateLive.sig!==sig){updateLive.sig=sig;if($('#popBack').hidden)renderRuns();}}
   }
 }
 
@@ -1459,7 +1523,7 @@ function fbars(p){
   if(!fs.length)return '';
   return `<div class="fbars">${fs.slice(0,4).map(f=>`<div class="fbr" title="${esc(f.filter)}: ${int(f.lights)} Lights, ${num(f.hours,1)} h">
     <span class="fn">${fic(f.filter)}<span class="ell">${esc(f.filter)}</span></span>
-    <span class="fb"><i style="width:${Math.max(3,100*f.hours/max)}%;background:${fbg(f.filter,90)}"></i></span><span class="fh">${hrs(f.hours)} h</span></div>`).join('')}
+    <span class="fb"><i style="width:${Math.max(3,100*f.hours/max)}%;background:#fff"></i></span><span class="fh">${hrs(f.hours)} h</span></div>`).join('')}
     ${fs.length>4?`<div class="small muted">+ ${fs.length-4} ${_t("more filters")}</div>`:''}</div>`;
 }
 // combined “clear” state of all nights (as in the overview): green = all clear
@@ -1544,8 +1608,8 @@ function renderTiles(){
 // ---------- new project
 function npRow(val){
   const d=document.createElement('div');d.className='frow';
-  d.innerHTML=`<input type="text" class="mono" style="font-size:13.5px" placeholder="${_t("Choose a folder or paste a path")}" aria-label="${_t("Folder")}" value="${esc(val||'')}"><button class="btn" type="button">${_t("Browse")} …</button><button class="btn ghost icon" type="button" title="${_t("Remove")}" aria-label="${_t("Remove")}">${ic('close')}</button>`;
-  const [inp,pick,rm]=d.children;
+  d.innerHTML=`<input type="text" class="mono" style="font-size:13.5px" placeholder="${_t("Choose a folder or paste a path")}" aria-label="${_t("Folder")}" value="${esc(val||'')}">${ftSelect('auto','data-nptype',_t("Image type of the folder"))}<button class="btn" type="button">${_t("Browse")} …</button><button class="btn ghost icon" type="button" title="${_t("Remove")}" aria-label="${_t("Remove")}">${ic('close')}</button>`;
+  const [inp,,pick,rm]=d.children;
   // several folders at once: the first fills this row, the others get rows of their own
   pick.onclick=()=>busy(pick,async()=>{const ps=await pickFolders(inp.value);if(!ps.length)return;
     inp.value=ps[0];for(const x of ps.slice(1))npRow(x);
@@ -1574,7 +1638,8 @@ function openNewProject(){
 $('#npOk').onclick=()=>busy($('#npOk'),async()=>{
   const name=$('#npName').value.trim(),folders=$$('#npFolders input').map(i=>i.value.trim()).filter(Boolean);
   if(!name){$('#npName').focus();throw new Error((_t("Please enter a name")+'.'));}
-  const r=await api('/api/projects',{name,folders,description:$('#npDesc').value.trim()});
+  const folder_types={};$$('#npFolders .frow').forEach(r=>{const v=r.querySelector('input').value.trim(),t=r.querySelector('[data-nptype]');if(v&&t&&t.value!=='auto')folder_types[v]=t.value;});
+  const r=await api('/api/projects',{name,folders,folder_types,description:$('#npDesc').value.trim()});
   if(r.task)onTask(r.task);
   newDlg.close();
   S.projects=await api('/api/projects').catch(()=>S.projects);
@@ -1721,7 +1786,7 @@ const INFO={
   best:[_t("Best time"),(_t("Time span in which it is astronomically dark and the object is high enough")+'.')],
   rig:[_t("Equipment"),(_t("What Astor reads from the frames about mount, optics and camera. Red: costs frames. Yellow: worth a look. Blue: good to know. Green: fine")+'.')],
   rating:[(_t("How does Astor rate the frames")+'?'),(_t("Every light is measured: sharpness (FWHM), star shape, stars and background. If a value deviates strongly from the rest of the night, the frame is not used and the reason is given. Smaller anomalies are listed under “Check”. Your decision takes precedence and survives every new analysis")+'.')],
-  stackq:[_t("Images and quality values"),(_t("Your stacks first, then processed and other images. Click a stack to see what you can do with it. The values are measured on the finished stack – only compare stacks of the same object")+'.')],
+  stackq:[_t("Images and quality values"),(_t("Your stacks first, then processed and other images. A click opens the large view with quality and note, a right click shows everything you can do with it. The values are measured on the finished stack – only compare stacks of the same object")+'.')],
   bestF:[_t("Only the best frames"),(_t("Leaves out weaker lights, ranked by signal/noise and star sharpness. Your choice under Frames stays unchanged; at least 3 lights remain")+'.')],
   space:[_t("Space needed"),(_t("Intermediate files are created in the temp folder and deleted after each run. That is why the largest run counts")+'.')],
 };
@@ -1826,7 +1891,7 @@ function renderRuns(){
   if(S.P._partial){box.innerHTML=`<div class="live">${ic('spinner','s14 spin')} ${_t("Loading plan")} …</div>`;return;}
   if(!plan||!(plan.runs||[]).length){box.innerHTML='';return;}
   const vs=plan.runs.slice().sort((a,b)=>(b.enabled||b.lights>=3?1:0)-(a.enabled||a.lights>=3?1:0)).map(runView);
-  box.innerHTML=`<div class="rstacks">${vs.map(runHtml).join('')}</div>${startHtml(vs)}`;
+  box.innerHTML=`<div class="rstacks">${vs.map(runHtml).join('')}</div>`;
   wireRuns(box,vs);$('#view').scrollTop=y;
   renderOpt();
 }
@@ -1913,30 +1978,20 @@ function footHtml(v){
     <button type="button" class="btn go" data-go="${esc(r.id)}" ${why?'disabled':''} title="${esc(why||(_t("Only")+' ')+r.name+' stacken')}">${esc(r.name)} stacken</button></div>`;
 }
 const optChanged=r=>(r.settings||[]).filter(s=>s.fixed||s.edited).length+((r.top_percent||100)<100?1:0)+(r.reference_edited?1:0);
-// status line with “Stack all” (red = problem, yellow = open, green = ready)
-function startHtml(vs){
-  const plan=S.P.plan,{st,why,otherStack}=stackBlock(),on=vs.filter(v=>v.r.enabled||v.err);
-  const err=on.reduce((a,v)=>a+v.err,0),todo=on.reduce((a,v)=>a+v.todo,0);
-  const bad=why&&why!==_t("No run is active.")?why:'';
-  let lv,t;
-  if(st){lv='info';t=st.state==='queued'?(_t("Waiting for PixInsight")+' …'):(_t("Stacking")+': ')+(st.message||st.step||'');}
-  else if(err){lv='err';t=err===1?_t("Solve 1 problem, then it starts"):err+(' '+_t("problems to solve, then it starts"));}
-  else if(bad){lv=bad.startsWith(_t("Please wait a moment"))?'info':'err';t=bad;}
-  else if(!on.length){lv='warn';t=_t("No run is active.");}
-  else if(todo){lv='warn';t=plural(todo,_t("night"),_t("nights"))+(' '+_t("not checked yet"));}
-  else{lv='ok';t=otherStack?_t("Ready – queues behind “{x}”",{x:otherStack.title}):_t("All clear");}
-  const many=on.length>1,note=(plan.notes||[]).join(' ');
-  return `<div class="rstart ${LVI[lv][0]}" id="startBar"><span class="rss">${ic(LVI[lv][1])}<span id="startTxt">${esc(t)}</span></span><span class="grow"></span>
-    ${st?`<button type="button" class="btn" id="flowShow">${_t("View progress")}</button>`:''}
-    ${many?`<button type="button" class="btn go" id="stackGo" ${err||bad||!on.some(v=>v.r.enabled)?'disabled':''} title="${esc(note||_t("Stack all runs one after another"))}">${_t("Stack all")}</button>`:''}</div>`;
-}
 function wireRuns(box,vs){
   const R=id=>vs.find(v=>v.r.id===id).r,X=k=>{for(const v of vs)for(const x of v.rows)if(x.key===k)return {v,x};};
   const key=(el,fn)=>{el.onclick=fn;el.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target===el){e.preventDefault();fn(e);}};};
-  $$('[data-rtog]',box).forEach(b=>key(b,e=>{if(e.target.closest('[data-rren]'))return;const id=b.dataset.rtog;OVO.run[id]=!runOpen(id);saveOV();renderRuns();}));
+  $$('[data-rtog]',box).forEach(b=>key(b,e=>{if(e.target.closest('[data-rren]'))return;const id=b.dataset.rtog;
+    accGroupClick(e,'runs',vs.map(v=>v.r.id),runOpen,(k,o)=>{OVO.run[k]=o;},()=>{OVO.run[id]=!runOpen(id);});saveOV();renderRuns();}));
   $$('[data-rsort]',box).forEach(b=>b.onclick=()=>{const k=b.dataset.rsort;if(OVO.sort===k)OVO.asc=!OVO.asc;else{OVO.sort=k;OVO.asc=true;}renderRuns();});
-  $$('[data-ntog]',box).forEach(b=>key(b,()=>{const k=b.dataset.ntog;OVO.night.has(k)?OVO.night.delete(k):OVO.night.add(k);renderRuns();}));
-  $$('[data-frtog]',box).forEach(b=>key(b,e=>{if(e.target.closest('[data-stop]'))return;const k=b.dataset.frtog;OVO.fr.has(k)?OVO.fr.delete(k):OVO.fr.add(k);renderRuns();}));
+  const runOf=k=>vs.find(v=>v.rows.some(x=>x.key===k));
+  const setIn=S=>(k,o)=>{o?S.add(k):S.delete(k);};
+  $$('[data-ntog]',box).forEach(b=>key(b,e=>{const k=b.dataset.ntog,v=runOf(k);
+    accGroupClick(e,'n|'+(v?v.r.id:''),v?v.rows.map(x=>x.key):[k],x=>OVO.night.has(x),setIn(OVO.night),()=>setIn(OVO.night)(k,!OVO.night.has(k)));renderRuns();}));
+  $$('[data-frtog]',box).forEach(b=>key(b,e=>{if(e.target.closest('[data-stop]'))return;const k=b.dataset.frtog,v=runOf(k);
+    // the frame lists of all OPEN nights of the run form the group
+    const keys=v?v.rows.map(x=>x.key).filter(x=>OVO.night.has(x)):[k];
+    accGroupClick(e,'f|'+(v?v.r.id:''),keys,x=>OVO.fr.has(x),setIn(OVO.fr),()=>setIn(OVO.fr)(k,!OVO.fr.has(k)));renderRuns();}));
   $$('[data-nsort]',box).forEach(s=>s.onchange=()=>{OVO.fsort=s.value;renderRuns();});
   $$('[data-nsel]',box).forEach(b=>b.onclick=()=>{const l=X(b.dataset.nsel).x.fr,all=l.every(f=>FV.sel.has(f.id));l.forEach(f=>all?FV.sel.delete(f.id):FV.sel.add(f.id));renderRuns();renderSelBar();});
   $$('.ngr .vt',box).forEach(el=>{el._f=OVF.list.find(f=>f.id===+el.dataset.fid);fillTile(el,el._f);});
@@ -1962,8 +2017,6 @@ function wireRuns(box,vs){
     if(v===null)return;await editPlan({runs:{[r.id]:{label:v&&v!==r.filter?v:null}}},r.id+'|label');toast(v&&v!==r.filter?_t("Run is now called “{x}”",{x:v}):_t("Automatic name"));});
   const start=(b,body)=>busy(b,async()=>{const t=await api('/api/projects/'+S.P.id+'/stack',body);onTask(t);toast(_t("Stacking started"));location.hash='#/p/'+S.P.id+'/gallery';});
   $$('[data-go]',box).forEach(b=>b.onclick=()=>start(b,{run_ids:[b.dataset.go]}));
-  const go=$('#stackGo');if(go)go.onclick=()=>start(go,{});
-  const fs=$('#flowShow');if(fs)fs.onclick=openFlow;
 }
 // ---- options of a run (window above the overview)
 const OPT={id:null};
@@ -2022,7 +2075,9 @@ function optBody(r){
 function ovHead(k,icon,title,meta,right,open){
   return `<div class="ovh"><button type="button" class="ovt" data-ovs="${k}" aria-expanded="${open}"><span class="rch${open?' open':''}">${ic('down','tiny')}</span>${ic(icon,'s18')}<h2>${title}</h2>${meta?`<span class="muted">${meta}</span>`:''}</button>${INFO[k]?infoBtn(k):''}<span class="grow"></span>${right||''}</div>`;
 }
-function wireOvHead(box,redraw){$$('[data-ovs]',box).forEach(b=>b.onclick=()=>{OVO.sec[b.dataset.ovs]=!OVO.sec[b.dataset.ovs];saveOV();redraw();});}
+function wireOvHead(box,redraw){$$('[data-ovs]',box).forEach(b=>b.onclick=e=>{const k=b.dataset.ovs,keys=$$('#tab [data-ovs]').map(x=>x.dataset.ovs);
+  const all=accGroupClick(e,'ovs',keys,x=>!!OVO.sec[x],(x,o)=>{OVO.sec[x]=o;},()=>{OVO.sec[k]=!OVO.sec[k];});saveOV();
+  if(all){renderRig();renderSources();if(TON.pid===S.P.id&&TON.data)renderTonight(TON.data);}else redraw();});}
 function renderRig(){
   const box=$('#rigCard');if(!box||!S.P)return;
   const c=S.P.counts||{};box.hidden=!c.light;
@@ -2104,13 +2159,16 @@ async function openReport(pid){
 $('#repSave').onclick=()=>{if(!repHtml)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([repHtml],{type:'text/html'}));
   a.download=((S.P&&S.P.name)||_t("report")).replace(/[^\w\- ]+/g,'_')+(' – '+_t("report.html"));document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);};
 // add source folders: dialog (several folders at once where the system supports it) or paths directly
-async function addSourceFolders(pid,paths){
+async function addSourceFolders(pid,paths,frameType){
   if(!paths){paths=await pickFolders();if(!paths.length)return;}
   paths=paths.map(x=>(x||'').trim()).filter(Boolean);if(!paths.length)return;
-  const r=await api('/api/projects/'+pid+'/folders',{folders:paths});
+  const r=await api('/api/projects/'+pid+'/folders',{folders:paths,frame_type:frameType||null});
   if(r.task)onTask(r.task);
   toast((paths.length===1?_t("Folder"):plural(paths.length,_t("Folder"),_t("Folder")))+(' '+_t("added – being read in the background")+'.'));reloadProject();
 }
+// image type of a source folder: automatic from the header, or every image in it counts as one type
+const FOLDER_T=[['auto',_t("Detect automatically")],['light',_t("Only lights")],['flat',_t("Only flats")],['dark',_t("Only darks")],['bias',_t("Only bias")]];
+const ftSelect=(cur,attr,label)=>`<select ${attr} aria-label="${esc(label)}" title="${_t("Image type of the folder: detected from the file header, or all images in it count as one type (e.g. flats from a DSLR without FITS header)")}">${FOLDER_T.map(([k,l])=>`<option value="${k}" ${(cur||'auto')===k?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
 function renderSources(){
   const box=$('#srcCard'),p=S.P;if(!box)return;
   const fs=p.folders||[];
@@ -2118,15 +2176,21 @@ function renderSources(){
   box.innerHTML=ovHead('src','folder',_t("Source folders"),int(fs.length)+(p.source_bytes?' · '+bytes(p.source_bytes):'')+(off?` · <span class="errc">${off} offline</span>`:''),'',open)+(open?`<div class="accb">
     ${fs.map(f=>`<div class="srcrow"><span style="display:flex;opacity:.6">${ic('folder')}</span><span class="p" title="${esc(f.path)}"><bdi>${esc(f.path)}</bdi></span>
       ${f.online?`<span class="n">${plural(f.files||0,_t("file"),_t("files"))}</span>`:`<span class="pill err">offline</span>`}
+      <span class="srct">${ftSelect(f.frame_type,`data-ftype="${f.id}"`,_t("Image type of the folder"))}</span>
       <button class="btn ghost sm icon" data-rmf="${f.id}" title="${_t("Remove folder")}" aria-label="${_t("Remove folder")}">${ic('minus')}</button></div>`).join('')}
-    <div class="srcadd"><input type="text" class="mono" id="srcIn" placeholder="${_t("Paste path")}" style="font-size:13px" aria-label="${_t("Folder path")}"><button class="btn" id="srcPick">${_t("Browse")} …</button><button class="btn" id="srcAdd">${_t("Add")}</button></div>${(p.folder_suggestions||[]).length?`<div class="chips" style="padding:0 16px 14px"><span class="small muted">${_t("Frequently used")}:</span>${p.folder_suggestions.map(folderChip).join('')}</div>`:''}</div>`:'');
-  const add=path=>addSourceFolders(p.id,[path]);
+    <div class="srcadd hideremote"><input type="text" class="mono" id="srcIn" placeholder="${_t("Paste path")}" style="font-size:13px" aria-label="${_t("Folder path")}">${ftSelect('auto','id="srcType"',_t("Image type of the new folder"))}<button class="btn" id="srcPick">${_t("Browse")} …</button><button class="btn" id="srcAdd">${_t("Add")}</button></div>${(p.folder_suggestions||[]).length?`<div class="chips hideremote" style="padding:0 16px 14px"><span class="small muted">${_t("Frequently used")}:</span>${p.folder_suggestions.map(folderChip).join('')}</div>`:''}</div>`:'');
+  const ft=()=>{const s=$('#srcType');return s&&s.value!=='auto'?s.value:null;};
+  const add=path=>addSourceFolders(p.id,[path],ft());
   wireOvHead(box,renderSources);
   if(!open)return;
-  $('#srcPick').onclick=e=>busy(e.currentTarget,async()=>{const f=await pickFolders($('#srcIn').value);if(f.length)await addSourceFolders(p.id,f);});
+  $('#srcPick').onclick=e=>busy(e.currentTarget,async()=>{const f=await pickFolders($('#srcIn').value);if(f.length)await addSourceFolders(p.id,f,ft());});
   $('#srcAdd').onclick=e=>busy(e.currentTarget,()=>add($('#srcIn').value));
   $('#srcIn').onkeydown=e=>{if(e.key==='Enter')$('#srcAdd').click();};
-  $$('[data-sugp]',box).forEach(b=>b.onclick=()=>busy(b,()=>addSourceFolders(p.id,[b.dataset.sugp])));
+  $$('[data-sugp]',box).forEach(b=>b.onclick=()=>busy(b,()=>addSourceFolders(p.id,[b.dataset.sugp],ft())));
+  $$('[data-ftype]',box).forEach(s=>s.onchange=async()=>{const f=fs.find(x=>x.id===+s.dataset.ftype),v=s.value==='auto'?null:s.value;
+    try{const r=await api('/api/projects/'+p.id+'/folders/'+f.id+'/type',{frame_type:v});if(r.task)onTask(r.task);f.frame_type=v;
+      toast(v?_t("All images in the folder count as: {t}",{t:FOLDER_T.find(x=>x[0]===v)[1]}):_t("Image type is detected from the file header again"));reloadProject();}
+    catch(e){toast(e.message,true);renderSources();}});
   $$('[data-rmf]',box).forEach(b=>b.onclick=async()=>{
     const f=fs.find(x=>x.id===+b.dataset.rmf);
     if(!await ask((_t("Remove folder")+'?'),(f?f.path+'\n\n':'')+(_t("The files in it then no longer belong to the project. Everything stays on disk as it is")+'.'),_t("Remove"),true))return;
@@ -2379,7 +2443,8 @@ function renderVisible(){
     const h=document.createElement('section');h._r=r;h.className='fgc'+(r.closed?' closed':'');h.style.transform=`translateY(${r.y}px)`;h.style.height=r.height+'px';
     const wn=r.g.items.filter(isWarn).length;
     h.innerHTML=`<div class="fgh"><button type="button" class="vgh${r.closed?' closed':''}" aria-expanded="${!r.closed}"><span class="rch${r.closed?'':' open'}">${ic('down','tiny')}</span>${ic({night:'night',filter:'grid',status:'check',reason:'warn',exposure:'clock2',folder:'folder'}[FV.group]||'image','s18')}<h2>${esc(r.label)}</h2>${wn?`<span class="warnc" title="${plural(wn,'Frame','Frames')} ${_t("to check")}">${ic('warn','s18')}</span>`:''}</button>${r.closed?'':`<button type="button" class="lnk" data-gsel></button>`}</div>`;
-    h.querySelector('.vgh').onclick=()=>{const k=String(r.key);FV.closed.has(k)?FV.closed.delete(k):FV.closed.add(k);applyFrameView();};
+    h.querySelector('.vgh').onclick=e=>{const k=String(r.key);
+      accGroupClick(e,'fg',FV.groups.map(x=>String(x.key)),x=>!FV.closed.has(x),(x,o)=>{o?FV.closed.delete(x):FV.closed.add(x);},()=>{FV.closed.has(k)?FV.closed.delete(k):FV.closed.add(k);});applyFrameView();};
     const s=h.querySelector('[data-gsel]');if(s){s.onclick=()=>{const all=r.g.items.every(f=>FV.sel.has(f.id));r.g.items.forEach(f=>all?FV.sel.delete(f.id):FV.sel.add(f.id));refreshTiles();renderSelBar();};}
     frag.appendChild(h);}
   g.prepend(frag);
@@ -2417,6 +2482,12 @@ document.addEventListener('click',e=>{
   }else{FV.anchor=f.id;return openLightbox(i,list);}
   e.preventDefault();refreshTiles();renderSelBar();
 });
+// after a decision the Frames tab sorts the frames into filter and groups again (a frame that is no longer
+// “to check” leaves that filter at once, group headings count again); elsewhere only the tiles are redrawn
+function redrawDecided(){
+  if(S.route.tab==='frames'&&S.F&&$('#vgrid')){const v=$('#view'),y=v.scrollTop;applyFrameView();v.scrollTop=y;}
+  else{refreshTiles();renderFrameSummary();}
+}
 // decision: show at once (optimistic), then save; the plan updates through the “project” event
 async function decide(ids,decision){
   if(!ids.length||!S.P)return;
@@ -2429,7 +2500,7 @@ async function decide(ids,decision){
     else{f.status=decision;f.origin='manual';f.reason={use:_t("used manually"),skip:_t("dropped manually"),delete:_t("marked for deletion")}[decision];}
   }
   if(S.route.tab==='overview'&&$('#lb').hidden)renderRuns();
-  refreshTiles();renderFrameSummary();renderLightbox();
+  redrawDecided();renderLightbox();
   try{
     await api('/api/projects/'+pid+'/decide',{file_ids:ids,decision});
     if(decision==='auto'&&S.F){S.F.stale=true;soon('frames-auto',()=>loadFrames(true),300);}   // automatic: load the real rating
@@ -2438,7 +2509,7 @@ async function decide(ids,decision){
     if(ids.length>1)toast(plural(ids.length,'Frame','Frames')+': '+{use:_t("are used"),skip:_t("are not used"),auto:_t("back to automatic"),delete:_t("marked for deletion")}[decision]);
   }catch(e){
     for(const b of before){b.f.status=b.s;b.f.origin=b.o;b.f.reason=b.r;}
-    refreshTiles();renderFrameSummary();renderLightbox();toast(e.message,true);
+    redrawDecided();renderLightbox();toast(e.message,true);
   }
 }
 
@@ -2702,8 +2773,18 @@ const ACC_ROW='.ovh,.acchw,.fgh',ACC_BTN='.ovt[data-ovs],.acch,.vgh';
 document.addEventListener('click',e=>{
   const row=e.target.closest&&e.target.closest(ACC_ROW);if(!row)return;
   if(e.target.closest('button,a,input,select,textarea,label,[data-stop],[role="button"]'))return;
-  const b=row.querySelector(ACC_BTN);if(b)b.click();
+  // pass the click count on, so that a double-click on a free spot also folds the whole group
+  const b=row.querySelector(ACC_BTN);if(b)b.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,detail:e.detail}));
 });
+/* Double-click on an accordion header folds ALL accordions of its group (e.g. all nights of a filter); another
+   double-click opens them all again. The first click of a double-click has already toggled one entry –
+   so the state before that first click decides: something was open → all closed, all were closed → all open.
+   accGroupClick(e, group, keys, isOpen(k), setOpen(k, open), toggle) → true if the group was folded. */
+const GCLK={g:null,t:0,any:false};
+function accGroupClick(e,g,keys,isOpen,setOpen,toggle){
+  if(e&&e.detail===2&&GCLK.g===g&&Date.now()-GCLK.t<900){const open=!GCLK.any;GCLK.g=null;keys.forEach(k=>setOpen(k,open));return true;}
+  GCLK.g=g;GCLK.t=Date.now();GCLK.any=keys.some(isOpen);toggle();return false;
+}
 function wireAcc(root,def,redraw){
   $$('[data-acc]',root).forEach(b=>b.onclick=()=>{accToggle(b.dataset.acc,b.dataset.acck,def);redraw();});
 }
@@ -2716,7 +2797,7 @@ function showCalFrames(ids,type,label){
   FV.type=type||'flat';FV.status='all';FV.filt='';FV.night='';FV.only=new Set(ids);FV.onlyLabel=label||_t("Selection");S.F=null;
   location.hash='#/p/'+S.P.id+'/frames';
 }
-function autoText(L,v){if(L[1]==='bool')return v?'an':_t("off");if(L[1]==='sel'){const o=L[2].find(x=>x[0]===v);return o?o[1]:String(v);}return v&&typeof v==='object'?_t("own values"):String(v);}
+function autoText(L,v){if(L[1]==='bool')return v?_t("on"):_t("off");if(L[1]==='sel'){const o=L[2].find(x=>x[0]===v);return o?o[1]:String(v);}return v&&typeof v==='object'?_t("own values"):String(v);}
 async function editPlan(body,key){
   const pid=S.P.id;if(key)PENDING.add(key);PLANSEQ++;
   try{const plan=await api('/api/projects/'+pid+'/plan',body);if(S.P&&S.P.id===pid){S.P.plan=plan;}}
@@ -2736,14 +2817,31 @@ function stackBlock(){
   const on=plan?plan.runs.filter(r=>r.enabled):[];
   return {st,why,on,otherStack};
 }
+/* Progress window while stacking: what is being stacked (frames, flats, exposure – so that a wrong choice is noticed
+   early and can be cancelled), how long it has been running, the phases and the details (WBPP steps, live log). */
 function renderStackBox(){
   const box=$('#stackBox'),dlg=$('#flowDlg');if(!dlg.open||!S.P)return;
   const {st}=stackBlock();
   if(!st){dlg.close();return;}
-  const d=st.detail||{},title=st.state==='queued'?(_t("Waiting for PixInsight")+' …'):_t("Stacking")+(d.run?': '+d.run+(d.runs>1?' ('+d.run_index+(' '+_t("of")+' ')+d.runs+')':''):'');
-  box.innerHTML=`<div class="stackbox"><div class="sx" style="flex:1 1 420px"><b>${esc(title)}</b>
-    <div class="prog"><div class="pt"><span>${esc(st.message||st.step||st.title)}</span><span>${st.total?int(st.done)+(' '+_t("of")+' ')+int(st.total)+(' '+_t("steps")+' · '):''}${esc(wbppEta(st)||eta(st.eta_s)||'')}</span></div>${bar(st)}</div></div>
-    <button class="btn" data-cancel-stack="${esc(st.id)}">${_t("Cancel")}</button></div>
+  const d=st.detail||{},q=st.state==='queued';
+  const title=q?(_t("Waiting for PixInsight")+' …'):_t("Stacking")+(d.run?': '+d.run:'');
+  const left=q?'':(wbppEta(st)||eta(st.eta_s)||'');
+  const flats=d.flats==null?'…':int(d.flats)+(d.flat_files&&d.flat_files<d.flats?`<small>${_t("as {n} master",{n:int(d.flat_files)})}</small>`:'');
+  const kpi=(l,v,id)=>`<div><span>${l}</span><b${id?` id="${id}"`:''}>${v}</b></div>`;
+  const row=(l,v)=>`<div class="sxrow"><span>${l}</span><b>${v}</b></div>`;
+  // ring: share of the WBPP steps done; without a step count it turns (indeterminate)
+  const p=st.total&&!q?Math.max(0,Math.min(100,100*st.done/st.total)):0,C=2*Math.PI*34;
+  const ring=`<div class="sxring${st.total&&!q?'':' indet'}"><svg viewBox="0 0 76 76"><circle class="tr" cx="38" cy="38" r="34"/>
+    <circle class="pr" cx="38" cy="38" r="34" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C*(1-(st.total&&!q?p/100:.25))).toFixed(1)}"/></svg>
+    <b>${st.total&&!q?Math.floor(p)+'<small>%</small>':q?ic('clock'):''}</b></div>`;
+  const what=`<aside class="sxwhat"><div class="sxh">${_t("What is being stacked")}</div>
+      ${row('Lights',d.lights!=null?int(d.lights):'–')}${row('Flats',flats)}${row(_t("Exposure"),d.hours!=null?fmtH(d.hours):'–')}${row(_t("Nights"),d.nights!=null?int(d.nights):'–')}
+      <div class="fnote">${ic('warn','s14')}<span>${_t("Check the numbers: if something does not fit (too few lights, flats missing), cancel now – masters already finished are kept.")}</span></div></aside>`;
+  box.innerHTML=`<div class="sxhd">${ring}<div class="sxt"><span class="sxti">${esc(title)}</span><span class="muted small">${d.runs>1?esc(_t("Run {i} of {n}",{i:d.run_index,n:d.runs}))+' · ':''}${esc(S.P.name)}</span>
+        <span class="sxop">${q?'':ic('spinner','s14 spin')}<span class="ell">${esc(st.message||st.step||st.title)}</span></span></div>
+      <button class="btn danger-ghost" data-cancel-stack="${esc(st.id)}">${ic('close','s14')} ${_t("Cancel")}</button></div>
+    <div class="sxkpi">${kpi(_t("Elapsed"),flowElapsed(st)||'–','flowEl')}${kpi(_t("Remaining"),esc(left||'–'))}${kpi(_t("Steps"),st.total&&!q?int(st.done)+' / '+int(st.total):'–')}</div>
+    <div class="sxgrid"><div><div class="sxh">${_t("Phases")}</div>${st.state==='running'?flowSteps(st):`<div class="small muted">${_t("Waiting for PixInsight")} …</div>`}</div>${what}</div>
     ${st.state==='running'?flowHtml(st):''}`;
   const c=$('#stackBox [data-cancel-stack]');
   c.onclick=async()=>{if(await ask((_t("Cancel stacking")+'?'),(_t("PixInsight will be closed. Masters already finished are kept")+'.'),_t("Cancel"),true))busy(c,async()=>onTask(await api('/api/tasks/'+encodeURIComponent(st.id)+'/cancel',{})));};
@@ -2751,7 +2849,12 @@ function renderStackBox(){
   const fo=$('#flowOps');if(fo)fo.ontoggle=()=>{FLOW.ops=fo.open;};
   const pre=$('#flowPre');if(pre)pre.scrollTop=pre.scrollHeight;
   if(FLOW.open)pollFlowLog(st.id);
+  clearInterval(FLOW.tick);FLOW.tick=setInterval(()=>{const el=$('#flowEl'),s=stackBlock().st;
+    if(!$('#flowDlg').open||!el||!s){clearInterval(FLOW.tick);return;}el.textContent=flowElapsed(s)||'–';},1000);
 }
+// time since the stacking task started (all runs together), e.g. “1 h 05 min”
+function flowElapsed(st){const t=tsec(st.started);if(!t||st.state!=='running')return '';const s=Math.max(0,Date.now()/1000-t);
+  return s<3600?Math.floor(s/60)+' min '+String(Math.floor(s%60)).padStart(2,'0')+' s':durS(s);}
 
 /* ---- stacking progress: phases (done / now / next), WBPP steps with duration, live log ---- */
 const PHASES=[['masters',_t("Calibration masters"),(_t("Combine bias, darks and flats into masters (or reuse existing ones")+')')],
@@ -2770,7 +2873,7 @@ function phaseOf(n){n=String(n||'');
   if(/analys|measur|weight|reference|subframe/i.test(n)&&!/LN /.test(n))return 'measure';
   if(/registr|align/i.test(n))return 'register';if(/normaliz|^LN /i.test(n))return 'ln';if(/integrat/i.test(n))return 'integrate';
   return 'measure';}
-const FLOW={open:false,ops:false,timer:0,id:null,lines:null};
+const FLOW={open:false,ops:false,timer:0,id:null,lines:null,tick:0};
 const tsec=a=>a?Date.parse(a)/1000:0;
 const durS=s=>s<60?Math.max(1,Math.round(s))+' s':s<3600?Math.round(s/60)+' min':Math.floor(s/3600)+' h '+String(Math.round(s%3600/60)).padStart(2,'0')+' min';
 function wbppEta(st){
@@ -2779,18 +2882,23 @@ function wbppEta(st){
   if(!left)return _t("almost done");
   return eta(el/Math.max(1,st.done)*left).replace(_t("about"),_t("roughly"));
 }
-function flowHtml(st){
-  const d=st.detail||{},ops=d.ops||[],cur=ops.length&&!ops[ops.length-1].e?phaseOf(ops[ops.length-1].n):null;
+// vertical timeline of the phases: done (✓ + duration), now (current WBPP step), next (dimmed)
+function flowSteps(st){
+  const d=st.detail||{},ops=d.ops||[],last=ops[ops.length-1],cur=last&&!last.e?phaseOf(last.n):null;
   const seen=new Set(ops.map(o=>phaseOf(o.n))),curI=cur?PHASES.findIndex(p=>p[0]===cur):-1;
-  const now=Date.now()/1000;
-  const stepper=PHASES.filter(p=>p[0]!=='cc'||seen.has('cc')).map((p,i)=>{
+  const now=Date.now()/1000,maxI=Math.max(-1,...[...seen].map(k=>PHASES.findIndex(x=>x[0]===k)));
+  // a phase that never ran although later ones did was skipped (debayer with a mono camera, no hot pixels): leave it out
+  return `<div class="fsteps">${PHASES.filter((p,i)=>seen.has(p[0])||(p[0]!=='cc'&&i>maxI)).map(p=>{
     const idx=PHASES.findIndex(x=>x[0]===p[0]),done=seen.has(p[0])&&p[0]!==cur&&(curI<0||idx<curI),now_=p[0]===cur;
     const t=ops.filter(o=>phaseOf(o.n)===p[0]).reduce((a,o)=>a+((o.e?tsec(o.e):now)-tsec(o.s)),0);
     const failed=ops.some(o=>phaseOf(o.n)===p[0]&&o.st==='failed');
     return `<div class="fstep ${failed?'fail':done?'done':now_?'now':'next'}" title="${esc(p[2])}"><span class="fdot">${failed?ic('warn','s14'):done?ic('check','s14'):now_?ic('spinner','s14 spin'):''}</span>
-      <span class="fl">${esc(p[1])}</span><span class="ft">${t>0?durS(t):''}</span></div>`;}).join('');
+      <span class="fb"><span class="fl">${esc(p[1])}</span>${now_?`<span class="fd">${esc(p[2])}</span>`:''}</span><span class="ft">${t>0?durS(t):''}</span></div>`;}).join('')}</div>`;
+}
+function flowHtml(st){
+  const d=st.detail||{},ops=d.ops||[],now=Date.now()/1000;
   const list=ops.slice(-8).map(o=>`<div class="fop ${o.st||'run'}"><span class="ell">${esc(o.n)}</span><span>${o.e?durS(tsec(o.e)-tsec(o.s)):(_t("running for")+' ')+durS(now-tsec(o.s))}</span></div>`).join('');
-  return `<div class="flow"><div class="fsteps">${stepper}</div>
+  return `<div class="flow">
     ${ops.length?`<details class="fops" id="flowOps" ${FLOW.ops?'open':''}><summary class="small">${_t("WBPP steps (")}${ops.length} ${_t("of")} ${int(st.total||0)})</summary>${list}</details>`:''}
     <details id="flowLog" class="fops" ${FLOW.open?'open':''}><summary class="small">${_t("Live log from PixInsight")}</summary><pre class="flog" id="flowPre">${esc(FLOW.lines?FLOW.lines.join('\n')||(_t("No log yet – PixInsight is starting")+' …'):(_t("loading")+' …'))}</pre></details></div>`;
 }
@@ -2934,7 +3042,9 @@ async function loadImageCompare(A,B,tok){
   const ia=$('#cmpIa'),ib=$('#cmpIb');let n=0;
   const ready=()=>{if(++n<2||tok!==CV.tok)return;msg.hidden=true;CV.data={align:{width:ia.naturalWidth||1,height:ia.naturalHeight||1,aligned:false},img:true};fitCompare();};
   ia.onload=ib.onload=ready;ia.onerror=ib.onerror=()=>{if(tok===CV.tok)msg.textContent=(_t("One of the images has no preview")+'.');};
-  ia.src=A.view_url;ib.src=B.view_url;
+  // full resolution (the large view of the gallery is only 1800 px wide)
+  const full=x=>'/api/assets/'+x.id+'/full?v='+encodeURIComponent(x.version||'');
+  ia.src=full(A);ib.src=full(B);
   $('#cmpSide').innerHTML=`<div class="live">${ic('spinner','s14 spin')} ${_t("Measuring values")} …</div>`;
   let ra={},rb={};try{[ra,rb]=await Promise.all([api('/api/assets/'+A.id+'/info'),api('/api/assets/'+B.id+'/info')]);}catch(e){}
   if(tok!==CV.tok)return;
@@ -3045,12 +3155,27 @@ function drawGallery(){
         <button type="button" class="btn sm icon" data-grm="${a.id}" title="${_t("Remove from the gallery (the file stays")})" aria-label="${_t("Remove from the gallery")}">${ic('close','s14')}</button></div>
       <span class="gn">${esc(a.name)}</span><span class="gm">${esc([ymd(a.added_at),bytes(a.size)].join(' · '))}</span></div>`).join('')}</div>`;
   $$('[data-task]',b).forEach(x=>x.onclick=openFlow);
-  $$('[data-sid]',b).forEach(x=>x.onclick=()=>stackMenu(x.querySelector('.gn'),(S.P.stacks||[]).find(s=>s.id===+x.dataset.sid)));
-  $$('[data-gi]',b).forEach(x=>x.onclick=()=>openGvList(imgs,imgs.findIndex(a=>a.id===+x.dataset.gi)));
+  // click: large view with quality and note; right click (long press on the phone): all actions
+  $$('[data-sid]',b).forEach(x=>{const st=()=>(S.P.stacks||[]).find(s=>s.id===+x.dataset.sid);
+    x.onclick=()=>{const s=st();if(s&&s.status==='done'&&s.master_asset_id)viewStack(s);else stackMenu(x.querySelector('.gn'),s);};
+    x.oncontextmenu=e=>{e.preventDefault();stackMenu(x.querySelector('.gn'),st());};});
+  $$('[data-gi]',b).forEach(x=>{const a=()=>imgs.find(y=>y.id===+x.dataset.gi);
+    x.onclick=()=>openGvList(imgs,imgs.findIndex(y=>y.id===+x.dataset.gi));
+    x.oncontextmenu=e=>{e.preventDefault();imageMenu(x.parentElement.querySelector('.gn'),a(),imgs);};});
   $$('[data-gcover]',b).forEach(x=>x.onclick=()=>busy(x,()=>{const a=imgs.find(y=>y.id===+x.dataset.gcover);return setCover(a.cover?null:a.id);}));
   $$('[data-grm]',b).forEach(x=>x.onclick=async()=>{const a=imgs.find(y=>y.id===+x.dataset.grm);
     if(!await ask((_t("Remove from the gallery")+'?'),a.path+'\n\n'+_t("Only the entry disappears – the file itself stays unchanged where it is."),_t("Remove"),true))return;
     busy(x,async()=>{await api('/api/projects/'+S.P.id+'/gallery/'+a.id+'/remove',{});loadGallery();});});
+}
+function imageMenu(el,a,imgs){
+  if(!a)return;const rem=document.body.classList.contains('remote'),m=[[_t("View and measure"),()=>openGvList(imgs,imgs.indexOf(a))]];
+  if(!a.missing)m.push([(_t("Compare")+' …'),()=>pickCompare(a,el)]);
+  m.push([a.cover?_t("Reset project picture"):_t("As project picture"),()=>setCover(a.cover?null:a.id)]);
+  if(!rem&&!a.missing)m.push([_t("Open folder"),()=>reveal(a.path)]);
+  m.push(null,[(_t("Remove from the gallery")+' …'),async()=>{
+    if(!await ask((_t("Remove from the gallery")+'?'),a.path+'\n\n'+_t("Only the entry disappears – the file itself stays unchanged where it is."),_t("Remove"),true))return;
+    await api('/api/projects/'+S.P.id+'/gallery/'+a.id+'/remove',{});loadGallery();},'',' danger']);
+  openMenu(el,m,true);
 }
 async function setCover(id){
   await api('/api/projects/'+S.P.id+'/cover',{asset_id:id});toast(id?_t("Project picture set"):(_t("Project picture reset – the tile shows the newest stack")+'.'));
@@ -3165,7 +3290,7 @@ window.addEventListener('keydown',e=>{
 // ---------- history (project and global: the same timeline)
 const HV={filter:'all',project:'',limit:100};
 const HFILT=[['all',_t("Everything")],['data',_t("New data")],['stack','Stacks'],['change',_t("Changes")]];
-const HKIND={data:['files_discovered','assets_added','folder_added','folder_removed'],stack:['stack_done','stack_failed','stack_cancelled','stack_deleted'],
+const HKIND={data:['files_discovered','assets_added','folder_added','folder_removed','folder_type'],stack:['stack_done','stack_failed','stack_cancelled','stack_deleted'],
   change:['frames_decided','plan_edited','project_renamed','project_created','cover_set','backup_restored']};
 function dayGroup(at){
   const t=new Date(Date.parse(at)),now=new Date(),d0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
@@ -3176,7 +3301,7 @@ function dayGroup(at){
 // link the history: a click leads straight to the content
 const HLINK={files_discovered:'frames',frames_decided:'frames',frames_deleted:'frames',stack_done:'gallery',stack_failed:'gallery',
   stack_cancelled:'gallery',stack_deleted:'gallery',stack_imported:'gallery',stack_note:'gallery',assets_added:'gallery',cover_set:'gallery',
-  plan_edited:'overview',folder_added:'overview',folder_removed:'overview',project_created:'overview',project_renamed:'overview'};
+  plan_edited:'overview',folder_added:'overview',folder_removed:'overview',folder_type:'overview',project_created:'overview',project_renamed:'overview'};
 function wireTimeline(root,redraw){
   if(!root)return;
   $$('.tli.link',root).forEach(el=>{

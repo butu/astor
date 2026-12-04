@@ -276,6 +276,18 @@ def _keep_diagnostics(pdir: str, name: str, out_dir: str, temp: str) -> str:
     return folder
 
 
+def job_counts(job: dict, run: dict) -> dict:
+    """Frames of a WBPP job for the progress window: lights, flats (frames, also those behind a reused master
+    flat) and how many master files of each kind are passed instead of the single frames."""
+    files = {}
+    for f in job.get("files") or []:
+        files[f.get("type")] = files.get(f.get("type"), 0) + 1
+    flat_ids = {i for fl in run.get("flats") or [] for i in (fl.get("file_ids") or [])}
+    return dict(lights=files.get("light", run.get("lights")), flats=len(flat_ids) or files.get("flat", 0),
+                flat_files=files.get("flat", 0), darks=files.get("dark", 0), bias=files.get("bias", 0),
+                masters=len(job.get("reusedMasters") or {}))
+
+
 def stack_project(db: dbm.Database, ws: Workspace, pid: int, pixinsight: str, run_ids: list[str] | None = None,
                   progress=None, cancel=None, runner=handover.run, origin: str = "ui") -> list[dict]:
     """Stack all active (or the selected) runs of the saved plan. → result per run"""
@@ -294,8 +306,9 @@ def stack_project(db: dbm.Database, ws: Workspace, pid: int, pixinsight: str, ru
             break
         if progress:
             progress(step=tr("Stacking: %s (%d of %d)") % (run["name"], i + 1, len(runs)), done=0, total=0,
-                     detail=dict(run=run["name"], run_index=i + 1, runs=len(runs), ops=[], current="",
-                                 lights=run["lights"], logdir=os.path.join(ws.temp, "wbpp", "logs")))
+                     detail=dict(run=run["name"], run_index=i + 1, runs=len(runs), ops=[], current="", started=None,
+                                 lights=run["lights"], hours=run["hours"], nights=len(run["nights"]),
+                                 flats=None, darks=None, bias=None, logdir=os.path.join(ws.temp, "wbpp", "logs")))
         ws.clear_temp()
         out = os.path.join(ws.temp, "wbpp")
         ref_path = align_master
@@ -315,6 +328,8 @@ def stack_project(db: dbm.Database, ws: Workspace, pid: int, pixinsight: str, ru
         job = {}
         try:
             job = handover.build_job(db, run, out, ref_path, project_id=pid)
+            if progress:                                     # what goes into WBPP – shown in the progress window
+                progress(detail=job_counts(job, run))
             launcher, job_path = handover.write_scripts(job, ws.temp, pixinsight)
             res = runner(pixinsight, launcher, job_path, progress=progress, cancel=cancel)
         except Exception as e:  # noqa: BLE001 – the run fails visibly, the others continue
