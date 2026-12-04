@@ -53,10 +53,6 @@ def target_key(name: str | None) -> str:
     return n.replace(" ", "")
 
 
-def _norm_target(name: str | None) -> str:
-    return target_key(name)
-
-
 def normalize_roots(roots) -> list[str]:
     """Canonical roots (realpath, no trailing separator); duplicates removed."""
     out, seen = [], set()

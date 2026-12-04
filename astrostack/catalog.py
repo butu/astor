@@ -10,7 +10,6 @@ import json
 import os
 import threading
 
-import numpy as np
 
 HEADER_VERSION = 1      # raw header dict (content only)
 LIGHT_VERSION = 1       # light measurement (analyze.measure, without context columns); also the CSV metrics_ver
@@ -113,15 +112,6 @@ class Catalog:
             self._index = merged
             self._dirty = False
 
-    def prune_missing(self) -> int:
-        """Drop index entries for files that no longer exist. Returns the number removed."""
-        with self._lock:
-            gone = [k for k in self._index if not os.path.exists(k)]
-            for k in gone:
-                del self._index[k]
-            if gone:
-                self._dirty = True
-        return len(gone)
 
     # ------------------------------------------------------------------ items
 
@@ -146,17 +136,6 @@ class Catalog:
         except OSError:
             self.write_failures += 1
 
-    def get_thumb(self, sha: str):
-        try:
-            return np.load(os.path.join(self.items, sha + ".thumb.npy"), allow_pickle=False)
-        except Exception:
-            return None
-
-    def put_thumb(self, sha: str, arr: np.ndarray) -> None:
-        try:
-            _atomic_write(os.path.join(self.items, sha + ".thumb.npy"), lambda fh: np.save(fh, arr))
-        except OSError:
-            self.write_failures += 1
 
     # ------------------------------------------------------------------ header
 
@@ -176,24 +155,4 @@ class Catalog:
 
     # ------------------------------------------------------------------ light / flat
 
-    def light_get(self, sha: str, bayer):
-        d = self.get(sha, "light", LIGHT_VERSION)
-        if not isinstance(d, dict) or d.get("bayer") != bayer or not isinstance(d.get("metrics"), dict):
-            return None
-        thumb = self.get_thumb(sha)
-        if thumb is None:
-            return None
-        return d["metrics"], thumb
 
-    def light_put(self, sha: str, bayer, metrics: dict, thumb: np.ndarray) -> None:
-        self.put(sha, "light", LIGHT_VERSION, {"bayer": bayer, "metrics": metrics})
-        self.put_thumb(sha, thumb)
-
-    def flat_get(self, sha: str, bayer):
-        d = self.get(sha, "flatstats", FLAT_VERSION)
-        if not isinstance(d, dict) or d.get("bayer") != bayer or not isinstance(d.get("stats"), dict):
-            return None
-        return d["stats"]
-
-    def flat_put(self, sha: str, bayer, stats: dict) -> None:
-        self.put(sha, "flatstats", FLAT_VERSION, {"bayer": bayer, "stats": stats})

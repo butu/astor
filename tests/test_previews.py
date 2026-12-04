@@ -3,7 +3,6 @@ import hashlib
 import os
 
 import numpy as np
-import pytest
 from astropy.io import fits
 from PIL import Image
 
@@ -44,127 +43,6 @@ def _jpeg_size(p):
     with Image.open(p) as im:
         assert im.format == "JPEG"
         return im.size, im.mode
-
-
-def test_npy_fast_path_does_not_load_original(tmp_path, monkeypatch):
-    path = _light(str(tmp_path / "lights" / "a.fit"))
-    adir = str(tmp_path / "analysis")
-    _write_analysis(adir, path)
-
-    def boom(*a, **k):
-        raise AssertionError("imageio.load darf im npy-Pfad nicht laufen")
-    monkeypatch.setattr(previews.imageio, "load", boom)
-
-    out = previews.frame_thumbnail(path, adir, width=320)
-    assert out.startswith(os.path.join(adir, "frame-thumbs"))
-    size, mode = _jpeg_size(out)
-    assert max(size) <= 320 and mode == "L"
-
-
-def test_calibration_fallback_without_analysis_uses_preview(tmp_path):
-    path = _light(str(tmp_path / "darks" / "d.fit"))
-    adir = str(tmp_path / "analysis")
-    out = previews.frame_thumbnail(path, adir, width=320)
-    assert out.startswith(os.path.join(adir, "frame-thumbs"))
-    size, mode = _jpeg_size(out)
-    assert max(size) <= 320 and mode == "RGB"
-
-
-def test_stale_metrics_signature_falls_back(tmp_path, monkeypatch):
-    path = _light(str(tmp_path / "lights" / "a.fit"))
-    adir = str(tmp_path / "analysis")
-    _write_analysis(adir, path)
-    _light(path, value=5000)  # file changed -> file_sig no longer matches
-    calls = []
-    real = previews.frame_preview
-    monkeypatch.setattr(previews, "frame_preview", lambda *a, **k: calls.append(a) or real(*a, **k))
-    previews.frame_thumbnail(path, adir, width=320)
-    assert calls, "stale analysis thumbnail must not be used"
-
-
-def test_same_path_changed_gets_new_output(tmp_path):
-    path = _light(str(tmp_path / "lights" / "a.fit"), value=20000)
-    adir = str(tmp_path / "analysis")
-    _write_analysis(adir, path, npy_value=20000)
-    first = previews.frame_thumbnail(path, adir, width=320)
-    # Reanalysis with new content: new analysis thumbnail and new file signature.
-    _light(path, value=40000, shape=(64, 100))
-    _write_analysis(adir, path, npy_value=60000)
-    second = previews.frame_thumbnail(path, adir, width=320)
-    assert first != second
-    assert os.path.exists(first) and os.path.exists(second)
-
-
-def test_width_is_part_of_key(tmp_path):
-    path = _light(str(tmp_path / "lights" / "a.fit"))
-    adir = str(tmp_path / "analysis")
-    _write_analysis(adir, path)
-    a = previews.frame_thumbnail(path, adir, width=320)
-    b = previews.frame_thumbnail(path, adir, width=160)
-    assert a != b
-
-
-def test_failed_render_propagates_and_leaves_no_output(tmp_path, monkeypatch):
-    path = _light(str(tmp_path / "lights" / "a.fit"))
-    adir = str(tmp_path / "analysis")
-    _write_analysis(adir, path)
-
-    def fail(*a, **k):
-        raise RuntimeError("kaputt")
-    monkeypatch.setattr(previews, "_jpeg_from_thumb", fail)
-    with pytest.raises(RuntimeError):
-        previews.frame_thumbnail(path, adir, width=320)
-    tdir = os.path.join(adir, "frame-thumbs")
-    assert not os.path.isdir(tdir) or os.listdir(tdir) == []
-
-
-def test_change_during_render_stores_nothing_stale(tmp_path, monkeypatch):
-    path = _light(str(tmp_path / "lights" / "a.fit"))
-    adir = str(tmp_path / "analysis")
-    _write_analysis(adir, path)
-    real = previews._jpeg_from_thumb
-
-    def render_then_change(arr, width):
-        data = real(arr, width)
-        _light(path, value=1000, shape=(64, 98))  # original changed while rendering
-        return data
-    monkeypatch.setattr(previews, "_jpeg_from_thumb", render_then_change)
-    with pytest.raises(RuntimeError):
-        previews.frame_thumbnail(path, adir, width=320)
-    tdir = os.path.join(adir, "frame-thumbs")
-    assert not os.path.isdir(tdir) or not [f for f in os.listdir(tdir) if f.endswith(".jpg")]
-
-
-def test_original_file_unchanged(tmp_path):
-    path = _light(str(tmp_path / "lights" / "a.fit"))
-    adir = str(tmp_path / "analysis")
-    _write_analysis(adir, path)
-    before = _sha(path)
-    previews.frame_thumbnail(path, adir, width=320)
-    assert _sha(path) == before
-
-
-def test_cache_hit_returns_same_path(tmp_path):
-    path = _light(str(tmp_path / "lights" / "a.fit"))
-    adir = str(tmp_path / "analysis")
-    _write_analysis(adir, path)
-    assert previews.frame_thumbnail(path, adir) == previews.frame_thumbnail(path, adir)
-
-
-@pytest.mark.parametrize("payload", ["garbage", "wrong-shape"])
-def test_corrupt_or_wrong_shape_npy_is_a_miss(tmp_path, payload):
-    path = _light(str(tmp_path / "lights" / "a.fit"))
-    adir = str(tmp_path / "analysis")
-    _write_analysis(adir, path)
-    if payload == "garbage":
-        with open(_thumb_file(adir, path), "wb") as fh:
-            fh.write(b"not a npy file at all")
-    else:
-        np.save(_thumb_file(adir, path), np.zeros(10, dtype=np.float32))  # 1-D, not an image
-    out = previews.frame_thumbnail(path, adir, width=320)
-    assert out.startswith(os.path.join(adir, "frame-thumbs"))
-    size, mode = _jpeg_size(out)
-    assert max(size) <= 320 and mode == "RGB"  # raw fallback
 
 
 def test_frame_preview_downsamples_before_stretch(tmp_path, monkeypatch):

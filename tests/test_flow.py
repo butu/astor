@@ -322,7 +322,6 @@ def test_plan_settings_reasons_and_edits(env):
     assert {r["filter"]: r for r in p4["runs"]}["RGB"]["enabled"] is False
     with pytest.raises(ValueError):
         fp.edit_plan(db, pid, ws.root, options={"turbo": True})
-    assert fp.explain(p4)[0].startswith("RGB: 3 Lights")
 
 
 def test_rejection_rules():

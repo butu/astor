@@ -23,6 +23,3 @@ def test_stars_in_original_pixels_and_cached(tmp_path):
     assert again == d                                         # aus dem Cache
 
 
-def test_distortion_matches_staralignment_rule():
-    assert abs(starmap.distortion(0) - 0.785) < 0.001
-    assert 0.58 < starmap.distortion(0.66) < 0.60          # NGC 3486: unter WBPP-Grenze 0,6 → verworfen

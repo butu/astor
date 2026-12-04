@@ -4,15 +4,12 @@ import json
 import os
 import subprocess
 import sys
-import threading
 
 import pytest
 
-from astrostack import appclient, claude_link, mcp
-from astrostack.engines import pixinsight as pi
+from astrostack import claude_link, mcp
 
 from .conftest import NINA_LIGHT, make_fits
-from .fake_pixinsight import ProcRunner
 from .test_calibcheck import _flat_header, synth_flat
 from .test_hardening import star_field
 

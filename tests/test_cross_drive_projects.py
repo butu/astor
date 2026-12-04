@@ -1,18 +1,14 @@
 """Cross-drive references: assets stay usable and stack previews stay allow-listed."""
-import json
 import ntpath
 import os
-import threading
 import urllib.error
 import urllib.parse
 import urllib.request
-from http.server import ThreadingHTTPServer
 from types import SimpleNamespace
 
 import pytest
 
-from astrostack import assets, project
-from astrostack.settings import Settings
+from astrostack import assets
 
 
 def _pdir(tmp_path):

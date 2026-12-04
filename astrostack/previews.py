@@ -40,10 +40,6 @@ class _SourceChanged(RuntimeError):
     """The original changed while it was being rendered; nothing stale may be cached."""
 
 
-class _BadThumbnail(Exception):
-    """Analysis thumbnail unreadable or malformed; callers fall back to the raw preview."""
-
-
 def _atomic_write(out: str, data: bytes) -> None:
     # Own temp file + os.replace so readers never see a half-written JPEG.
     d = os.path.dirname(out)
@@ -436,10 +432,6 @@ def _variant_ready(rec: dict, root: str, variant: str) -> bool:
         return False
 
 
-def _record_ready(rec: dict | None, root: str) -> bool:
-    return bool(rec and _variant_ready(rec, root, "thumb") and _variant_ready(rec, root, "screen"))
-
-
 def _error_record(sha, bayer, sig, reason) -> dict:
     return {"sha256": sha, "bayer": bayer, "file_sig": sig,
             "key": _render_key(sha, bayer) if sha else None,
@@ -447,23 +439,6 @@ def _error_record(sha, bayer, sig, reason) -> dict:
 
 
 _MISSING = object()
-
-
-def _frame_field(frame, name: str, default=None):
-    """Accept FrameMeta and the plain dicts persisted in project frame indexes."""
-    if isinstance(frame, dict):
-        return frame.get(name, default)
-    return getattr(frame, name, default)
-
-
-def _bayer_from_source(path: str, cat) -> str | None:
-    """Legacy frame dicts lack bayer; prefer the persisted header cache over a fresh NAS read."""
-    if cat:
-        try:
-            return fitsmeta.from_header(cat.header(path), path).bayer
-        except Exception:  # noqa: BLE001 – fall back to a direct header read
-            pass
-    return fitsmeta.read_meta(path).bayer
 
 
 def _record_from_raw(path: str, bayer, raw, sha: str, sig: str, root: str) -> dict:
@@ -501,80 +476,6 @@ def failure_record(sha, bayer, sig, reason) -> dict:
     return _error_record(sha, bayer, sig, reason)
 
 
-def prepare_frames(frames, analysis_dir: str, preview_cache_dir: str | None = None,
-                   catalog_dir: str | None = None, log=None) -> dict:
-    """Explicit preparation for browse: read each original at most once and cache thumb + screen."""
-    root = cache_root(preview_cache_dir)
-    manifest = _read_manifest(analysis_dir)
-    cat = catalog.open_catalog(catalog_dir) if catalog_dir else None
-    rows = {}
-    owned = set()
-    if not cat:   # analysis already recorded content hashes; avoid re-reading the original for them
-        try:
-            from . import analyze as an
-            rows = an._read_csv_rows(os.path.join(analysis_dir, "metrics.csv"))
-        except Exception:  # noqa: BLE001 – preview preparation must not depend on the metrics format
-            rows = {}
-    for f in frames:
-        path = _frame_field(f, "path")
-        bayer = _frame_field(f, "bayer", _MISSING)
-        if bayer is None and isinstance(f, dict):
-            # Legacy project frame dicts may carry bayer=None even for CFA files; treat as absent.
-            bayer = _MISSING
-        old = _lookup(manifest, path)
-        sha = sig = None
-        try:
-            if cat:
-                sha, sig = cat.resolve(path)
-            else:
-                sig = catalog.file_sig(path)
-                row = rows.get(path) or {}
-                sha = row.get("sha256") if row.get("file_sig") == sig else None
-                if not sha:
-                    sha = catalog.sha256_file(path)
-            if sha is None:
-                raise _SourceChanged("Datei änderte sich während der Prüfung")
-            if bayer is _MISSING:   # project frame indexes omit the Bayer pattern
-                if old and old.get("sha256") == sha and old.get("bayer") is not None:
-                    bayer = old["bayer"]
-                else:
-                    bayer = _bayer_from_source(path, cat)
-            if (old and old.get("sha256") == sha and old.get("bayer") == bayer
-                    and old.get("file_sig") == sig and _record_ready(old, root)):
-                continue
-            raw = imageio.load(path)
-            manifest["frames"][path] = _record_from_raw(path, bayer, raw, sha, sig, root)
-            owned.add(path)
-        except Exception as e:  # noqa: BLE001 – one unreadable frame stays an error record
-            if old and old.get("variants"):
-                old["errors"] = dict(old.get("errors") or {}, prepare=str(e))
-                manifest["frames"][path] = old
-            else:
-                manifest["frames"][path] = _error_record(sha, bayer, sig, e)
-            owned.add(path)
-            if log:
-                log("Vorschau nicht möglich: %s (%s)" % (os.path.basename(path), e))
-    _write_manifest(analysis_dir, manifest, frame_keys=owned)
-    return manifest
-
-
-def record_media(analysis_dir: str, records: dict) -> dict:
-    """Merge records produced during measurement and persist the project manifest."""
-    manifest = _read_manifest(analysis_dir)
-    for path, rec in (records or {}).items():
-        if isinstance(rec, dict):
-            manifest["frames"][path] = rec
-    _write_manifest(analysis_dir, manifest, frame_keys=set(records or {}))
-    return manifest
-
-
-def missing_frames(frames, analysis_dir: str, preview_cache_dir: str | None = None) -> list:
-    """Frames without a complete thumb + screen pair; cached reads never touch originals."""
-    root = cache_root(preview_cache_dir)
-    manifest = _read_manifest(analysis_dir)
-    return [f for f in frames if not _record_ready(_lookup(manifest, _frame_field(f, "path")), root)]
-
-
 def _media_from_record(rec: dict | None, root: str, variant: str) -> dict | None:
     if not rec or rec.get("errors", {}).get(variant) or not _variant_ready(rec, root, variant):
         return None
@@ -596,27 +497,6 @@ def cached_media(path: str, analysis_dir: str, variant: str = "screen",
         raise ValueError("unbekannte Vorschau-Variante: %s" % variant)
     rec = _lookup(_read_manifest(analysis_dir), path)
     return _media_from_record(rec, cache_root(preview_cache_dir), variant)
-
-
-def cached_media_bulk(paths, analysis_dir: str, variants=("thumb", "screen", "full"),
-                      preview_cache_dir: str | None = None) -> dict[str, dict]:
-    """One manifest read for a whole frame list; project_frames avoids 3 lookups per row."""
-    bad = [v for v in variants if v not in VARIANTS]
-    if bad:
-        raise ValueError("unbekannte Vorschau-Variante: %s" % bad[0])
-    root = cache_root(preview_cache_dir)
-    manifest = _read_manifest(analysis_dir)
-    frames = manifest.get("frames") or {}
-    fallback = None
-    out: dict[str, dict] = {}
-    for path in paths:
-        rec = frames.get(path)
-        if rec is None:   # windows casing/relative call sites; build the normalized map once per bulk call
-            if fallback is None:
-                fallback = {os.path.normcase(os.path.abspath(k)): v for k, v in frames.items()}
-            rec = fallback.get(os.path.normcase(os.path.abspath(path)))
-        out[path] = {v: _media_from_record(rec, root, v) for v in variants}
-    return out
 
 
 def full_prepare(path: str, analysis_dir: str, preview_cache_dir: str | None = None) -> dict:
@@ -674,62 +554,3 @@ def full_prepare(path: str, analysis_dir: str, preview_cache_dir: str | None = N
 prepare_full = full_prepare   # explicit zoom helper; mirrors the task contract naming
 
 
-def _valid_analysis_thumb(path: str, analysis_dir: str, sig: str):
-    """Path to the analysis thumbnail (.npy), only if metrics.csv matches the current file."""
-    from . import analyze as an
-    row = an._read_csv_rows(os.path.join(analysis_dir, "metrics.csv")).get(path)
-    if not row or row.get("file_sig") != sig or row.get("metrics_ver") != str(catalog.LIGHT_VERSION):
-        return None
-    npy = os.path.join(analysis_dir, "thumbs", an.thumb_name(path))
-    return npy if os.path.isfile(npy) else None
-
-
-def _load_thumb(npy: str) -> np.ndarray:
-    try:
-        a = np.load(npy, allow_pickle=False)
-    except (OSError, ValueError) as e:
-        raise _BadThumbnail(str(e)) from e
-    if a.ndim != 2 or a.size == 0 or a.dtype.kind not in "fiu":
-        raise _BadThumbnail("shape %s dtype %s" % (a.shape, a.dtype))
-    if a.dtype.kind == "f" and not np.isfinite(a).all():
-        raise _BadThumbnail("non-finite values")
-    return a
-
-
-def _jpeg_from_thumb(a: np.ndarray, width: int) -> bytes:
-    from PIL import Image
-    st = stretch(a.astype(np.float32) / 65535.0, target=0.2)
-    im = Image.fromarray((st * 255).astype(np.uint8), mode="L")
-    im.thumbnail((width, width), Image.LANCZOS)
-    return _jpeg_bytes(im)
-
-
-def frame_thumbnail(path: str, analysis_dir: str, width: int = 320) -> str:
-    """Legacy renderer used by explicit prepare; browse endpoints serve cached_media instead."""
-    sig = catalog.file_sig(path)
-    out_dir = os.path.join(analysis_dir, "frame-thumbs")
-    npy = _valid_analysis_thumb(path, analysis_dir, sig)
-    if npy is not None:
-        try:
-            stamp = catalog.file_sig(npy)
-        except OSError:
-            npy = None
-    if npy is not None:
-        key = hashlib.sha1(("%s|%s|%d|%s" % (os.path.abspath(path), sig, width, stamp)).encode()).hexdigest()[:20]
-        out = os.path.join(out_dir, key + ".jpg")
-        if os.path.exists(out):
-            return out
-        try:
-            arr = _load_thumb(npy)
-        except _BadThumbnail:
-            npy = None
-    if npy is None:
-        return frame_preview(path, out_dir, width=width)
-    with _RENDER_SLOTS:
-        if os.path.exists(out):
-            return out
-        data = _jpeg_from_thumb(arr, width)
-        if catalog.file_sig(path) != sig or catalog.file_sig(npy) != stamp:
-            raise RuntimeError("Analysis state changed during rendering: %s" % os.path.basename(path))
-        _atomic_write(out, data)
-    return out

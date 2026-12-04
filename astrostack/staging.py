@@ -296,20 +296,3 @@ def prepare(run: dict, calib: dict, reference: str | None, jobdir: str, cache_ro
     return lay
 
 
-def prune_cache(cache_root: str, days: int = CACHE_DAYS) -> int:
-    """Kopien vom Netzlaufwerk, die länger nicht benutzt wurden, löschen (nur eigene Cache-Dateien)."""
-    import time
-    root = os.path.join(cache_root, "staged")
-    if not os.path.isdir(root):
-        return 0
-    limit, n = time.time() - days * 86400, 0
-    for d, _dirs, files in os.walk(root):
-        for f in files:
-            p = os.path.join(d, f)
-            try:
-                if os.path.getmtime(p) < limit:
-                    os.unlink(p)
-                    n += 1
-            except OSError:
-                pass
-    return n

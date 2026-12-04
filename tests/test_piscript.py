@@ -1,6 +1,4 @@
 """Eigenes PixInsight-Skript ausführen: Prüfungen, Ausgabe, Abbruch, Zeitlimit, App und MCP."""
-import json
-import os
 import subprocess
 import sys
 import threading

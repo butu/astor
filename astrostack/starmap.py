@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 import os
 
 import numpy as np
@@ -26,11 +25,6 @@ def _key(path: str) -> str:
     except OSError:
         sig = path
     return hashlib.sha1(("%d|%s" % (VERSION, sig)).encode("utf-8")).hexdigest()[:20]
-
-
-def distortion(ecc: float) -> float:
-    """StarAlignment-Maß Fläche/umschreibendes Quadrat einer Ellipse: π/4 · b/a."""
-    return math.pi / 4 * math.sqrt(max(0.0, 1 - ecc * ecc))
 
 
 def compute(path: str, bayer: str | None, hot: bool = False, raw=None) -> dict:

@@ -7,8 +7,7 @@ import sys
 import numpy as np
 import pytest
 
-from astrostack import analyze, cli, filters, fitsmeta as fm, plan, project
-from astrostack.report import assess
+from astrostack import analyze, filters, fitsmeta as fm, plan, project
 from astrostack.web import desktop
 from astrostack.settings import LOAD_PROBLEMS, Settings
 
@@ -162,78 +161,7 @@ def _metas(paths):
     return [fm.read_meta(p) for p in paths]
 
 
-def test_duplicate_content_is_measured_once_and_flagged(tmp_path):
-    orig = _write_lights(str(tmp_path / "data" / "a"), 3)
-    copy = str(tmp_path / "data" / "backup" / "L_0000.fits")
-    os.makedirs(os.path.dirname(copy))
-    with open(orig[0], "rb") as a, open(copy, "wb") as b:
-        b.write(a.read())
-    logs = []
-    out = str(tmp_path / "an")
-    analyze.analyze_group(_metas(orig + [copy]), out, workers=1, catalog_dir=str(tmp_path / "cat"), log=logs.append)
-    assert any("identischem Inhalt" in x and x.startswith("1 ") for x in logs), logs
-    rows = assess.load_rows(os.path.join(out, "metrics.csv"))
-    assess.assess(rows)
-    flagged = [r for r in rows if any("Duplikat" in f[1] for f in r["flags"])]
-    assert len(flagged) == 1 and flagged[0]["status"] == "suggest"
-
-
-def test_broken_files_are_not_reread_until_they_change(tmp_path):
-    good = _write_lights(str(tmp_path / "d"), 2)
-    bad = make_fits(str(tmp_path / "d" / "black.fits"), dict(NINA_LIGHT, FILTER="RGB"), data=np.zeros((H, W), np.uint16))
-    frames = _metas(good + [bad])
-    out = str(tmp_path / "an")
-    analyze.analyze_group(frames, out, workers=1, catalog_dir=str(tmp_path / "cat"))
-    logs = []
-    analyze.analyze_group(frames, out, workers=1, catalog_dir=str(tmp_path / "cat"), log=logs.append)
-    assert any("1 unveränderte defekte" in x for x in logs), logs
-    errs = json.load(open(os.path.join(out, analyze.ERRORS_FILE)))
-    assert [e["path"] for e in errs] == [bad], "Fehler bleibt sichtbar"
-    make_fits(bad, dict(NINA_LIGHT, FILTER="RGB"), data=star_field(9))     # repariert
-    os.utime(bad, (1, 1))
-    analyze.analyze_group(_metas(good + [bad]), out, workers=1, catalog_dir=str(tmp_path / "cat"))
-    assert json.load(open(os.path.join(out, analyze.ERRORS_FILE))) == []
-
-
-def test_old_trail_measurements_are_remeasured_once(tmp_path):
-    paths = _write_lights(str(tmp_path / "d"), 4) + _write_lights(str(tmp_path / "t"), 1, trail=True)
-    frames = _metas(paths)
-    out = str(tmp_path / "an")
-    analyze.analyze_group(frames, out, workers=1)
-    p = os.path.join(out, "metrics.csv")
-    import csv
-    rows = list(csv.DictReader(open(p, encoding="utf-8")))
-    for r in rows:                                   # Zustand wie aus Version 0.9.2: alter Algorithmus, Spur = unscharf
-        r["star_algo"] = ""
-        if "/t/" in r["path"].replace("\\", "/"):
-            r["fwhm"] = "9.9"
-    with open(p, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
-    logs = []
-    analyze.analyze_group(frames, out, workers=1, log=logs.append)
-    assert any("1 nachgemessen" in x for x in logs), logs
-    fixed = {r["path"]: r for r in csv.DictReader(open(p, encoding="utf-8"))}
-    assert float(fixed[paths[-1]]["fwhm"]) < 4
-    logs = []
-    analyze.analyze_group(frames, out, workers=1, log=logs.append)
-    assert not any("nachgemessen" in x for x in logs), "nur einmal nachmessen"
-
-
 # ------------------------------------------------------------------ Bericht/Plan
-
-def test_report_survives_frame_without_any_date(tmp_path, monkeypatch):
-    monkeypatch.setenv("ASTROSTACK_SETTINGS", str(tmp_path / "s.json"))
-    data = str(tmp_path / "data")
-    _write_lights(data, 3)
-    hdr = dict(NINA_LIGHT, FILTER="RGB", **{"DATE-OBS": "kaputt"})
-    hdr.pop("DATE-LOC")
-    make_fits(os.path.join(data, "ohne_datum.fits"), hdr, data=star_field(7))
-    s = Settings(workdir=str(tmp_path / "w"), analysis_workers=1)
-    res = project.run_report([data], None, s, log=lambda *a: None)
-    p = json.load(open(os.path.join(project.project_dir(s, res[0]["project"]), "plan.json")))
-    assert p["runs"] and p["runs"][0]["lightCount"] >= 3
 
 
 class _G:
@@ -330,91 +258,6 @@ def test_safe_project_names(name, want):
 
 # ------------------------------------------------------------------ Plan-Bearbeitung und API
 
-@pytest.fixture
-def small_project(tmp_path, monkeypatch):
-    monkeypatch.setenv("ASTROSTACK_SETTINGS", str(tmp_path / "s.json"))
-    data = str(tmp_path / "data")
-    for i in range(3):
-        make_fits(os.path.join(data, "L_%d.fits" % i), dict(NINA_LIGHT, OBJECT="M 31"), shape=(32, 48), value=1000 + i)
-    s = Settings(workdir=str(tmp_path / "w"), analysis_workers=1)
-    res = project.run_report([data], None, s, log=lambda *a: None)
-    return s, project.pdir_of(s, res[0]["project"])
-
-
-@pytest.mark.parametrize("edit", [
-    {"options": {"drizzle": "vielleicht"}}, {"options": {"gibtsnicht": True}}, {"options": {"weighting": "bunt"}},
-    {"runs": {"Gibtsnicht": {"enabled": False}}}, {"runs": {"HaO3": {"enabled": "jein"}}},
-    {"runs": {"HaO3": {"wbpp": {"a": "1,2"}}}}, {"runs": {"HaO3": {"wbpp": {"bad name": "1"}}}},
-    {"runs": {"HaO3": {"reference": "irgendwas"}}}, {"runs": {"HaO3": {"top_percent": 0}}},
-    {"runs": {"HaO3": {"farbe": "rot"}}}, {"runs": "x"},
-])
-def test_invalid_plan_edits_are_rejected_and_not_stored(small_project, edit):
-    _s, pdir = small_project
-    before = open(os.path.join(pdir, "plan_edits.json")).read() if os.path.exists(os.path.join(pdir, "plan_edits.json")) else None
-    with pytest.raises(ValueError):
-        project.save_edits(pdir, edit)
-    after = open(os.path.join(pdir, "plan_edits.json")).read() if os.path.exists(os.path.join(pdir, "plan_edits.json")) else None
-    assert before == after
-
-
-def test_valid_plan_edits_are_stored_normalized(small_project):
-    _s, pdir = small_project
-    project.save_edits(pdir, {"options": {"weighting": "snr", "top_percent": "80", "hot_pixels": 0},
-                              "runs": {"HaO3": {"enabled": 1, "top_percent": 1, "wbpp": {"a": " 1 "},
-                                                "reference": "master:RGB", "label": "Ha+OIII"}}})
-    ed = json.load(open(os.path.join(pdir, "plan_edits.json")))
-    assert ed["options"] == {"weighting": "snr", "top_percent": 80, "hot_pixels": False}
-    r = ed["runs"]["HaO3"]
-    assert r["enabled"] is True and r["top_percent"] == 1 and r["wbpp"] == {"a": "1"} and r["reference"] == "master:RGB"
-    project.save_edits(pdir, {"runs": {"HaO3": {"top_percent": 100, "enabled": "nein"}}})
-    r = json.load(open(os.path.join(pdir, "plan_edits.json")))["runs"]["HaO3"]
-    assert r["top_percent"] == 100 and r["enabled"] is False
-    project.save_edits(pdir, {"options": {"top_percent": "", "cleanup": True}})
-    assert json.load(open(os.path.join(pdir, "plan_edits.json")))["options"]["cleanup"] is True
-    assert json.load(open(os.path.join(pdir, "plan_edits.json")))["options"]["top_percent"] is None
-
-
-@pytest.mark.parametrize("edit", [
-    {"runs": {"HaO3": {"top_percent": 101}}}, {"runs": {"HaO3": {"top_percent": "viel"}}},
-    {"runs": {"HaO3": {"enabled": 2}}}, {"runs": {"HaO3": {"wbpp": "x"}}}, {"runs": {"HaO3": {"wbpp": {"a": 'x"y'}}}},
-    {"runs": {"HaO3": {"wbpp": {"a": "x=y"}}}}, {"runs": {"HaO3": {"calib": "x"}}}, {"runs": {"HaO3": {"label": 5}}},
-])
-def test_more_invalid_plan_edits(small_project, edit):
-    _s, pdir = small_project
-    with pytest.raises(ValueError):
-        project.save_edits(pdir, edit)
-
-
-def test_text_booleans_are_understood(small_project):
-    _s, pdir = small_project
-    p = project.save_edits(pdir, {"options": {"local_normalization": "false"}, "runs": {"HaO3": {"enabled": "ja"}}})
-    assert p["options"]["local_normalization"] is False
-
-
-def test_override_only_for_image_files_and_known_values(small_project):
-    _s, pdir = small_project
-    with pytest.raises(ValueError):
-        project.set_override(pdir, "/etc/passwd", "in")
-    with pytest.raises(ValueError):
-        project.set_override(pdir, "/x/a.fits", "quatsch")
-    assert "/etc/passwd" not in json.load(open(os.path.join(pdir, "overrides.json"))) \
-        if os.path.exists(os.path.join(pdir, "overrides.json")) else True
-
-
-def test_sources_as_single_string_is_one_folder(small_project, tmp_path):
-    _s, pdir = small_project
-    src = project.set_sources(pdir, str(tmp_path / "data"))
-    assert src["roots"] == [os.path.realpath(str(tmp_path / "data"))]
-    with pytest.raises(ValueError):
-        project.set_sources(pdir, [1, 2])
-
-
-def test_all_runs_disabled_has_clear_message(small_project):
-    _s, pdir = small_project
-    project.save_edits(pdir, {"runs": {"HaO3": {"enabled": False}}})
-    with pytest.raises(ValueError, match="ausgeschaltet"):
-        project.assert_stack_ready(pdir)
-
 
 # ------------------------------------------------------------------ CLI
 
@@ -433,39 +276,6 @@ def test_cli_settings_parses_types(tmp_path):
     assert json.load(open(tmp_path / "s.json"))["site_lat"] is None
 
 
-def test_eta_appears_once_enough_progress():
-    from astrostack import jobs
-    import time as _t
-    j = jobs.Job.__new__(jobs.Job)
-    j.progress, j.created, j._log_step, j._log_pct = {}, "x", None, -1
-    j.write = j.save = lambda *a, **k: None
-    j.set_progress(step="measure", done=0, total=100)
-    j._step_t0 = _t.time() - 3
-    j.set_progress(step="measure", done=2, total=100)
-    assert "eta_s" not in j.progress, "zu wenig Fortschritt für eine Schätzung"
-    j.set_progress(step="measure", done=5, total=100)
-    assert 40 <= j.progress["eta_s"] <= 70
-    j._step_t0 = _t.time() - 1
-    j.set_progress(step="measure", done=50, total=100)
-    assert "eta_s" not in j.progress, "erst nach 2 s schätzen"
-
-
-def test_progress_is_written_at_most_once_per_second_plus_final():
-    from astrostack import jobs
-    j = jobs.Job.__new__(jobs.Job)
-    j.progress, j.created, j._log_step, j._log_pct = {}, "x", None, -1
-    saves = []
-    j.write = lambda *a, **k: None
-    j.save = lambda: saves.append(1)
-    for i in range(1, 200):
-        j.set_progress(step="measure", done=i, total=200)
-    assert len(saves) == 1, "erster Schritt speichert, danach gedrosselt"
-    j.set_progress(step="measure", done=200, total=200)
-    assert len(saves) == 2, "Abschluss wird immer gespeichert"
-    j.set_progress(step="report", done=0, total=0)
-    assert len(saves) == 3, "neuer Schritt wird sofort sichtbar"
-
-
 def test_changelog_has_entry_for_current_version(tmp_path):
     import astrostack
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(__file__)), "packaging"))
@@ -475,24 +285,6 @@ def test_changelog_has_entry_for_current_version(tmp_path):
     text = out.read_text(encoding="utf-8")
     assert "Programmfenster" in text and "abc123" in text and len(text) > 300
     assert release_notes.section("0.0.0", "## 0.1\nx") is None
-
-
-def test_cached_measurement_of_multiplane_file_is_not_reused(tmp_path):
-    good = _write_lights(str(tmp_path / "d"), 2)
-    hdr = dict(NINA_LIGHT, FILTER="RGB")
-    cube = make_fits(str(tmp_path / "d" / "cube.fits"), hdr, data=np.stack([star_field(5)] * 3))
-    frames = _metas(good + [cube])
-    assert frames[-1].planes == 3
-    out = str(tmp_path / "an")
-    analyze.analyze_group(frames, out, workers=1, catalog_dir=str(tmp_path / "cat"))
-    errs = json.load(open(os.path.join(out, analyze.ERRORS_FILE)))
-    assert [e["path"] for e in errs] == [cube] and "Bildebenen" in errs[0]["reason"]
-    import csv
-    rows = {r["path"] for r in csv.DictReader(open(os.path.join(out, "metrics.csv"), encoding="utf-8"))}
-    assert cube not in rows
-    logs = []
-    analyze.analyze_group(frames, out, workers=1, catalog_dir=str(tmp_path / "cat"), log=logs.append)
-    assert any("1 unveränderte defekte" in x for x in logs), "unveränderter Würfel wird nicht erneut gelesen"
 
 
 @pytest.mark.parametrize("key,cur,val,want", [

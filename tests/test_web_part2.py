@@ -1,6 +1,5 @@
 """Neue Oberfläche, Teil 2 (Server + Core): Stack-Qualität und Vorschau, Vergleich, Galerie, Watcher, Verlauf,
 Datenbank-Sicherung mit Wiederherstellen, MCP auf Core, Kommandozeile ``neu``."""
-import io
 import json
 import os
 import time
@@ -9,8 +8,7 @@ import numpy as np
 import pytest
 from scipy import ndimage as ndi
 
-from astrostack import cli, core, gallery, history, stackview, xisf
-from astrostack import db as dbm
+from astrostack import cli, gallery, history, stackview, xisf
 from astrostack.watcher import Watcher, signature
 
 from .test_core import c  # noqa: F401

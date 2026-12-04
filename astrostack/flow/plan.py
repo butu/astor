@@ -444,13 +444,3 @@ def wbpp_values(run: dict) -> dict:
     return p
 
 
-def explain(plan: dict) -> list[str]:
-    """Kurzfassung in Klartext (für Bericht, CLI und KI)."""
-    out = []
-    for r in plan.get("runs", []):
-        state = "an" if r["enabled"] else "aus (%s)" % (r["why_off"] or "abgeschaltet")
-        out.append("%s: %d Lights, %.1f h, %d Nächte – %s" % (r["name"], r["lights"], r["hours"], len(r["nights"]),
-                                                              state))
-    if plan.get("free_gb") is not None and plan["need_gb"] > plan["free_gb"]:
-        out.append("Zu wenig Platz: %.1f GB nötig, %.1f GB frei." % (plan["need_gb"], plan["free_gb"]))
-    return out

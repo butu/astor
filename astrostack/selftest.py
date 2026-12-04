@@ -7,10 +7,7 @@ eigenen Arbeitsordner (``<arbeitsverzeichnis>/selbsttest``) und erscheint nicht 
 """
 from __future__ import annotations
 
-import datetime
-import json
 import os
-import time
 
 import numpy as np
 
@@ -85,86 +82,3 @@ def make_dataset(folder: str, log=print) -> str:
     return root
 
 
-def environment(settings, folder: str) -> dict:
-    from . import staging, system
-    from .engines.pixinsight import is_remote_path
-    wd = os.path.join(settings.workdir, "selbsttest")
-    os.makedirs(wd, exist_ok=True)
-    pi_dir = os.path.dirname(os.path.dirname(settings.pixinsight))
-    version = None
-    for cand in (os.path.join(pi_dir, "doc", "PixInsight.txt"), os.path.join(pi_dir, "bin", "version.txt")):
-        if os.path.exists(cand):
-            try:
-                version = open(cand, encoding="utf-8", errors="replace").readline().strip()[:80]
-            except OSError:
-                pass
-    return dict(
-        pixinsight=settings.pixinsight, pixinsight_ok=os.path.exists(settings.pixinsight),
-        wbpp_ok=os.path.exists(settings.wbpp_script), pixinsight_version=version,
-        symlinks_allowed=staging.symlinks_allowed(wd), long_paths=staging.long_paths_enabled(),
-        test_folder=folder, test_folder_remote=is_remote_path(folder),
-        workdir=settings.workdir, workdir_free_gb=system.free_disk_gb(settings.workdir))
-
-
-def run(settings, folder: str, log=print, progress=None, cancel=None, with_pixinsight: bool = True,
-        runner_factory=None) -> dict:
-    from dataclasses import replace
-
-    from . import project
-    from .engines import pixinsight as pi
-    t0 = time.time()
-    res = dict(started=datetime.datetime.now().isoformat(timespec="seconds"), steps=[])
-
-    def step(name, ok, detail=""):
-        res["steps"].append(dict(name=name, ok=ok, detail=detail))
-        log("%s %s%s" % ("✓" if ok else "✗", name, (" – " + detail) if detail else ""))
-
-    env = environment(settings, folder)
-    res["environment"] = env
-    step("PixInsight gefunden", env["pixinsight_ok"] and env["wbpp_ok"], env["pixinsight"])
-    step("Datei-Symlinks erlaubt (Entwicklermodus)", env["symlinks_allowed"],
-         "" if env["symlinks_allowed"] else "ohne: Dateien vom Netzlaufwerk werden kopiert")
-    if env["long_paths"] is not None:
-        step("Lange Pfade (LongPathsEnabled)", env["long_paths"], "" if env["long_paths"] else "Pfade > 260 Zeichen scheitern")
-    step("Testordner auf Netzlaufwerk", True, "ja" if env["test_folder_remote"] else "nein (lokal)")
-    if progress:
-        progress(stage="Testdaten anlegen", step="scan", done=0, total=3)
-    root = make_dataset(folder, log)
-    s2 = replace(settings, workdir=os.path.join(settings.workdir, "selbsttest"), open_results=False)
-    if progress:
-        progress(stage="Testdaten analysieren", step="measure", done=1, total=3)
-    rep = project.run_report([root], None, s2, log=log, cancel=cancel)
-    pdir = project.pdir_of(s2, rep[0]["project"])
-    plan = project.apply_edits(pdir)
-    plan["workdir"] = pdir
-    groups = len(plan["runs"][0].get("flat_groups") or []) if plan.get("runs") else 0
-    step("Analyse", bool(plan.get("runs")), "%d Lights, %d Flat-Gruppen" % (plan.get("total_frames") or 0, groups))
-    if with_pixinsight and (env["pixinsight_ok"] or runner_factory):
-        if progress:
-            progress(stage="Stacken mit PixInsight", step="stack", done=2, total=3)
-        for r in plan["runs"]:
-            r["gb"] = min(r.get("gb") or 0, 1)
-        st = pi.run_plan(plan, s2, log=log, cancel=cancel, open_results=False, runner_factory=runner_factory)
-        res["stack"] = dict(state=st.state, error=st.error, causes=st.causes, finals=st.finals)
-        step("Stacking mit PixInsight", st.state == "done", st.error or ", ".join(os.path.basename(f) for f in st.finals))
-        jobs = sorted(os.listdir(os.path.join(pdir, "runs")))
-        jobdir = os.path.join(pdir, "runs", jobs[-1]) if jobs else None
-        if jobdir:
-            res["jobdir"] = jobdir
-            for r in plan["runs"]:
-                out = os.path.join(jobdir, pi.safe_file(r["name"]))
-                if os.path.isdir(os.path.join(out, "logs")):
-                    cc = pi.cc_check(out)
-                    res.setdefault("cosmetic", {})[r["name"]] = {k: v for k, v in cc.items() if k != "log"}
-                    from . import wbpplog
-                    res.setdefault("wbpp_causes", {})[r["name"]] = wbpplog.diagnose(out)
-    else:
-        step("Stacking mit PixInsight", False, "übersprungen (PixInsight nicht gefunden)")
-    res["ok"] = all(s["ok"] for s in res["steps"] if not s["name"].startswith(("Datei-Symlinks", "Testordner")))
-    res["duration_s"] = round(time.time() - t0, 1)
-    out = os.path.join(settings.workdir, "selbsttest", "bericht-%s.json" % datetime.datetime.now().strftime("%Y%m%d-%H%M%S"))
-    with open(out, "w", encoding="utf-8") as fh:
-        json.dump(res, fh, indent=2, ensure_ascii=False, default=str)
-    res["report"] = out
-    log("Bericht: " + out)
-    return res

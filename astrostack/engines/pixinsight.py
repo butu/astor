@@ -15,12 +15,9 @@ import glob
 import hashlib
 import json
 import os
-import shlex
 import shutil
-import subprocess
 import sys
 import re
-import threading
 import time
 from dataclasses import dataclass, field
 
@@ -278,45 +275,7 @@ def safe_file(name: str) -> str:
     return "".join(ch for ch in name if ch.isalnum() or ch in "-_") or "Ziel"
 
 
-def archive_existing(path: str):  # (ältere Versionen; neue Dateinamen sind eindeutig)
-    """Vorhandenes Ergebnis nicht überschreiben, sondern nach final/_alt verschieben."""
-    if os.path.exists(path):
-        alt = os.path.join(os.path.dirname(path), "_alt")
-        os.makedirs(alt, exist_ok=True)
-        stamp = datetime.datetime.fromtimestamp(os.path.getmtime(path)).strftime("%Y%m%d-%H%M")
-        base, ext = os.path.splitext(os.path.basename(path))
-        shutil.move(path, os.path.join(alt, "%s_%s%s" % (base, stamp, ext)))
-
-
 # ---------------------------------------------------------------- Ausführung
-
-class Runner:
-    """Startet PixInsight und wartet – austauschbar für Tests."""
-
-    def __init__(self, exe: str):
-        self.exe = exe
-        self.proc = None
-
-    def start(self, script: str, items: list[str]):
-        cmd = build_command(self.exe, script, items)
-        if sys.platform == "win32":
-            self.proc = subprocess.Popen(cmd, creationflags=0x08000000,  # CREATE_NO_WINDOW
-                                         cwd=system.pixinsight_cwd(self.exe))
-        else:
-            self.proc = subprocess.Popen(shlex.split(cmd))
-        return cmd
-
-    def poll(self):
-        return self.proc.poll() if self.proc else 0
-
-    def kill(self):
-        if not self.proc or self.proc.poll() is not None:
-            return
-        if sys.platform == "win32":
-            subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.proc.pid)], capture_output=True,
-                           creationflags=0x08000000)
-        else:
-            self.proc.kill()
 
 
 def wbpp_items(plan: dict, run: dict, outdir: str, reference: str | None, calib: dict,
@@ -385,74 +344,6 @@ def is_remote_path(path: str) -> bool:
     return False
 
 
-def _usable_dir_link(link: str) -> bool:
-    try:
-        os.listdir(link)
-        return True
-    except OSError:
-        return False
-
-
-def _drop_link(link: str) -> None:
-    try:
-        if _is_link(link) or os.path.isdir(link):
-            (os.rmdir if sys.platform == "win32" or not os.path.islink(link) else os.unlink)(link)
-        elif os.path.lexists(link):
-            os.unlink(link)
-    except OSError:
-        pass
-
-
-def link_dir(target: str, link: str) -> bool:
-    """Verzeichnis-Verknüpfung ohne Kopie. True = verknüpft, False = nicht möglich (Aufrufer legt Kopien an).
-
-    Windows: Junction nur für lokale Laufwerke – auf Netzwerkziele legt CreateJunction sonst eine kaputte
-    Junction an (WinError 123 beim Zugriff). Für Netzwerkziele wird ein Symlink versucht (geht mit
-    Entwicklermodus oder Adminrechten). Jede Verknüpfung wird vor der Verwendung geprüft."""
-    os.makedirs(os.path.dirname(link), exist_ok=True)
-    target = os.path.abspath(target)
-    if sys.platform == "win32" and not is_remote_path(target):
-        try:
-            import _winapi
-            _winapi.CreateJunction(target, os.path.abspath(link))
-            if _usable_dir_link(link):
-                return True
-        except OSError:
-            pass
-        _drop_link(link)
-    try:
-        os.symlink(target, link, target_is_directory=True)
-        if _usable_dir_link(link):
-            return True
-    except (OSError, NotImplementedError):
-        pass
-    _drop_link(link)
-    return False
-
-
-def place_files(paths: list[str], folder: str, log=None) -> None:
-    """Fallback ohne Verknüpfung: nur die gewählten Dateien in einen eigenen Ordner legen (Hardlink, sonst Kopie).
-    Der Ordner gehört b2stacker – remove_link_tree löscht dort nur diese Kopien, nie Originale."""
-    os.makedirs(folder, exist_ok=True)
-    copied = 0
-    for p in paths:
-        t = os.path.join(folder, os.path.basename(p))
-        if os.path.exists(t):
-            continue
-        try:
-            os.link(p, t)
-        except OSError:
-            try:
-                shutil.copy2(p, t)
-            except OSError as e:
-                raise StackError("Datei konnte nicht in den Arbeitsordner kopiert werden: %s (%s). Liegt sie auf einem "
-                                 "Netzlaufwerk, das gerade nicht erreichbar ist? Notlösung: Lights und Flats auf eine "
-                                 "lokale Platte kopieren." % (p, e)) from e
-            copied += 1
-    if copied and log:
-        log("  %d Dateien aus %s kopiert (Netzlaufwerk – Verknüpfung nicht möglich)" % (copied, os.path.dirname(paths[0])))
-
-
 def remove_link_tree(root: str):
     """Ordnerbaum mit Verknüpfungen entfernen, OHNE je in die Ziele hineinzulöschen (Originaldaten!)."""
     if not os.path.isdir(root) and not _is_link(root):
@@ -467,23 +358,6 @@ def remove_link_tree(root: str):
         for f in filenames:                      # sollte leer sein – nur eigene Dateien
             os.unlink(os.path.join(dirpath, f))
         os.rmdir(dirpath)
-
-
-def build_group_links(groups: list[dict], base: str, fix=lambda paths: paths, log=None) -> tuple[list[str], list[str]]:
-    """Lights/Flats je Gruppe über …/ASFLAT_<n>/L<i>/datei erreichbar machen. → (lights, flats) neue Pfade.
-    Lässt sich ein Ordner nicht verknüpfen (Netzlaufwerk ohne Symlink-Recht), werden nur die gewählten Dateien kopiert."""
-    lights, flats = [], []
-    for g in groups:
-        gdir = os.path.join(base, "%s_%s" % (GROUP_KEYWORD, g["key"]))
-        for kind, paths, out in (("L", g["lights"], lights), ("F", fix(g["flats"]), flats)):
-            dirs = sorted({os.path.dirname(os.path.abspath(p)) for p in paths})
-            for i, d in enumerate(dirs):
-                link = os.path.join(gdir, "%s%d" % (kind, i))
-                mine = [p for p in paths if os.path.dirname(os.path.abspath(p)) == d]
-                if not os.path.exists(link) and not link_dir(d, link):
-                    place_files(mine, link, log)
-                out += [os.path.join(link, os.path.basename(p)) for p in paths if os.path.dirname(os.path.abspath(p)) == d]
-    return lights, flats
 
 
 class WbppTail:
@@ -531,124 +405,6 @@ class WbppTail:
 
     def keep(self, line: str) -> bool:
         return any(k in line.lower() for k in self.KEEP)
-
-    def new_lines(self) -> list[str]:
-        return [x[:300] for x in self.read_all() if self.keep(x)][-self.limit:]
-
-
-def stage_lights(paths: list[str], dst: str, log) -> list[str]:
-    """Bei sehr vielen Einzeldateien: Lights in einen Ordner verlinken (Hardlink) bzw. kopieren."""
-    os.makedirs(dst, exist_ok=True)
-    out, copied = [], 0
-    for i, p in enumerate(paths):
-        t = os.path.join(dst, "%05d_%s" % (i, os.path.basename(p)))
-        if not os.path.exists(t):
-            try:
-                os.link(p, t)
-            except OSError:
-                try:
-                    shutil.copy2(p, t)
-                except OSError as e:
-                    raise StackError("Light konnte nicht in den Arbeitsordner kopiert werden: %s (%s). Notlösung: "
-                                     "Lights auf eine lokale Platte kopieren und den Ordner neu analysieren." % (p, e)) from e
-                copied += 1
-        out.append(t)
-    if copied:
-        log("  %d Lights in den Arbeitsordner kopiert (Hardlink nicht möglich)" % copied)
-    return out
-
-
-def run_plan(plan: dict, settings, log=print, on_status=None, cancel: threading.Event | None = None,
-             runner_factory=None, status_file: str | None = None, open_results: bool | None = None) -> Status:
-    """Alle aktivierten Läufe eines Plans nacheinander ausführen."""
-    cancel = cancel or threading.Event()
-    real_pi = runner_factory is None
-    runner_factory = runner_factory or (lambda: Runner(settings.pixinsight))
-    st = Status(state="running", started=datetime.datetime.now().isoformat(timespec="seconds"))
-    pdir = plan["workdir"]
-    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    base, k = stamp, 2
-    while os.path.exists(os.path.join(pdir, "runs", stamp)):      # eindeutig, auch bei zwei Läufen pro Sekunde
-        stamp, k = "%s-%d" % (base, k), k + 1
-    jobdir = os.path.join(pdir, "runs", stamp)
-    finaldir = os.path.join(pdir, "final")
-    os.makedirs(jobdir)
-    os.makedirs(finaldir, exist_ok=True)
-    status_file = status_file or os.path.join(jobdir, "status.json")
-    logfile = open(os.path.join(jobdir, "astrostack.log"), "a", encoding="utf-8")
-
-    def _log(msg):
-        line = "%s  %s" % (datetime.datetime.now().strftime("%H:%M:%S"), msg)
-        logfile.write(line + "\n")
-        logfile.flush()
-        log(msg)
-
-    def _save():
-        tmp = status_file + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(st.as_dict(), fh, indent=2, ensure_ascii=False)
-        os.replace(tmp, status_file)
-        if on_status:
-            on_status(st)
-
-    json.dump(plan, open(os.path.join(jobdir, "plan.json"), "w", encoding="utf-8"), indent=2, ensure_ascii=False)
-    logbook.setup(settings.workdir)
-    project_name = os.path.basename(pdir)
-    t_job = time.time()
-    logbook.event("stack_start", project=project_name, run_id=stamp, jobdir=jobdir,
-                  runs=[dict(name=r["name"], mode=r["mode"], lights=r["lightCount"], hours=r.get("hours"), flats=len(r["flats"]),
-                             bias=len(r["bias"]), darks=len(r["darks"]), reference=r.get("reference"),
-                             flat_groups=len(r.get("flat_groups") or []) or None, calib_manual=r.get("calib_manual"))
-                        for r in plan["runs"] if r.get("enabled", True)], options=plan.get("options"))
-    masters: dict[str, str] = {}
-    keep = system.KeepAwake() if settings.keep_awake else None
-    try:
-        if keep:
-            keep.__enter__()
-        if real_pi and not os.path.exists(settings.pixinsight):
-            raise StackError("PixInsight nicht gefunden: %s – Pfad in den Einstellungen prüfen." % settings.pixinsight)
-        runs = [r for r in plan["runs"] if r.get("enabled", True)]
-        if not runs:
-            raise StackError("Kein Lauf aktiviert.")
-        st.runs_total = len(runs)
-        for i, run in enumerate(runs):
-            if cancel.is_set():
-                raise Cancelled("abgebrochen")
-            st.run, st.run_index = run["name"], i + 1
-            st.run_steps = steps.stack_steps(run["mode"], run.get("is_osc", True))
-            st.steps_done = []
-            _set_step(st, "check", 0, len(run["lights"]))
-            _save()
-            masters[run["name"]] = _one_run(plan, run, settings, jobdir, masters, finaldir, st, _log, _save, cancel, runner_factory)
-        st.state = "done"
-        _record_stacks(plan, st, stamp, _log)
-        _log("Fertig: " + ", ".join(os.path.basename(f) for f in st.finals))
-        if (settings.open_results if open_results is None else open_results) and st.finals and real_pi:
-            subprocess.Popen([settings.pixinsight] + st.finals, cwd=system.pixinsight_cwd(settings.pixinsight))
-    except Cancelled:
-        st.state, st.error = "cancelled", "vom Benutzer abgebrochen"
-        _log("Abgebrochen.")
-    except (StackError, staging.StagingError) as e:
-        st.state, st.error, st.failed_step = "failed", str(e), st.failed_step or st.step
-        _log("FEHLER: " + str(e))
-        logbook.event("error", project=project_name, run_id=stamp, run=st.run, step=st.step, message=str(e))
-    except Exception as e:  # noqa: BLE001 – alles melden statt still sterben
-        st.state, st.error = "failed", "%s: %s" % (type(e).__name__, e)
-        _log("FEHLER: %s: %s" % (type(e).__name__, e))
-        logbook.error("Stacking-Fehler", project=project_name, run_id=stamp, run=st.run, step=st.step)
-    finally:
-        try:
-            remove_link_tree(os.path.join(jobdir, "_grp"))       # nur Verknüpfungen, nie Originale
-        except OSError as e:
-            _log("Hinweis: Verknüpfungen nicht entfernt (%s)" % e)
-        logbook.event("stack_end", project=project_name, run_id=stamp, state=st.state, error=st.error or None,
-                      duration_s=round(time.time() - t_job, 1), finals=[os.path.basename(f) for f in st.finals])
-        if keep:
-            keep.__exit__(None, None, None)
-        st.finished = datetime.datetime.now().isoformat(timespec="seconds")
-        _save()
-        logfile.close()
-    return st
 
 
 def _one_run(plan, run, settings, jobdir, masters, finaldir, st, log, save, cancel, runner_factory) -> str:
@@ -1181,22 +937,6 @@ def _eta(st: Status, n: int, timing: dict) -> float | None:
     if per and per * n - el > 5:            # Erfahrungswert überschritten → ehrlich „wird geschätzt …“ statt 0 s
         return per * n - el
     return None
-
-
-def _record_stacks(plan: dict, st: Status, stamp: str, log):
-    """Fertige Stacks in die Projekt-Historie (stacks.json) eintragen."""
-    from .. import project as _project
-    for name, r in st.runs.items():
-        try:
-            _project.add_stack(plan["workdir"], dict(
-                id="%s-%s" % (stamp, safe_file(name)), run_id=stamp, date=datetime.datetime.now().isoformat(timespec="seconds"),
-                run=name, filter=r.get("filter"), mode=r.get("mode"), lights=r.get("lights"), hours=r.get("hours"),
-                nights=r.get("nights"), minutes=r.get("minutes"), flats=r.get("flats"), bias=r.get("bias"),
-                darks=r.get("darks"), reference=r.get("reference"), options=plan.get("options", {}),
-                outputs=r.get("outputs", []), notes=r.get("notes") or [],
-                excluded=[os.path.basename(p) for p in r.get("excluded") or []]))
-        except Exception as e:  # noqa: BLE001 – Historie darf das Ergebnis nicht gefährden
-            log("  Hinweis: Historie nicht gespeichert (%s)" % e)
 
 
 def _elapsed(sec: float) -> str:

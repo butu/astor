@@ -8,10 +8,9 @@ import urllib.request
 
 import pytest
 
-from astrostack import cli, core
+from astrostack import core
 from astrostack.settings import Settings
 from astrostack.web import server as web
-from astrostack.workspace import Workspace
 
 from .test_core import c  # noqa: F401
 from .test_flow import _calib_tree, env  # noqa: F401
