@@ -304,7 +304,7 @@ def fallback_site():
 
 
 def from_header(h, path: str) -> FrameMeta:
-    """Header-Mapping (astropy Header oder dict) → FrameMeta."""
+    """Header mapping (astropy header or dict) → FrameMeta."""
     m = FrameMeta(path=path)
     m.source = detect_source(h, path)
     m.software = _s(h, "SWCREATE", "CREATOR", "PROGRAM")

@@ -9,7 +9,7 @@ import pytest
 ROOT = os.path.join(os.path.dirname(__file__), "..", "astrostack")
 
 
-@pytest.mark.skipif(not shutil.which("node"), reason="node nicht installiert")
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
 @pytest.mark.parametrize("rel", ["report/template.html", "web/static/index.html"])
 def test_js_parses(rel, tmp_path):
     html = open(os.path.join(ROOT, rel), encoding="utf-8").read()

@@ -14,7 +14,7 @@ try:
 except Exception:  # noqa: BLE001
     expect = None
 
-pytestmark = pytest.mark.skipif(expect is None, reason="Playwright nicht installiert")
+pytestmark = pytest.mark.skipif(expect is None, reason="Playwright not installed")
 SHOTS = os.environ.get("B2_SHOTS")                     # folder for screenshots (to look at)
 
 

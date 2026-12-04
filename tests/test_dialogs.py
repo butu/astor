@@ -133,3 +133,11 @@ def test_webview_dialog_has_priority(tmp_path, monkeypatch):
 
     _run(monkeypatch, no_native)
     assert server.pick_folder(str(tmp_path)) == os.path.normpath(str(tmp_path / "Webview"))
+
+
+def test_image_picker_filter_is_valid_for_the_app_window():
+    # pywebview rejects filters with spaces between the extensions → a text input fallback used to appear
+    import re
+    from astrostack.web import desktop
+    flt = "Images (%s)" % desktop.IMAGE_PATTERNS.replace(" ", ";")
+    assert re.search(r'^([\w ]+)\((\*(?:\.(?:\w+|\*))*(?:;\*(?:\.(?:\w+|\*))*)*)\)$', flt)

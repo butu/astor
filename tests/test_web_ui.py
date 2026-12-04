@@ -27,13 +27,13 @@ from .conftest import NINA_LIGHT, make_fits
 from .test_flow import _calib_tree, _stars
 from .test_handover import FAKE
 
-pytestmark = pytest.mark.skipif(sync_playwright is None, reason="Playwright nicht installiert")
+pytestmark = pytest.mark.skipif(sync_playwright is None, reason="Playwright not installed")
 
 
 # ---------------------------------------------------------------- Testdaten
 
 def make_dataset(root: str) -> str:
-    """Wie die Fixture ``env`` + ``_calib_tree``: 6 Lights (HaO3, RGB), Flats, Bias – echte FITS-Dateien."""
+    """Like the fixture ``env`` + ``_calib_tree``: 6 lights (HaO3, RGB), flats, bias – real FITS files."""
     data = os.path.join(root, "Rohdaten, NAS")
     for i in range(3):
         make_fits(os.path.join(data, "vdB 131", "2026-10-12", "HaO3", "L_%04d.fits" % i),

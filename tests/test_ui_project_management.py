@@ -37,7 +37,7 @@ console.log(JSON.stringify({rows:rows.map(f=>frameRowHtml(f,cols)),tips:rows.map
 """
 
 
-@pytest.mark.skipif(not shutil.which("node"), reason="node nicht installiert")
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
 def test_report_renders_error_and_unknown_status(tmp_path):
     pick = lambda pat: re.search(pat, REPORT, re.S).group(0)
     js = "\n".join(["const I18N={strings:%s},LOCALE='de-AT';" % json.dumps(json.loads(_read("locale/de.json"))),
