@@ -2,6 +2,14 @@
 
 Neueste Version oben. Der Abschnitt der aktuellen Version erscheint auch im Update-Dialog von b2stacker.
 
+## 0.15.2 – 04.12.2026
+
+Feedback zu 0.15.1.
+
+- **Startseite: geklärt auf einen Blick.** Jede Projektkachel zeigt neben dem Namen einen grünen Haken, wenn alle Nächte geklärt sind, sonst ein gelbes Warnzeichen (etwas prüfen) oder ein rotes Zeichen (Flats fehlen). Darüberfahren sagt, wie viele.
+- **Belichtung statt effektiver Belichtung.** Stunden im Stapel, bei den Nächten und in den Tipps sind jetzt die echte Belichtungszeit der verwendeten Lights. Die effektive Belichtung steht nur noch beim Darüberfahren mit der Maus.
+- **Akkordeons auf ganzer Breite klickbar** – wie die Stapel: „Heute Nacht“, „Ausrüstung“, „Quellordner“, die Monate auf der Startseite und die Gruppen unter „Frames“ klappen mit einem Klick irgendwo auf der Kopfzeile auf und zu.
+
 ## 0.15.1 – 02.12.2026
 
 Fehler aus dem Test von 0.15.0 mit echten Projekten.

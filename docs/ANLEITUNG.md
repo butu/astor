@@ -44,8 +44,10 @@ werden nicht übernommen; ihre Ordner im Arbeitsverzeichnis bleiben unangetastet
 ## 2. Projekte
 
 Die **Startseite** zeigt alle Projekte als Kacheln mit Belichtungsstunden je Filter, letztem Stack und Hinweisen
-(„Quelle offline“, „3 neue Nächte seit dem letzten Stack“). Suchen nach Name oder Objekt, sortieren, nach Monat
-gruppieren.
+(„Quelle offline“, „3 neue Nächte seit dem letzten Stack“). Neben dem Namen steht, ob alles **geklärt** ist: grüner
+Haken = alle Nächte geklärt, gelbes Warnzeichen = etwas prüfen, rotes Zeichen = Flats fehlen (Details beim Darüberfahren).
+Suchen nach Name oder Objekt, sortieren, nach Monat gruppieren. Aufklappbare Bereiche öffnen sich mit einem Klick
+irgendwo auf ihrer Kopfzeile.
 
 **Neues Projekt** → Name, optional eine Beschreibung, und ein oder mehrere Ordner mit Aufnahmen. Lights, Flats,
 Bias und Darks dürfen gemischt in Unterordnern liegen: b2stacker erkennt die Art **am Header**, nie am Ordnernamen.
@@ -69,9 +71,10 @@ dem Stift, die Beschreibung per Klick darauf (fehlt sie: Menü ⋮).
 Grundregel überall: **Ruhe, wenn alles passt.** Hinweise und Warnungen erscheinen nur, wenn es etwas zu tun oder zu
 wissen gibt – „bereit“ oder „passt“ wird nicht eigens angezeigt.
 
-Die **Übersicht** zeigt für jeden Filter einen **Stapel**: oben effektive Belichtung und ein Balken je Nacht (Höhe =
-effektive Belichtung, Farbe = Qualität), darunter eine Zeile je Nacht mit **effektiver** Zeit (nach Rauschen gewichtet –
-so viel ist die Nacht wirklich wert), Qualität (Gut/Mittel/Schwach), Mond und **Status**. Ein Klick auf eine Spalte
+Die **Übersicht** zeigt für jeden Filter einen **Stapel**: oben die Belichtung der verwendeten Lights und ein Balken je
+Nacht (Höhe = Belichtung, Farbe = Qualität), darunter eine Zeile je Nacht mit Belichtung, Qualität (Gut/Mittel/Schwach),
+Mond und **Status**. Die **effektive** Belichtung (nach Rauschen gewichtet – so viel ist die Nacht wirklich wert) steht
+beim Darüberfahren mit der Maus; für die Stunden zählt immer die echte Belichtungszeit. Ein Klick auf eine Spalte
 sortiert, ein Klick auf den Kopf klappt den Stapel zu. Der Status sagt, was zu tun ist:
 
 - **Grün, Geklärt:** nichts zu tun.

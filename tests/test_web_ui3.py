@@ -346,7 +346,7 @@ def test_overview_nights_sort_rig_info_and_report(page, app):
     head.click()
     expect(head).to_have_attribute("title", re.compile("absteigend"))
     # „Was heißt das?“
-    page.locator("[data-info='eff']").first.click()
+    page.locator("[data-info='exp']").first.click()
     expect(page.locator("#tipPop")).to_contain_text("gewichtet nach Rauschen")
     page.keyboard.press("Escape")
     expect(page.locator("#tipPop")).to_be_hidden()
@@ -545,3 +545,45 @@ def test_drop_folder_into_window_and_new_project_suggestions(page, app, tmp_path
     expect(page.locator("#npFolders input").first).to_have_value(str(extra))
     expect(page.locator("#npName")).to_have_value("neu_dazu")
     expect(page.locator("#npSug")).to_contain_text("Häufig verwendet")
+
+
+def test_exposure_is_real_time_effective_only_on_hover(page, app):
+    """Feedback 0.15.1: Stunden immer aus der Belichtungszeit der verwendeten Lights; die effektive Belichtung nur
+    noch als Tooltip."""
+    pid = pid_of(app, "vdB 131")
+    page.goto(app.url + "#/p/%d/overview" % pid)
+    row = page.locator(".rstack .nrow").first
+    expect(row.locator(".pill")).to_be_visible(timeout=20000)
+    expect(page.locator(".rstack .rhead").first).not_to_contain_text("Effektive")
+    expect(row.locator(".reb")).to_have_attribute("title", re.compile("^Effektiv "))
+    expect(page.locator(".rstack .reff").first).to_have_attribute("title", re.compile("effektiv"))
+    same = page.evaluate("""() => { const vs = S.P.plan.runs.map(runView);
+        return vs.every(v => v.rows.every(x => !x.n || x.h === (x.n.used_h || 0))) &&
+               [...document.querySelectorAll('.rstack .reff')].every((b, i) => b.textContent.length > 0); }""")
+    assert same
+    run = page.evaluate("S.P.plan.runs.map(runView).find(v=>v.r.id===document.querySelector('.rstack').dataset.run).r.hours")
+    expect(page.locator(".rstack .reff").first).to_have_text(page.evaluate("fmtH(%r)" % run))
+
+
+def test_home_tile_shows_clear_state_and_accordion_heads_click_everywhere(page, app):
+    """Feedback 0.15.1: Kachel mit zusammengefasstem Status „geklärt“; Akkordeons auf ganzer Breite klickbar."""
+    pid = pid_of(app, "vdB 131")
+    page.goto(app.url + "#/")
+    assert app.core.tasks.wait_idle(60)
+    cl = next(p for p in app.core.projects() if p["id"] == pid)["clear"]
+    assert cl, [p["clear"] for p in app.core.projects()]
+    lv = cl["level"]
+    icon = page.locator(".tile[data-pid='%d'] .tcl" % pid)
+    expect(icon).to_have_class(re.compile({"ok": "okc", "warn": "warnc", "err": "errc"}[lv]))
+    if lv == "ok":
+        expect(icon).to_have_attribute("title", "Alles geklärt")
+    assert page.evaluate("clearIcon(null)") == ""
+    assert "warnc" in page.evaluate("clearIcon({level:'warn',problems:0,todo:2})")
+    page.goto(app.url + "#/p/%d/overview" % pid)
+    card = page.locator("#srcCard")
+    expect(card.locator(".ovh")).to_be_visible()
+    was = card.locator(".srcrow").count()
+    box = card.locator(".ovh").bounding_box()
+    head = card.locator(".ovh")
+    head.click(position={"x": box["width"] - 30, "y": box["height"] / 2})       # freie Stelle rechts im Kopf
+    expect(card.locator(".srcrow")).to_have_count(0 if was else 1)

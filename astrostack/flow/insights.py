@@ -129,7 +129,7 @@ def concrete_tips(rows, ntab, filters) -> list[str]:
     eff = {}
     for f in filters:
         nf = [n for n in ntab if n["filter"] == f and n.get("n_used")]
-        eff[f] = sum(n["eff_h"] for n in nf)
+        eff[f] = sum(n["used_h"] for n in nf)       # Stunden = echte Belichtung, nicht die effektive
         fw = [n["fwhm_as"] for n in nf if n.get("fwhm_as")]
         if len(fw) >= 3:
             med = sorted(fw)[len(fw) // 2]
@@ -142,7 +142,7 @@ def concrete_tips(rows, ntab, filters) -> list[str]:
         hi = max(eff, key=eff.get)
         for f, e in eff.items():
             if f != hi and eff[hi] > 0 and e < 0.4 * eff[hi]:
-                tips.append("%s hat %s h effektiv, %s %s h. Für ein ausgewogenes Bild fehlen %s etwa %s h dunkle "
+                tips.append("%s hat %s h Belichtung, %s %s h. Für ein ausgewogenes Bild fehlen %s etwa %s h dunkle "
                             "Belichtung." % (f, _de(e), hi, _de(eff[hi]), f, _de(max(0.5, 0.6 * eff[hi] - e))))
     return tips
 
