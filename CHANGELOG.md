@@ -2,6 +2,11 @@
 
 Neueste Version oben. Der Abschnitt der aktuellen Version erscheint auch im Update-Dialog von b2stacker.
 
+## 0.15.3 – 04.12.2026
+
+- **Handy koppeln:** Nach dem Scannen des QR-Codes mit der Kamera- oder Lens-App zeigte das Handy „Dieses Gerät ist noch nicht gekoppelt“. Jetzt erscheint kurz „✓ Gekoppelt“ und b2stacker öffnet sich. Wer das schon einmal probiert hat: QR-Code einfach noch einmal scannen.
+- Hinweis für Android 17: Fragt Chrome nach „Geräte in der Nähe“, die Erlaubnis geben und Chrome danach einmal ganz schließen (Einstellungen → Apps → Chrome → Beenden erzwingen).
+
 ## 0.15.2 – 04.12.2026
 
 Feedback zu 0.15.1.

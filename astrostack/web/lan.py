@@ -5,8 +5,12 @@ Der Hauptserver lauscht nur auf 127.0.0.1. Ist „Im Heimnetz erreichbar“ an, 
 
 - Nur Geräte mit privater Adresse (10.x, 172.16–31.x, 192.168.x, fe80::/fd00::) – nie aus dem Internet.
 - Nur gekoppelte Geräte: Der QR-Code in den Einstellungen enthält ``/pair?k=<schlüssel>``; das Handy bekommt
-  den Schlüssel als Cookie (HttpOnly, SameSite=Strict, ein Jahr). „Handys abmelden“ erzeugt einen neuen Schlüssel.
+  den Schlüssel als Cookie (HttpOnly, SameSite=Lax, ein Jahr). „Handys abmelden“ erzeugt einen neuen Schlüssel.
   Das Cookie schützt auch gegen DNS-Rebinding (der Browser schickt es nur an genau diese Adresse).
+  Lax statt Strict: Der QR-Code wird mit der Kamera- oder Lens-App gescannt, die Chrome von außen öffnet. Eine solche
+  Navigation gilt als seitenübergreifend, und Strict-Cookies fehlen dann auf der ganzen Weiterleitungskette – das
+  Handy landete nach dem Koppeln auf „nicht gekoppelt“. Lax schickt das Cookie bei solchen GET-Aufrufen mit, bei
+  POST von fremden Seiten weiterhin nicht (Schutz gegen CSRF).
 - Was am Handy nicht geht: Rohdaten löschen, Einstellungen, Sicherung zurückspielen, Beenden, Update/Installation,
   Datei-Dialoge, Kalibrier-Master entfernen, MCP. Ansehen, Frames entscheiden, Plan ändern und Stacken gehen.
 """
@@ -76,7 +80,7 @@ def key_ok(cookie_header: str | None, key: str) -> bool:
 
 
 def cookie(key: str) -> str:
-    return "%s=%s; Max-Age=31536000; Path=/; HttpOnly; SameSite=Strict" % (COOKIE, key)
+    return "%s=%s; Max-Age=31536000; Path=/; HttpOnly; SameSite=Lax" % (COOKIE, key)
 
 
 def qr_svg(text: str) -> str:

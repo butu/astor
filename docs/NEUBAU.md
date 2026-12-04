@@ -260,7 +260,7 @@ Hilfe `fake_stack` legt Stacks mit echten Mastern direkt an).
 
 - Zweiter Zugang `LanServer` auf `0.0.0.0:<lan_port>` (Standard 8875) mit derselben `Core` (Attribute laufen über
   `__getattr__` zum Hauptserver, also gilt ein Core-Wechsel sofort). `verify_request` lässt nur private Adressen zu.
-- Koppeln: `/pair?k=<lan_key>` setzt das Cookie `b2key` (HttpOnly, SameSite=Strict, 1 Jahr). Ohne gültiges Cookie
+- Koppeln: `/pair?k=<lan_key>` setzt das Cookie `b2key` (HttpOnly, SameSite=Lax, 1 Jahr; Antwort ist eine Seite, die selbst auf `/` weiterleitet, keine 302). Ohne gültiges Cookie
   401 (HTML-Hinweis für den Browser). Neuer Schlüssel (`/api/lan-key`) meldet alle Geräte ab.
 - Gesperrt über den Heimnetz-Zugang: `lan.BLOCKED_POST` (Einstellungen, Sicherung, Beenden, Update, Installation,
   Dialoge, MCP-Infos, Heimnetz selbst, Temp leeren, Selbsttest, Bibliothek ändern), `delete-frames` und `/mcp`.

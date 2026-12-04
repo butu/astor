@@ -421,7 +421,7 @@ def test_lan_pairing_and_restrictions(proj, tmp_path, monkeypatch):
         assert st == 401                                                     # nicht gekoppelt
         assert _lan_call(port, "GET", "/pair?k=falsch")[0] == 401
         st, _d, h = _lan_call(port, "GET", "/pair?k=" + key)
-        assert st == 302 and "HttpOnly" in h["Set-Cookie"] and "SameSite=Strict" in h["Set-Cookie"]
+        assert st == 200 and "HttpOnly" in h["Set-Cookie"] and "SameSite=Lax" in h["Set-Cookie"]   # kein 302 (s. _pair)
         ck = h["Set-Cookie"].split(";")[0]
         st, boot, _ = _lan_call(port, "GET", "/api/bootstrap", cookie=ck)
         assert st == 200 and boot["remote"] is True and "lan_key" not in boot["settings"]

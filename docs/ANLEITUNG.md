@@ -321,6 +321,9 @@ nach der Firewall, „Private Netzwerke“ erlauben. Der Computer muss laufen un
   Windows-Firewall (**Freigeben** richtet sie ein), eine zusätzliche Firewall vom Virenschutz, ein Gäste-WLAN, das
   Geräte voneinander trennt, oder eine Adresse, die zu einem anderen Netzwerkadapter gehört. Über VPN (z. B.
   WireGuard) geht es genauso.
+- **Android 17:** Chrome fragt beim ersten Aufruf „Mit Geräten in der Nähe verbinden?“. Erlauben und Chrome danach
+  einmal ganz schließen (Einstellungen → Apps → Chrome → Beenden erzwingen) – sonst lädt die Seite trotz Erlaubnis
+  nicht. Steht in Chrome unter Website-Einstellungen „Lokales Netzwerk: Blockiert“, auf „Zulassen“ stellen.
 
 ## 13. Was b2stacker mit deinen Daten macht – und was nicht
 

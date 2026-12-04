@@ -648,12 +648,16 @@ class Handler(BaseHTTPRequestHandler):
             logbook.event("lan_pair_refused", client=self.client_address[0])
             return self._remote_denied()
         logbook.event("lan_paired", client=self.client_address[0], agent=(self.headers.get("User-Agent") or "")[:120])
-        self.send_response(302)
-        self.send_header("Location", "/")
-        self.send_header("Set-Cookie", lan.cookie(self.server.lan_key))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Length", "0")
-        self.end_headers()
+        # Keine 302-Weiterleitung: Kam der Aufruf von außen (Kamera-App), gilt die ganze Weiterleitungskette als
+        # seitenübergreifend. Diese Seite setzt das Cookie und öffnet die App dann selbst (gleiche Seite).
+        body = ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+                "<meta http-equiv=refresh content='1;url=/'>"
+                "<body style='background:#0b0b0c;color:#fff;font:17px system-ui;padding:24px'>"
+                "<h2 style='color:#8ff0a4'>✓ Gekoppelt</h2><p>b2stacker wird geöffnet …</p>"
+                "<p><a href='/' style='color:#8ab4f8'>Weiter zu b2stacker</a></p>"
+                "<script>location.replace('/')</script>").encode("utf-8")
+        self._send(200, body, "text/html; charset=utf-8",
+                   headers={"Set-Cookie": lan.cookie(self.server.lan_key)})
 
     def do_GET(self):
         parts, q = self._parts()

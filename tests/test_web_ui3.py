@@ -249,7 +249,13 @@ def test_phone_pairs_over_lan_and_sees_projects(browser, app, monkeypatch):  # n
     try:
         ph.goto("http://127.0.0.1:%d/" % port)
         expect(ph.locator("body")).to_contain_text("nicht gekoppelt")
-        ph.goto("http://127.0.0.1:%d/pair?k=%s" % (port, key))
+        # QR-Code mit der Kamera-App: Chrome wird von außen geöffnet, die Navigation ist seitenübergreifend.
+        # Mit SameSite=Strict + 302 kam danach „nicht gekoppelt“ (Benjamin, 04.12.2026).
+        pair = "http://127.0.0.1:%d/pair?k=%s" % (port, key)
+        ctx.route("http://kamera.example/**", lambda r: r.fulfill(
+            status=200, content_type="text/html", body="<a id=qr href='%s'>QR</a>" % pair))
+        ph.goto("http://kamera.example/")
+        ph.click("#qr")
         expect(ph.locator(".tile[data-pid]")).to_have_count(1)
         expect(ph.locator("#setBtn")).to_be_hidden()
         pid = pid_of(app, "vdB 131")
