@@ -7,8 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="b2stacker">
-<title>b2stacker</title>
+<meta name="apple-mobile-web-app-title" content="Astor">
+<title>Astor</title>
 <style>
 /* User interface: start page, project, frames, plan, settings, first-run setup.
    Same visual language as before (design tokens, icons, components) with a lean structure. */
@@ -831,7 +831,7 @@ body.pv .lb .meta,body.pv .gv .meta{font-size:15px;gap:8px 16px;border-color:var
 </head>
 <body>
 <header class="hb">
-  <a class="wordmark" href="#/">b2stacker</a>
+  <a class="wordmark" href="#/">Astor</a>
   <span class="crumb" id="crumb"></span>
   <span class="grow"></span>
   <span id="conn"></span>
@@ -892,7 +892,7 @@ body.pv .lb .meta,body.pv .gv .meta{font-size:15px;gap:8px 16px;border-color:var
     <div class="field"><label for="npDesc">Description (optional)</label><textarea id="npDesc" rows="2" placeholder="e.g. equipment, ideas for the next night"></textarea></div>
     <div class="field"><span class="lbl">Folders with captures</span><div id="npFolders" class="sec" style="gap:8px"></div>
       <button class="lnk" id="npAdd" type="button"></button><div class="chips" id="npSug"></div>
-      <div class="d">Lights, flats, bias and darks may be mixed in subfolders – b2stacker sorts them itself. The originals are never changed.</div></div>
+      <div class="d">Lights, flats, bias and darks may be mixed in subfolders – Astor sorts them itself. The originals are never changed.</div></div>
   </div>
   <div class="ft"><button class="btn outline" data-close>Cancel</button><button class="btn primary" id="npOk">Create</button></div>
 </dialog>
@@ -943,7 +943,7 @@ body.pv .lb .meta,body.pv .gv .meta{font-size:15px;gap:8px 16px;border-color:var
 <script>
 'use strict';
 /* =====================================================================================================
-   b2stacker – user interface
+   Astor – user interface
    Structure:
    - Data: /api/bootstrap at start, afterwards /api/events (server-sent events) keeps everything current.
    - Views (hash routes): #/ start page · #/p/<id>/<tab> project (overview|frames|plan|stacks|history)
@@ -1134,7 +1134,7 @@ document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.clas
 document.addEventListener('drop',e=>{
   if(!e.dataTransfer||![...(e.dataTransfer.types||[])].includes('Files'))return;
   e.preventDefault();document.body.classList.remove('dropping');
-  if(!window.pywebview)toast((_t("Dropping folders only works in the b2stacker window – please use “Browse …” here")+'.'),true);
+  if(!window.pywebview)toast((_t("Dropping folders only works in the Astor window – please use “Browse …” here")+'.'),true);
 });
 window.b2Drop=async paths=>{
   document.body.classList.remove('dropping');
@@ -1493,7 +1493,7 @@ function renderHome(){
   const b=S.boot||{};
   v.innerHTML=`<div class="wrap">
     ${b.pixinsight_ok===false?`<div class="banner warn">${ic('warn','s18')}<div class="grow bx"><b>${_t("PixInsight not found")}.</b> ${_t("Analysis works anyway – to stack, please set the path in the settings")}.</div><button class="btn sm" id="hPi">${_t("Settings")}</button></div>`:''}
-    ${b.install&&b.install.offer&&!installLater()?`<div class="banner">${ic('disk','s18')}<div class="grow"><div class="bt">${_t("Install b2stacker")}?</div><div class="bx">${_t("Currently running from")} <span class="mono">${esc(b.install.exe)}</span>. ${_t("Once installed it always lives in")} <span class="mono">${esc(b.install.target)}</span> – ${_t("Updates then work reliably, and there is a shortcut in the Start menu")}.</div></div>
+    ${b.install&&b.install.offer&&!installLater()?`<div class="banner">${ic('disk','s18')}<div class="grow"><div class="bt">${b.install.legacy?_t("b2stacker is now called Astor"):_t("Install Astor")+'?'}</div><div class="bx">${b.install.legacy?_t("Move it to its new place – your projects and settings stay.")+' ':''}${_t("Currently running from")} <span class="mono">${esc(b.install.exe)}</span>. ${_t("Once installed it always lives in")} <span class="mono">${esc(b.install.target)}</span> – ${_t("Updates then work reliably, and there is a shortcut in the Start menu")}.</div></div>
       <button class="btn primary sm" id="instBtn">${_t("Install")}</button><button class="btn ghost sm" id="instLater">${_t("Later")}</button></div>`:''}
     ${(b.settings_problems||[]).length?`<div class="banner warn">${ic('warn','s18')}<div class="grow bx">${esc(b.settings_problems.join(' · '))}</div></div>`:''}
     <div class="homehd"><div><h1>${_t("Projects")}</h1><p class="sub" id="homeSub"></p></div>
@@ -1521,9 +1521,9 @@ function renderTiles(){
   const list=all.filter(p=>!q||(p.name+' '+(p.object||'')+' '+(p.description||'')).toLowerCase().includes(q)).sort(SORTS[S.home.sort][1]);
   const total=all.reduce((s,p)=>s+(p.hours||0),0);
   $('#homeSub').textContent=all.length?plural(all.length,_t("project"),_t("Projects"))+' · '+hrs(total)+(' '+_t("h exposure in total")):'';
-  const newTile=`<button class="tile new" id="newTile"><span class="plus">${ic('plus','s18')}</span><b>${_t("New project")}</b><span class="small muted">${_t("Choose folders – b2stacker does the rest in the background")}.</span></button>`;
+  const newTile=`<button class="tile new" id="newTile"><span class="plus">${ic('plus','s18')}</span><b>${_t("New project")}</b><span class="small muted">${_t("Choose folders – Astor does the rest in the background")}.</span></button>`;
   if(!all.length){
-    box.innerHTML=`<div class="empty"><div class="t">${_t("No projects yet")}</div><div class="x">${_t("Create your first project: enter a name, choose folders with captures. b2stacker reads and measures everything in the background")}.</div>
+    box.innerHTML=`<div class="empty"><div class="t">${_t("No projects yet")}</div><div class="x">${_t("Create your first project: enter a name, choose folders with captures. Astor reads and measures everything in the background")}.</div>
       <button class="btn primary" id="emptyNew" style="margin-top:8px">${ic('plus')} ${_t("Create first project")}</button></div>`;
     $('#emptyNew').onclick=()=>openNewProject();return;
   }
@@ -1717,10 +1717,10 @@ const INFO={
   st:['Status',(_t("Shows whether a night is ready: flats match and all conspicuous frames are decided. Yellow means check, red blocks stacking. Confirm conspicuous frames with V or drop them with N")+'.')],
   fwhm:[_t("FWHM · star sharpness"),(_t("Diameter of a star at half brightness, in arcseconds (″). Depends on seeing, focus and tracking")+'.'),_t("Smaller is better"),'down-arrow'],
   alt:[_t("Object altitude"),(_t("Altitude of the object above the horizon during the captures. Low on the horizon the image gets softer and brighter")+'.'),_t("Higher is better"),'up-arrow'],
-  flats:['Flats',(_t("Calibration frames that correct dust and vignetting of the optics. They must match filter and camera settings. For each night b2stacker takes the flats of the same night, otherwise the closest in time. An existing master flat is reused")+'.')],
+  flats:['Flats',(_t("Calibration frames that correct dust and vignetting of the optics. They must match filter and camera settings. For each night Astor takes the flats of the same night, otherwise the closest in time. An existing master flat is reused")+'.')],
   best:[_t("Best time"),(_t("Time span in which it is astronomically dark and the object is high enough")+'.')],
-  rig:[_t("Equipment"),(_t("What b2stacker reads from the frames about mount, optics and camera. Red: costs frames. Yellow: worth a look. Blue: good to know. Green: fine")+'.')],
-  rating:[(_t("How does b2stacker rate the frames")+'?'),(_t("Every light is measured: sharpness (FWHM), star shape, stars and background. If a value deviates strongly from the rest of the night, the frame is not used and the reason is given. Smaller anomalies are listed under “Check”. Your decision takes precedence and survives every new analysis")+'.')],
+  rig:[_t("Equipment"),(_t("What Astor reads from the frames about mount, optics and camera. Red: costs frames. Yellow: worth a look. Blue: good to know. Green: fine")+'.')],
+  rating:[(_t("How does Astor rate the frames")+'?'),(_t("Every light is measured: sharpness (FWHM), star shape, stars and background. If a value deviates strongly from the rest of the night, the frame is not used and the reason is given. Smaller anomalies are listed under “Check”. Your decision takes precedence and survives every new analysis")+'.')],
   stackq:[_t("Images and quality values"),(_t("Your stacks first, then processed and other images. Click a stack to see what you can do with it. The values are measured on the finished stack – only compare stacks of the same object")+'.')],
   bestF:[_t("Only the best frames"),(_t("Leaves out weaker lights, ranked by signal/noise and star sharpness. Your choice under Frames stays unchanged; at least 3 lights remain")+'.')],
   space:[_t("Space needed"),(_t("Intermediate files are created in the temp folder and deleted after each run. That is why the largest run counts")+'.')],
@@ -2221,7 +2221,7 @@ function renderFrames(box){
       <button type="button" class="lnk" id="fReset" hidden>${_t("Reset")}</button>
       <span class="grow"></span><span class="fsum" id="fSum"></span>
       <button type="button" class="btn ghost icon" id="fView" aria-label="${_t("View")}">${ic('sort')}</button>
-      <button type="button" class="btn ghost icon infoc" data-info="rating" title="${_t("How does b2stacker rate the frames")}?" aria-label="${_t("How does b2stacker rate the frames")}?">${ic('info','s18')}</button>
+      <button type="button" class="btn ghost icon infoc" data-info="rating" title="${_t("How does Astor rate the frames")}?" aria-label="${_t("How does Astor rate the frames")}?">${ic('info','s18')}</button>
     </div>
     ${FV.only?`<div class="banner info" style="padding:8px 12px">${ic('info','s14')}<div class="grow bx">${_t("Shown")}: ${esc(FV.onlyLabel||_t("Selection"))}</div><button type="button" class="btn sm" id="fOnlyX">${_t("Show all")}</button></div>`:''}
     <div id="delBan"></div>
@@ -2322,7 +2322,7 @@ function renderSelBar(){
   document.body.classList.toggle('selmode',!b.hidden);
   if(b.hidden)return;
   b.innerHTML=`<div class="sb1"><button type="button" class="btn ghost icon" id="selClr" title="${_t("Clear selection (Esc")})" aria-label="${_t("Clear selection")}">${ic('close')}</button><b>${plural(n,'Frame','Frames')} ${_t("selected")}</b></div>
-    <div class="sb2"><button type="button" data-bulk="use" title="${_t("Use (V")})"><span class="okc">${ic('check')}</span>${_t("Use")}</button><button type="button" data-bulk="skip" title="${_t("Don't use (N")})"><span class="errc">${ic('unavail')}</span>${_t("Don't use")}</button><button type="button" data-bulk="auto" title="${_t("Leave the decision to b2stacker (A")})"><span class="muted">${ic('refresh')}</span>${_t("Auto")}</button></div>
+    <div class="sb2"><button type="button" data-bulk="use" title="${_t("Use (V")})"><span class="okc">${ic('check')}</span>${_t("Use")}</button><button type="button" data-bulk="skip" title="${_t("Don't use (N")})"><span class="errc">${ic('unavail')}</span>${_t("Don't use")}</button><button type="button" data-bulk="auto" title="${_t("Leave the decision to Astor (A")})"><span class="muted">${ic('refresh')}</span>${_t("Auto")}</button></div>
     <span class="vsep"></span><button type="button" class="sb3" data-bulk="delete">${ic('trash2')}${_t("Mark for deletion")}</button>`;
   $$('[data-bulk]',b).forEach(x=>x.onclick=()=>bulk(x.dataset.bulk));
   $('#selClr').onclick=clearSel;
@@ -2484,7 +2484,7 @@ const LB={list:null,i:0,tok:0,msgT:0,stars:false,starCache:new Map(),full:new Ma
 function openLightbox(i,list){
   LB.list=(list||FV.view).slice();LB.i=i;$('#lb').hidden=false;LBZ.reset();renderLightbox();
 }
-// stars of the b2stacker detection as ellipses (size = FWHM, shape = eccentricity); red = elongated
+// stars of the Astor detection as ellipses (size = FWHM, shape = eccentricity); red = elongated
 async function drawStars(){
   const svg=$('#lbSvg'),btn=$('#lbStars');btn.classList.toggle('on',LB.stars);btn.setAttribute('aria-pressed',LB.stars);
   const info=$('#lbStarInfo');
@@ -2498,7 +2498,7 @@ async function drawStars(){
   svg.innerHTML=d.stars.map(x=>{const rx=Math.max(3,x[2]*1.4),ry=rx*Math.sqrt(Math.max(0.05,1-x[3]*x[3]));
     return `<ellipse cx="${x[0]}" cy="${x[1]}" rx="${rx}" ry="${ry}" transform="rotate(${x[4]} ${x[0]} ${x[1]})" stroke="${col(x[3])}" vector-effect="non-scaling-stroke"/>`;}).join('');
   const inf=$('#lbStarInfo');
-  if(inf)inf.innerHTML=`${int(d.nstars)} ${_t("stars detected")}${d.stars.length<d.nstars?`, ${_t("the brightest")} ${int(d.stars.length)} ${_t("marked")}`:''} · FWHM ${d.fwhm_med!=null?num(d.fwhm_med,1)+' px':'–'} · ${_t("Shape")} ${d.ecc_med!=null?num(d.ecc_med,2):'–'}<br><span style="color:#8ff0a4">●</span> ${_t("round")} <span style="color:#f8e45c">●</span> ${_t("slightly oval")} <span style="color:#ff7b63">●</span> ${_t("elongated · b2stacker detection")}`;
+  if(inf)inf.innerHTML=`${int(d.nstars)} ${_t("stars detected")}${d.stars.length<d.nstars?`, ${_t("the brightest")} ${int(d.stars.length)} ${_t("marked")}`:''} · FWHM ${d.fwhm_med!=null?num(d.fwhm_med,1)+' px':'–'} · ${_t("Shape")} ${d.ecc_med!=null?num(d.ecc_med,2):'–'}<br><span style="color:#8ff0a4">●</span> ${_t("round")} <span style="color:#f8e45c">●</span> ${_t("slightly oval")} <span style="color:#ff7b63">●</span> ${_t("elongated · Astor detection")}`;
 }
 const LBZ=makeZoom($('#lbImgBox'),$('#lbZoom'),{max:10,clickZoom:true,info:()=>$('#lbZoomI'),onChange:s=>lbHiRes(s),
   oneToOne:()=>{const img=$('#lbImg'),b=$('#lbImgBox');if(!img.naturalWidth)return 2;const ar=img.naturalWidth/img.naturalHeight;
@@ -3081,7 +3081,7 @@ async function askExposure(st){
   await api('/api/projects/'+S.P.id+'/stacks/'+st.id+'/exposure',{hours:h});toast(h?(_t("Exposure")+': ')+hrs(h)+' h':_t("Exposure removed"));reloadProject();
 }
 async function deleteStack(s){
-  if(!await ask((_t("Delete stack")+'?'),`${s.name}\n\n${_t("Only the files b2stacker created are deleted")}${s.size_bytes?' ('+bytes(s.size_bytes)+')':''}. ${_t("Your own files in the stack folder stay")}.`,_t("Delete"),true))return;
+  if(!await ask((_t("Delete stack")+'?'),`${s.name}\n\n${_t("Only the files Astor created are deleted")}${s.size_bytes?' ('+bytes(s.size_bytes)+')':''}. ${_t("Your own files in the stack folder stay")}.`,_t("Delete"),true))return;
   const r=await api('/api/projects/'+S.P.id+'/stacks/'+s.id+'/delete',{});
   toast(r.removed&&r.removed.length?plural(r.removed.length,_t("file"),_t("files"))+(' '+_t("deleted")):_t("Stack removed"));await reloadProject();loadGallery();
 }
@@ -3221,7 +3221,7 @@ function histDetails(i){
   return '';
 }
 function timelineHtml(items,withProject){
-  if(!items.length)return `<div class="empty"><div class="t">${_t("Nothing happened yet")}</div><div class="x">${_t("This shows what b2stacker finds and does: new captures per night and filter, stacks, your decisions")}.</div></div>`;
+  if(!items.length)return `<div class="empty"><div class="t">${_t("Nothing happened yet")}</div><div class="x">${_t("This shows what Astor finds and does: new captures per night and filter, stacks, your decisions")}.</div></div>`;
   let last='',out='';
   for(const i of items){
     const g=dayGroup(i.at);if(g!==last){out+=`<div class="tlhd">${esc(g)}</div>`;last=g;}
@@ -3287,12 +3287,12 @@ async function pollUpdate(){
 }
 function renderUpdate(){
   const u=UPD||{},d=u.download,act=[...S.tasks.values()].length>0;
-  $('#updTitle').textContent=u.newer?`Version ${u.latest} ${_t("is available")}`:'b2stacker';
+  $('#updTitle').textContent=u.newer?`Version ${u.latest} ${_t("is available")}`:'Astor';
   let h=`<div class="meta" style="border:0;padding:0;max-width:360px"><span>${_t("Installed")}</span><span><b>${esc(u.current||(S.boot&&S.boot.version)||'?')}</b></span>${u.latest?`<span>${_t("Newest")}</span><span>${esc(u.latest)}${u.published?' · '+ymd(u.published):''}</span>`:''}</div>`;
   if(u.notes)h+=`<div class="notes">${esc(u.notes)}</div>`;
   if(d&&d.state==='download'){const pc=d.total?Math.round(100*d.done/d.total):0;
     h+=`<div>${_t("Downloading new version")} … ${pc} % (${num(d.done/1048576,0)} ${_t("of")} ${num((d.total||0)/1048576,0)} MB)<div class="pbar"><div style="width:${pc}%"></div></div></div>`;}
-  else if(d&&d.state==='restart')h+=`<div><b>${_t("Restarting")} …</b> ${_t("A small window shows the replacement; b2stacker opens in the new version shortly")}.</div>`;
+  else if(d&&d.state==='restart')h+=`<div><b>${_t("Restarting")} …</b> ${_t("A small window shows the replacement; Astor opens in the new version shortly")}.</div>`;
   else{
     if(d&&d.state==='error')h+=`<div class="errc">${_t("Update failed")}: ${esc(d.error||'')}</div>`;
     if(u.newer&&!u.can_install)h+=`<div class="small muted">${_t("Started from source code – please update with {cmd}.",{cmd:'<span class="mono">git pull</span>'})}</div>`;
@@ -3317,7 +3317,7 @@ try{LIB.tab=localStorage.getItem('b2-lib')||'masters';}catch(e){}
 async function renderLibrary(){
   const v=$('#view');
   if(!v.querySelector('#libBox'))v.innerHTML=`<div class="wrap"><div class="homehd"><div><h1>${_t("Calibration library")}</h1>
-    <p class="sub">${_t("All calibration data across all projects: the finished masters b2stacker kept while stacking, and the raw frames (flats, bias, darks) they are made from")}.</p></div></div>
+    <p class="sub">${_t("All calibration data across all projects: the finished masters Astor kept while stacking, and the raw frames (flats, bias, darks) they are made from")}.</p></div></div>
     <div class="seg" id="libSeg" style="align-self:flex-start;margin-bottom:16px"><button data-k="masters">Master</button><button data-k="frames">${_t("Raw frames")}</button></div>
     <div id="libBox"><div class="live">${ic('spinner','s14 spin')} ${_t("loading")} …</div></div></div>`;
   $$('#libSeg button').forEach(b=>{b.classList.toggle('on',b.dataset.k===LIB.tab);b.onclick=()=>{LIB.tab=b.dataset.k;try{localStorage.setItem('b2-lib',LIB.tab);}catch(e){}renderLibrary();};});
@@ -3330,7 +3330,7 @@ async function renderLibrary(){
   $('#libBox').innerHTML=`<div class="sec" style="gap:18px"><div class="fsum"><span>${plural(list.length,'Master','Master')}</span><span>${gb(total)}</span><span>${plural(new Set(list.map(m=>m.project_id)).size,_t("project"),_t("Projects"))}</span></div>
     <div class="small muted">${_t("If a stack – in any project – needs exactly the same calibration frames, the finished master is used instead of calculating it again")}.</div>
     ${groups.map(([k,ms])=>`<div class="sec" style="gap:8px"><h3 class="lh">${MTYPE[k][0]} <span class="n">${ms.length}</span></h3><div class="card mlist">${ms.map(mRow).join('')}</div></div>`).join('')}
-    <div class="keys">${ic('info','s14')} ${_t("Removing only deletes the stored master (a file created by b2stacker). The raw calibration frames stay; the next stack recreates the master if needed")}.</div></div>`;
+    <div class="keys">${ic('info','s14')} ${_t("Removing only deletes the stored master (a file created by Astor). The raw calibration frames stay; the next stack recreates the master if needed")}.</div></div>`;
   $$('[data-mdel]').forEach(b=>b.onclick=async()=>{
     const m=list.find(x=>x.id===+b.dataset.mdel);
     if(!await ask((_t("Remove master")+'?'),_t("Master “{name}” ({size}) will be deleted. The raw frames stay.",{name:m.name,size:m.size?gb(m.size):_t("File missing")}),_t("Remove"),true))return;
@@ -3417,7 +3417,7 @@ const SETF=[
   ['pixinsight',_t("PixInsight program"),'text','Normalerweise C:\\Program Files\\PixInsight\\bin\\PixInsight.exe','file'],
   ['backup_dir',_t("Additional backup location"),'text',(_t("Every database backup goes to the working directory and additionally here – e.g. on another disk or the NAS. The last 10 are kept per location. Empty = only in the working directory")+'.'),'folder'],
   ['analysis_workers',_t("Simultaneous measurements"),'number',(_t("More = faster, but needs more RAM (~1 GB each")+').')],
-  ['watch_interval_s',(_t("Look for new files every (s")+')'),'number',(_t("How often b2stacker looks into your folders. Offline sources are skipped")+'.')],
+  ['watch_interval_s',(_t("Look for new files every (s")+')'),'number',(_t("How often Astor looks into your folders. Offline sources are skipped")+'.')],
   ['min_free_ram_gb',(_t("Min. free RAM (GB")+')'),'number',(_t("Stacking does not start below this – protects against crashes")+'.')],
   ['keep_awake',_t("Keep the PC awake while stacking"),'bool',(_t("Prevents sleep mode")+'.')],
   ['open_results',_t("Open the result in PixInsight after stacking"),'bool',''],
@@ -3452,7 +3452,7 @@ function openSettings(){
       <div id="lanBox"></div></div>`+
     `<div class="dsec">${_t("AI control (MCP")})</div>
     <div class="field"><span class="lbl">Claude-Desktop-App</span><div class="frow" style="align-items:center"><span class="grow" id="claudeTxt" style="font-size:14px">${_t("checking")} …</span><button class="btn" type="button" id="claudeBtn" hidden></button></div>
-      <div class="d">${_t("Claude can then operate b2stacker: check projects and frames, adjust the plan, queue stacking. Everything appears here in the queue (“via Claude”); original files are never changed. After connecting, quit the Claude app completely and start it again")}.</div></div>
+      <div class="d">${_t("Claude can then operate Astor: check projects and frames, adjust the plan, queue stacking. Everything appears here in the queue (“via Claude”); original files are never changed. After connecting, quit the Claude app completely and start it again")}.</div></div>
     <div class="field"><span class="lbl">${_t("Other AI tools")}</span><div class="frow"><input type="text" class="mono" id="mcpUrl" readonly style="font-size:13px" aria-label="${_t("MCP address")}"><button class="btn sm" type="button" data-copy="mcpUrl">${_t("Copy")}</button></div>
       <div class="frow"><input type="password" class="mono" id="mcpTok" readonly style="font-size:13px" aria-label="${_t("Key")}"><button class="btn sm" type="button" id="mcpShow">${_t("Show")}</button><button class="btn sm" type="button" data-copy="mcpTok">${_t("Copy")}</button><button class="btn sm" type="button" id="mcpNew" title="${_t("The old key becomes invalid")}">${_t("Regenerate")}</button></div>
       <details><summary class="small">${_t("Ready-made settings to copy")}</summary>
@@ -3461,7 +3461,7 @@ function openSettings(){
         <div class="small" style="margin:8px 0 4px">${_t("Other (mcpServers format")}):</div><textarea id="mcpGen" class="mono" readonly rows="6" style="font-size:12px"></textarea></details>
       <div class="d">${_t("MCP over HTTP, only reachable on this computer. Treat the key like a password")}.</div></div>`+
     `<div class="row" style="border-top:1px solid var(--div);padding-top:14px"><div class="small grow muted">Version ${esc(S.boot?S.boot.version:'')} (<button class="lnk small" type="button" id="setUpd">${_t("check for updates")}</button>${_t(") · working directory now")}: <span class="mono">${esc(S.boot?S.boot.workdir:'')}</span></div>
-      <button class="btn sm danger" id="quitBtn" type="button">${_t("Quit b2stacker")}</button></div>`;
+      <button class="btn sm danger" id="quitBtn" type="button">${_t("Quit Astor")}</button></div>`;
   $$('#setBody [data-pick]').forEach(b=>b.onclick=()=>busy(b,async()=>{const inp=$('#set_'+b.dataset.pick)||$('#'+b.dataset.pick);
     const r=await api(b.dataset.kind==='file'?'/api/pick-file':'/api/pick-folder',{initial:inp.value});if(r.path){inp.value=r.path;if(b.dataset.kind==='file')checkPi(inp,$('#piCheck'));}}));
   const pi=$('#set_pixinsight');pi.onchange=()=>checkPi(pi,$('#piCheck'));checkPi(pi,$('#piCheck'));
@@ -3470,10 +3470,10 @@ function openSettings(){
   $('#stBtn').onclick=e=>busy(e.currentTarget,async()=>{await api('/api/selftest',{folder:$('#stFolder').value.trim()});toast(_t("Self-test started – progress at the top under tasks"));});
   $('#tmpBtn').onclick=e=>busy(e.currentTarget,async()=>{const r=await api('/api/clear-temp',{});toast(r.removed?plural(r.removed,_t("entry"),_t("entries"))+(' '+_t("deleted")):_t("Temp folder was already empty"));});
   $('#quitBtn').onclick=async()=>{const a=[...S.tasks.values()].some(t=>t.state==='running');
-    if(!await ask((_t("Quit b2stacker")+'?'),a?(_t("A task is running – it will be cancelled")+'.'):'',_t("Quit"),true))return;
+    if(!await ask((_t("Quit Astor")+'?'),a?(_t("A task is running – it will be cancelled")+'.'):'',_t("Quit"),true))return;
     try{await api('/api/quit',{});}catch(e){}
     if(ES)ES.close();clearTimeout(esRetry);
-    document.body.innerHTML=('<div style="display:grid;place-items:center;height:100vh;opacity:.6">'+_t("b2stacker has been closed. This window can be closed")+'.</div>');};
+    document.body.innerHTML=('<div style="display:grid;place-items:center;height:100vh;opacity:.6">'+_t("Astor has been closed. This window can be closed")+'.</div>');};
   $('#setUpd').onclick=()=>{setDlg.close();openUpdate();};
   lanInfo();
   $('#lanOn').onchange=e=>{const on=e.target.checked;e.target.disabled=true;
@@ -3492,7 +3492,7 @@ async function lanInfo(r){
   if(!r.running){box.innerHTML=`<div class="d errc">${ic('warn','s14')} ${_t("Not reachable")}: ${esc(r.error||_t("Access does not start"))}</div>`;return;}
   if(!r.urls.length){box.innerHTML=`<div class="d warnc">${ic('warn','s14')} ${_t("No home network found – is the computer connected by Wi-Fi or cable")}?</div>`;return;}
   box.innerHTML=`<div class="lanqr">${r.qr?`<div class="qr" aria-label="${_t("QR code for pairing")}">${r.qr}</div>`:''}
-    <div class="sec" style="gap:8px;flex:1;min-width:220px"><div class="d" style="margin:0">${_t("Scan with the phone's camera – the phone is then paired and can open b2stacker at this address (tip: add it to the home screen")}):</div>
+    <div class="sec" style="gap:8px;flex:1;min-width:220px"><div class="d" style="margin:0">${_t("Scan with the phone's camera – the phone is then paired and can open Astor at this address (tip: add it to the home screen")}):</div>
       <div class="mono small">${r.urls.map(esc).join('<br>')}</div>
       ${fwHtml(r)}
       <div class="row"><button class="btn sm" type="button" id="lanKey" title="${_t("All paired devices have to scan the QR code again")}">${_t("Sign out all phones")}</button></div></div></div>`;
@@ -3514,7 +3514,7 @@ function fwHtml(r){
   h+=`<details class="help" id="lanTest"><summary>${ic('info','s14')} ${_t("Test connection")}</summary><div>
     <p>${_t("On the phone (same Wi-Fi or via VPN) open this address – without the QR code")}:</p>
     <p class="mono">${(r.test_urls||[]).map(esc).join('<br>')}</p>
-    <p>${_t("If it says “Connection to b2stacker works”, the network is fine and only pairing is missing. If it says “not reachable”, the request does not reach this computer at all – then it is the firewall, other security software, a guest Wi-Fi with “isolate devices”, or the address belongs to another network adapter")}.</p>
+    <p>${_t("If it says “Connection to Astor works”, the network is fine and only pairing is missing. If it says “not reachable”, the request does not reach this computer at all – then it is the firewall, other security software, a guest Wi-Fi with “isolate devices”, or the address belongs to another network adapter")}.</p>
     <p><b>${_t("Arrived here at the computer")}:</b> ${seen.length?seen.map(x=>`<span class="okc">${esc(x.ip)}</span> (${ago(x.ago_s)})`).join(', '):('<span class="muted">'+_t("nothing yet – this list updates itself")+'</span>')}</p></div></details>`;
   if(rej.length)h+=`<div class="d warnc" style="margin:0">${ic('warn','s14')} ${_t("Refused (no home network address")}): ${rej.map(esc).join(', ')}</div>`;
   return h;
@@ -3553,7 +3553,7 @@ $('#setSave').onclick=()=>busy($('#setSave'),async()=>{
   const r=await api('/api/settings',d);
   setDlg.close();
   if(langChanged){location.reload();return;}         // the page text is built in the chosen language
-  toast(r.restart_needed?(_t("Saved – the new working directory applies after restarting b2stacker")+'.'):_t("Saved"));
+  toast(r.restart_needed?(_t("Saved – the new working directory applies after restarting Astor")+'.'):_t("Saved"));
   await refreshBoot();
 });
 async function refreshBoot(){try{const b=await api('/api/bootstrap');S.boot=b;S.projects=b.projects;}catch(e){}if(S.route.view==='home')renderHome();}
@@ -3562,16 +3562,16 @@ async function refreshBoot(){try{const b=await api('/api/bootstrap');S.boot=b;S.
 function renderSetup(){
   const b=S.boot||{},s=b.settings||{};
   $('#view').innerHTML=`<div class="setup">
-    <div><h1>${_t("Welcome to b2stacker")}</h1><p class="sub" style="margin-top:6px">${_t("Three short steps, then off you go. Everything can be changed later in the settings")}.</p></div>
+    <div><h1>${_t("Welcome to Astor")}</h1><p class="sub" style="margin-top:6px">${_t("Three short steps, then off you go. Everything can be changed later in the settings")}.</p></div>
     <div class="card step" id="st1"><span class="num">1</span><div class="sb"><h3>${_t("Find PixInsight")}</h3>
-      <div class="small muted">${_t("For stacking b2stacker needs PixInsight with WBPP. Analysing and sorting also work without it")}.</div>
+      <div class="small muted">${_t("For stacking Astor needs PixInsight with WBPP. Analysing and sorting also work without it")}.</div>
       <div class="frow"><input type="text" class="mono" id="suPi" style="font-size:13.5px" value="${esc(s.pixinsight||'')}" aria-label="${_t("PixInsight program")}"><button class="btn" id="suPiPick">${_t("Browse")} …</button></div>
       <div class="chk" id="suPiChk"></div></div></div>
     <div class="card step" id="st2"><span class="num">2</span><div class="sb"><h3>${_t("Choose working directory")}</h3>
       <div class="small muted">${_t("Database, thumbnails and your stacks live here. Best a fast, large disk – not OneDrive. Your originals stay where they are")}.</div>
       <div class="frow"><input type="text" class="mono" id="suWd" style="font-size:13.5px" value="${esc(s.workdir||b.workdir||'')}" aria-label="${_t("Working directory")}"><button class="btn" id="suWdPick">${_t("Browse")} …</button></div></div></div>
     <div class="card step" id="st3"><span class="num">3</span><div class="sb"><h3>${_t("Create first project")}</h3>
-      <div class="small muted">${_t("A name and folders with captures are enough – b2stacker reads and measures everything in the background")}.</div>
+      <div class="small muted">${_t("A name and folders with captures are enough – Astor reads and measures everything in the background")}.</div>
       <div class="row"><button class="btn primary" id="suGo">${_t("Save and create first project")}</button><button class="btn ghost" id="suLater">${_t("Later")}</button></div>
       <div class="small" id="suMsg"></div></div></div></div>`;
   const pi=$('#suPi'),chk=$('#suPiChk');
@@ -3584,7 +3584,7 @@ function renderSetup(){
   $('#suGo').onclick=e=>busy(e.currentTarget,async()=>{
     const r=await api('/api/settings',{pixinsight:pi.value.trim(),workdir:$('#suWd').value.trim()});
     finish();await refreshBoot();
-    if(r.restart_needed){$('#suMsg').innerHTML=`<span class="warnc">${ic('info','s14')} ${_t("Saved. The new working directory applies after restarting b2stacker – please restart now and then create the first project")}.</span>`;return;}
+    if(r.restart_needed){$('#suMsg').innerHTML=`<span class="warnc">${ic('info','s14')} ${_t("Saved. The new working directory applies after restarting Astor – please restart now and then create the first project")}.</span>`;return;}
     go('#/');route();openNewProject();
   });
 }

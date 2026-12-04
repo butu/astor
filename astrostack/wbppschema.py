@@ -1,4 +1,4 @@
-"""All WBPP settings that b2stacker sets – with value type and valid range.
+"""All WBPP settings that Astor sets – with value type and valid range.
 
 Why: route B sets the properties of the WBPP engine directly (``engine[k] = value`` in ``pjsr/b2launch.js``).
 WBPP checks the type only when it passes the value on to a process – in the middle of the run. A ``"2"`` instead

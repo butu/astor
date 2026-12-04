@@ -69,7 +69,7 @@ def mixed_tree(tmp_path):
 
 
 os.environ.setdefault("B2_NO_UPDATE_CHECK", "1")   # tests never check against GitHub
-os.environ["B2_APP_URL"] = "http://127.0.0.1:9/"   # never talk to a real, running b2stacker app
+os.environ["B2_APP_URL"] = "http://127.0.0.1:9/"   # never talk to a real, running Astor app
 
 
 @pytest.fixture(autouse=True)

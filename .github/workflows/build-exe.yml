@@ -38,7 +38,7 @@ jobs:
         shell: pwsh
         run: |
           # The exe has no console window – check output via redirection
-          $p = Start-Process dist\b2stacker.exe -ArgumentList "_selftest" -Wait -PassThru -NoNewWindow -RedirectStandardOutput selftest.txt
+          $p = Start-Process dist\Astor.exe -ArgumentList "_selftest" -Wait -PassThru -NoNewWindow -RedirectStandardOutput selftest.txt
           Get-Content selftest.txt
           if ($p.ExitCode -ne 0) { throw "Self-test failed" }
 
@@ -48,7 +48,7 @@ jobs:
           $env:ASTROSTACK_SETTINGS = "$env:RUNNER_TEMP\as\settings.json"
           python packaging/make_testdata.py "$env:RUNNER_TEMP\as\NINA"
           function Run-Exe($a) {
-            $p = Start-Process dist\b2stacker.exe -ArgumentList $a -Wait -PassThru -NoNewWindow -RedirectStandardOutput out.txt
+            $p = Start-Process dist\Astor.exe -ArgumentList $a -Wait -PassThru -NoNewWindow -RedirectStandardOutput out.txt
             Get-Content out.txt
             if ($p.ExitCode -ne 0) { throw "Failed: $a" }
           }
@@ -60,16 +60,16 @@ jobs:
         shell: pwsh
         run: |
           $env:ASTROSTACK_SETTINGS = "$env:RUNNER_TEMP\as\settings.json"
-          python packaging/web_smoke.py dist\b2stacker.exe "$env:RUNNER_TEMP\as\NINA"
-          Get-Process b2stacker -ErrorAction SilentlyContinue | Stop-Process -Force
+          python packaging/web_smoke.py dist\Astor.exe "$env:RUNNER_TEMP\as\NINA"
+          Get-Process Astor -ErrorAction SilentlyContinue | Stop-Process -Force
           Start-Sleep -Seconds 2
 
       - name: MCP server of the exe (as Claude starts it)
         shell: pwsh
         run: |
           $env:ASTROSTACK_SETTINGS = "$env:RUNNER_TEMP\as\settings.json"
-          python packaging/mcp_smoke.py dist\b2stacker.exe
-          Get-Process b2stacker -ErrorAction SilentlyContinue | Stop-Process -Force
+          python packaging/mcp_smoke.py dist\Astor.exe
+          Get-Process Astor -ErrorAction SilentlyContinue | Stop-Process -Force
           Start-Sleep -Seconds 2
 
       - name: Open the program window (WebView2)
@@ -78,9 +78,9 @@ jobs:
         run: |
           $env:ASTROSTACK_SETTINGS = "$env:RUNNER_TEMP\as\settings.json"
           $env:B2_AUTOCLOSE = "6"
-          $p = Start-Process dist\b2stacker.exe -PassThru
+          $p = Start-Process dist\Astor.exe -PassThru
           $ok = $p.WaitForExit(60000)
-          Get-Process b2stacker -ErrorAction SilentlyContinue | Stop-Process -Force
+          Get-Process Astor -ErrorAction SilentlyContinue | Stop-Process -Force
           Write-Host "exited: $ok  Exit: $($p.ExitCode)"
           $ev = Get-Content "$env:RUNNER_TEMP\as\work\logs\events-*.jsonl" | Select-Object -Last 12
           $ev | ForEach-Object { Write-Host $_ }
@@ -90,10 +90,14 @@ jobs:
           if (-not $ok) { Stop-Process -Id $p.Id -Force; throw "Program did not exit" }
           Write-Host "Program window OK (opened, loaded, closed)"
 
+      - name: Copy for updates from b2stacker (before 1.0 the updater downloads b2stacker.exe)
+        shell: pwsh
+        run: Copy-Item dist\Astor.exe dist\b2stacker.exe
+
       - uses: actions/upload-artifact@v4
         with:
-          name: AstroStack-exe
-          path: dist/b2stacker.exe
+          name: Astor-exe
+          path: dist/Astor.exe
 
       - name: Read version
         id: ver
@@ -111,7 +115,9 @@ jobs:
         with:
           tag_name: v${{ steps.ver.outputs.version }}
           target_commitish: ${{ github.sha }}
-          name: AstroStack ${{ steps.ver.outputs.version }}
+          name: Astor ${{ steps.ver.outputs.version }}
           make_latest: true
-          files: dist/b2stacker.exe
+          files: |
+            dist/Astor.exe
+            dist/b2stacker.exe
           body_path: release-notes.md

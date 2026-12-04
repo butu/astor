@@ -6,8 +6,8 @@ from astrostack import __version__, updater
 
 def _rel(tag, size=10):
     return {"tag_name": tag, "body": "Neu: alles besser", "html_url": "https://github.com/butu/b2stacker/releases/tag/" + tag,
-            "assets": [{"name": "b2stacker.exe", "size": size,
-                        "browser_download_url": "https://github.com/butu/b2stacker/releases/download/%s/b2stacker.exe" % tag}]}
+            "assets": [{"name": "Astor.exe", "size": size,
+                        "browser_download_url": "https://github.com/butu/b2stacker/releases/download/%s/Astor.exe" % tag}]}
 
 
 def test_version_compare():
@@ -19,7 +19,7 @@ def test_version_compare():
 
 def test_check_newer_and_offline():
     info = updater.check(force=True, fetch=lambda url: _rel("v99.0.0"))
-    assert info["newer"] and info["latest"] == "99.0.0" and info["url"].endswith("b2stacker.exe")
+    assert info["newer"] and info["latest"] == "99.0.0" and info["url"].endswith("Astor.exe")
     info = updater.check(force=True, fetch=lambda url: _rel("v" + __version__))
     assert not info["newer"]
 
@@ -73,7 +73,7 @@ def test_install_swaps_via_script(tmp_path, monkeypatch):
 
 def test_busy_blocks_install(monkeypatch, tmp_path):
     import pytest
-    monkeypatch.setattr(updater, "exe_path", lambda: str(tmp_path / "b2stacker.exe"))
+    monkeypatch.setattr(updater, "exe_path", lambda: str(tmp_path / "Astor.exe"))
     with updater._LOCK:
         updater._STATE["dl"] = None
     updater.check(force=True, fetch=lambda url: _rel("v99.0.0"))

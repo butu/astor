@@ -5,7 +5,7 @@ What can be imported:
 - a WBPP output folder or a folder with results: all ``masterLight*`` files in it (up to 3 levels deep)
 - single image files (XISF/FITS/TIFF) – each becomes its own stack
 
-The files stay where they are and do not belong to b2stacker (``owned = 0``): deleting an imported
+The files stay where they are and do not belong to Astor (``owned = 0``): deleting an imported
 stack only removes the entry, never the file. ``stackview`` then computes preview and quality values.
 """
 from __future__ import annotations
@@ -152,7 +152,7 @@ def set_exposure(db: dbm.Database, pid: int, sid: int, hours: float | None) -> N
     if not r:
         raise ValueError(tr("Stack not found"))
     if not json.loads(r["settings_json"] or "{}").get("imported"):
-        raise ValueError(tr("Only for imported stacks – b2stacker knows the exposure of its own stacks exactly."))
+        raise ValueError(tr("Only for imported stacks – Astor knows the exposure of its own stacks exactly."))
     with db.transaction():
         db.execute("UPDATE stacks SET exposure_s = ? WHERE id = ?", (None if hours is None else float(hours) * 3600, sid))
 

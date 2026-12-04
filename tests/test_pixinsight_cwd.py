@@ -1,7 +1,7 @@
-"""Never start PixInsight with b2stacker's working folder.
+"""Never start PixInsight with Astor's working folder.
 
 PixInsight 1.9.6 crashes immediately (QtWebEngine, code 0x80000003) if the working folder is C:\\Windows\\System32 –
-which b2stacker inherits when it is started via the MCP bridge from the Claude desktop app (0.14.1, self-test:
+which Astor inherits when it is started via the MCP bridge from the Claude desktop app (0.14.1, self-test:
 "PixInsight did not run the launch script"). Every start therefore gets PixInsight's program folder."""
 import json
 import os

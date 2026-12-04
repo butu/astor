@@ -1,4 +1,4 @@
-"""Connection to the running b2stacker app (local HTTP server on 127.0.0.1).
+"""Connection to the running Astor app (local HTTP server on 127.0.0.1).
 
 AI tools (MCP server) and the command line queue tasks through the app instead of calculating themselves: one
 queue, never two PixInsight instances, and the program window shows live what happens.
@@ -28,10 +28,10 @@ class AppError(Exception):
 
 
 def _alive(url: str, timeout: float = 1.5) -> bool:
-    """Is b2stacker answering there (``/api/ping``)?"""
+    """Is Astor answering there (``/api/ping``)?"""
     try:
         with urllib.request.urlopen(url + "api/ping", timeout=timeout) as r:
-            return (json.loads(r.read() or b"{}") or {}).get("app") == "b2stacker"
+            return (json.loads(r.read() or b"{}") or {}).get("app") in ("astor", "b2stacker")
     except Exception:  # noqa: BLE001 – no server, another service, timeout
         return False
 
@@ -100,7 +100,7 @@ def start(window: bool | None = None, timeout: float = START_TIMEOUT) -> str:
         if url:
             return url
         time.sleep(0.4)
-    raise AppError("b2stacker could not be started (no answer after %d s). Please open b2stacker by hand."
+    raise AppError("Astor could not be started (no answer after %d s). Please open Astor by hand."
                    % timeout)
 
 
@@ -118,9 +118,9 @@ class Client:
         if not self.url:
             if os.environ.get("B2_APP_URL") and os.environ.get("B2_AUTOSTART") != "1":
                 # fixed address: nothing runs there – do not start elsewhere (development instance: B2_AUTOSTART=1 + B2_PORT)
-                raise AppError("b2stacker is not running at %s." % os.environ["B2_APP_URL"])
+                raise AppError("Astor is not running at %s." % os.environ["B2_APP_URL"])
             if not self.autostart:
-                raise AppError("b2stacker is not running. Please open b2stacker.")
+                raise AppError("Astor is not running. Please open Astor.")
             self.url = start()
             self.started = True
         return self.url
@@ -142,7 +142,7 @@ class Client:
                 msg = "HTTP %d" % e.code
             raise AppError(msg, e.code) from None
         except urllib.error.URLError as e:
-            raise AppError("No connection to b2stacker (%s)" % e.reason) from None
+            raise AppError("No connection to Astor (%s)" % e.reason) from None
         return json.loads(raw or b"null")
 
     def get(self, path: str, **query):

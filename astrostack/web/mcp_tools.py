@@ -17,7 +17,7 @@ from .. import __version__, logbook, mcp
 ToolError = mcp.ToolError
 MAX_WAIT = mcp.MAX_WAIT
 
-INSTRUCTIONS = "b2stacker reviews astro raw data (FITS/XISF), rates every frame and stacks with PixInsight (WBPP).\nEverything automatic (finding new files, reading headers, measuring, rating, plan) runs by itself in the background;\nonly stacking needs a task. Typical flow: status → list_projects → project (runs, notes, stacks)\n→ frames (problem cases) → set_frames / change_plan → stack → job (wait with wait_s). New data: create_project\nor add_folders. History in plain language: history. Stacks with quality values: stacks. Original files are never\nchanged, moved or deleted. Ask the human before stacking if the plan is unclear. Texts follow the user's UI language."
+INSTRUCTIONS = "Astor reviews astro raw data (FITS/XISF), rates every frame and stacks with PixInsight (WBPP).\nEverything automatic (finding new files, reading headers, measuring, rating, plan) runs by itself in the background;\nonly stacking needs a task. Typical flow: status → list_projects → project (runs, notes, stacks)\n→ frames (problem cases) → set_frames / change_plan → stack → job (wait with wait_s). New data: create_project\nor add_folders. History in plain language: history. Stacks with quality values: stacks. Original files are never\nchanged, moved or deleted. Ask the human before stacking if the plan is unclear. Texts follow the user's UI language."
 
 
 def _task(t: dict | None) -> dict | None:
@@ -383,7 +383,7 @@ class CoreServer(mcp.Server):
             want = params.get("protocolVersion")
             return self._ok(mid, {"protocolVersion": want if want in mcp.PROTOCOLS else mcp.PROTOCOLS[0],
                                   "capabilities": {"tools": {"listChanged": False}},
-                                  "serverInfo": {"name": "b2stacker", "title": "b2stacker", "version": __version__},
+                                  "serverInfo": {"name": "astor", "title": "Astor", "version": __version__},
                                   "instructions": INSTRUCTIONS})
         if method == "tools/list":
             return self._ok(mid, {"tools": tool_list()})

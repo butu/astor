@@ -591,7 +591,7 @@ def test_claude_desktop_link_endpoints(proj, tmp_path, monkeypatch):
         st, r, _ = call(srv, "POST", "/api/claude/install")
         assert st == 200 and r["installed"] and r["current"]
         d = _json.loads(cfg.read_text())
-        assert "andere" in d["mcpServers"] and d["mcpServers"]["b2stacker"]["args"][-1] == "mcp"
+        assert "andere" in d["mcpServers"] and d["mcpServers"]["astor"]["args"][-1] == "mcp"
         st, r, _ = call(srv, "POST", "/api/claude/uninstall")
         assert st == 200 and not r["installed"]
     finally:
@@ -607,9 +607,9 @@ def test_lan_vpn_addresses_and_windows_firewall_diagnosis(monkeypatch):
     assert lan.private_client("10.8.0.2") and lan.private_client("fd00::5")
     assert not lan.private_client("8.8.8.8") and not lan.private_client("100.128.0.1")
     monkeypatch.setattr(_sys, "platform", "win32")
-    rules = [dict(name="b2stacker", enabled="True", dir="Inbound", action="Block", profile="Public", proto="TCP",
+    rules = [dict(name="Astor", enabled="True", dir="Inbound", action="Block", profile="Public", proto="TCP",
                   port="Any"),
-             dict(name="b2stacker", enabled="True", dir="Inbound", action="Allow", profile="Private", proto="TCP",
+             dict(name="Astor", enabled="True", dir="Inbound", action="Allow", profile="Private", proto="TCP",
                   port="Any")]
     nets = [dict(name="Zuhause", alias="WLAN", category="Public")]
     monkeypatch.setattr(lan, "_ps", lambda s, timeout=20: "[]" if ("FirewallProduct" in s or "NetIPAddress" in s)
@@ -766,7 +766,7 @@ def test_tonight_visibility(proj, tmp_path, monkeypatch):
 
 
 def test_reveal_in_explorer_only_known_files(proj, tmp_path, monkeypatch):
-    """Feedback 0.13.1: "Show in Explorer" – only for files b2stacker knows; blocked from the phone."""
+    """Feedback 0.13.1: "Show in Explorer" – only for files Astor knows; blocked from the phone."""
     co, pid, _ = proj
     f = co.frames(pid)["frames"][0]
     seen = []

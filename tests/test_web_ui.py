@@ -531,7 +531,7 @@ def test_first_start_setup_and_settings(browser, tmp_path, monkeypatch):
         ctx = browser.new_context(viewport={"width": 1400, "height": 900})
         pg = ctx.new_page()
         pg.goto(a.url)
-        expect(pg.locator("h1")).to_have_text("Willkommen bei b2stacker")
+        expect(pg.locator("h1")).to_have_text("Willkommen bei Astor")
         expect(pg.locator("#suPiChk")).to_contain_text("✗")
         pg.fill("#suPi", os.path.join(str(tmp_path), "pi", "bin", "PixInsight.exe"))
         work2 = os.path.join(str(tmp_path), "Arbeitsverzeichnis")

@@ -7,7 +7,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOOTER = """
 ---
-**Download b2stacker.exe and double-click it** – b2stacker opens in its own program window.
+**Download Astor.exe and double-click it** – Astor opens in its own program window.
 No installation, no Python needed. Requirement: PixInsight.
 
 Windows SmartScreen may warn on first start ("Unknown publisher"):

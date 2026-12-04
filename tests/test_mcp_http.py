@@ -34,7 +34,7 @@ def test_auth_and_origin(bare):  # noqa: F811
     assert _post(url, init, token="wrong")[0] == 401
     assert _post(url, init, token=TOKEN, origin="https://evil.example")[0] == 403
     code, r = _post(url, init, token=TOKEN, origin="http://localhost:3000")
-    assert code == 200 and r["result"]["serverInfo"]["name"] == "b2stacker"
+    assert code == 200 and r["result"]["serverInfo"]["name"] == "astor"
 
 
 def test_tools_list_call_batch_and_notifications(bare):  # noqa: F811
@@ -65,7 +65,7 @@ def test_stdio_bridge_forwards_to_app(bare, monkeypatch):  # noqa: F811
             {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "status", "arguments": {}}}]
     s.serve(io.BytesIO(b"".join(json.dumps(m).encode() + b"\n" for m in msgs)))
     res = {r["id"]: r for r in (json.loads(x) for x in out.getvalue().splitlines())}
-    assert res[0]["result"]["serverInfo"]["name"] == "b2stacker"
+    assert res[0]["result"]["serverInfo"]["name"] == "astor"
     assert any(t["name"] == "run_pixinsight_script" for t in res[1]["result"]["tools"])
     assert res[2]["result"]["isError"] is False
 
@@ -74,7 +74,7 @@ def test_stdio_bridge_reports_unreachable_app():
     out = io.BytesIO()
 
     def broken(msg):
-        raise appclient.AppError("b2stacker is not running.")
+        raise appclient.AppError("Astor is not running.")
     s = mcp.Server(out=out, forward=broken)
     s.serve(io.BytesIO(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).encode() + b"\n"))
     r = json.loads(out.getvalue())

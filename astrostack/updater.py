@@ -2,8 +2,8 @@
 
 Flow: "Update x.y.z" appears in the top right as soon as a newer version is on GitHub (checked at startup and
 every 6 h). Click → the new exe is downloaded next to the running one and verified → a small helper script waits
-until b2stacker has exited, swaps the file and starts the new version. The old one stays as
-b2stacker.old.exe until the new one runs successfully (fallback on errors).
+until Astor has exited, swaps the file and starts the new version. The old one stays as
+Astor.old.exe until the new one runs successfully (fallback on errors).
 Does not run during stacking or from source (there: git pull).
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ from .i18n import tr
 
 REPO = "butu/b2stacker"
 API = "https://api.github.com/repos/%s/releases/latest" % REPO
-ASSET = "b2stacker.exe"
+ASSET = "Astor.exe"
 CHECK_EVERY_S = 6 * 3600
 
 _STATE = {"checked": 0.0, "info": None, "dl": None}
@@ -53,7 +53,7 @@ def exe_path() -> str | None:
 
 def _get_json(url: str, timeout=10) -> dict:
     req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json",
-                                               "User-Agent": "b2stacker/" + __version__})
+                                               "User-Agent": "astor/" + __version__})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode("utf-8"))
 
@@ -102,16 +102,16 @@ def status() -> dict:
 
 SWAP_CMD = r"""@echo off
 setlocal
-title b2stacker wird aktualisiert
+title {t_title}
 echo.
-echo   b2stacker wird auf Version {new_version} aktualisiert.
-echo   Bitte dieses Fenster offen lassen - b2stacker startet gleich von selbst neu.
+echo   {t_updating}
+echo   {t_keep_open}
 echo.
 set "EXE={exe}"
 set "NEW={new}"
 set "OLD={old}"
 set "CUR={cur_exe}"
-set "WHY=b2stacker hat sich nicht beendet"
+set "WHY={t_no_exit}"
 set N=0
 :wait
 tasklist /FI "PID eq {pid}" 2>nul | find "{pid}" >nul
@@ -127,26 +127,26 @@ goto wait
 :swap
 ping -n 2 127.0.0.1 >nul
 if exist "%OLD%" del /f /q "%OLD%" >nul 2>&1
-rem alte exe noch in Benutzung (z. B. MCP-Server einer frueheren Version) - dann eigener Name
+rem old exe still in use (e.g. MCP server of an earlier version) - then a name of its own
 if exist "%OLD%" set "OLD={old_alt}"
 if not exist "%EXE%" goto place
-set "WHY=b2stacker.exe liess sich nicht umbenennen"
+set "WHY={t_rename}"
 move /y "%EXE%" "%OLD%" >nul 2>&1
 if errorlevel 1 goto fail
 :place
-set "WHY=neue Version liess sich nicht an ihren Platz legen"
+set "WHY={t_place}"
 move /y "%NEW%" "%EXE%" >nul 2>&1
 if errorlevel 1 (
   move /y "%OLD%" "%EXE%" >nul 2>&1
   goto fail
 )
 set "B2_UPDATED_FROM={cur}"
-echo   Fertig. b2stacker startet ...
+echo   {t_done}
 start "" "%EXE%"
 ping -n 3 127.0.0.1 >nul
 goto end
 :fail
-echo   Update fehlgeschlagen (%WHY%) - die bisherige Version wird gestartet.
+echo   {t_failed}
 >"{failfile}" echo %WHY%
 ping -n 4 127.0.0.1 >nul
 if exist "%EXE%" goto startexe
@@ -157,6 +157,19 @@ start "" "%EXE%"
 :end
 del "%~f0"
 """
+
+
+def _cmd_texts(new_version: str, exe_name: str) -> dict:
+    """Texts of the swap script in the current language (plain characters only: they end up in a batch file)."""
+    clean = lambda t: "".join(c for c in t if c not in '&|<>^%"()')   # noqa: E731 – special characters in cmd.exe
+    return dict(t_title=clean(tr("Astor is being updated")),
+                t_updating=clean(tr("Astor is being updated to version %s.") % new_version),
+                t_keep_open=clean(tr("Please keep this window open - Astor restarts by itself in a moment.")),
+                t_no_exit=clean(tr("Astor did not exit")),
+                t_rename=clean(tr("%s could not be renamed") % exe_name),
+                t_place=clean(tr("the new version could not be put in place")),
+                t_done=clean(tr("Done. Astor is starting ...")),
+                t_failed=clean(tr("Update failed - the previous version is started.")) + " %WHY%")
 
 
 def _onefile() -> bool:
@@ -178,7 +191,7 @@ def _write_cmd(path: str, text: str):
 
 
 def _download(url: str, dst: str, size: int | None, progress) -> None:
-    req = urllib.request.Request(url, headers={"User-Agent": "b2stacker/" + __version__})
+    req = urllib.request.Request(url, headers={"User-Agent": "astor/" + __version__})
     tmp = dst + ".part"
     got = 0
     with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as fh:
@@ -201,7 +214,7 @@ def _download(url: str, dst: str, size: int | None, progress) -> None:
 
 
 def start_install(quit_fn, busy_fn=lambda: None, downloader=_download) -> dict:
-    """Download the new version and start the swap. quit_fn() then exits b2stacker."""
+    """Download the new version and start the swap. quit_fn() then exits Astor."""
     exe = exe_path()
     if not exe:
         raise RuntimeError(tr("Started from source code – please update with “git pull”."))
@@ -216,7 +229,7 @@ def start_install(quit_fn, busy_fn=lambda: None, downloader=_download) -> dict:
         os.makedirs(os.path.dirname(exe), exist_ok=True)
     folder = os.path.dirname(exe)
     if not os.access(folder, os.W_OK):
-        raise RuntimeError(tr("No write permission in %s – please put b2stacker.exe into a folder of its own.") % folder)
+        raise RuntimeError(tr("No write permission in %s – please put Astor.exe into a folder of its own.") % folder)
     with _LOCK:
         if _STATE["dl"] and _STATE["dl"].get("state") in ("download", "restart"):
             return dict(_STATE["dl"])
@@ -238,7 +251,8 @@ def start_install(quit_fn, busy_fn=lambda: None, downloader=_download) -> dict:
             ppid = os.getppid() if _onefile() else os.getpid()
             text = SWAP_CMD.format(exe=exe, new=new, old=old, pid=os.getpid(), ppid=ppid, cur=__version__,
                                    new_version=info["latest"], cur_exe=exe_path() or exe,
-                                   old_alt="%s.old-%d.exe" % (base, int(time.time())), failfile=fail_file())
+                                   old_alt="%s.old-%d.exe" % (base, int(time.time())), failfile=fail_file(),
+                                   **_cmd_texts(info["latest"], os.path.basename(exe)))
             _write_cmd(cmd, text)
             flags = 0x00000010 if sys.platform == "win32" else 0   # own visible window with a notice
             from .appclient import independent_env
@@ -288,7 +302,7 @@ def cleanup_after_update():
     olds = glob.glob(glob.escape(base) + ".old*.exe")
     if olds and sys.platform == "win32":
         # end processes of the previous version (e.g. the Claude connection that Claude Desktop started from the old exe)
-        # – otherwise they keep running as "b2stacker.old…" and hold the file
+        # – otherwise they keep running as "Astor.old…" and hold the file
         killed = []
         for old in olds:
             name = os.path.basename(old)

@@ -1,14 +1,21 @@
 # Changelog
 
-Newest version first. The section of the current version also appears in b2stacker's update dialog.
+Newest version first. The section of the current version also appears in Astor's update dialog. Astor was called
+b2stacker before version 1.0; the entries below keep the old name.
 
 ## Unreleased
 
-Preparing b2stacker as an open source project.
+**b2stacker is now Astor – Astrophotography Organizer,** and an open source project.
+
+- **New name, same program:** the update replaces b2stacker.exe with Astor. The start page then offers to move Astor to
+  its new place (`%LOCALAPPDATA%\Astor\Astor.exe`); the Start menu shortcut and the Claude connection move along, the
+  old file is removed. Projects, settings and the working directory stay as they are.
+- In the Claude desktop app the tools are now called `astor` (before: `b2stacker`); the entry is renamed
+  automatically. For other AI tools, copy the new entry from Settings → AI control.
 
 - **English or German:** the whole user interface, the report and all messages are available in English and German.
   Settings → Language; "Automatic" follows the system language.
-- **License:** b2stacker is now free software under the GNU General Public License v3 (or later).
+- **License:** Astor is free software under the GNU General Public License v3 (or later).
 - The old user interface from 0.10 (`B2_OLD_UI=1`) and its command line commands (`scan`, `report`, `plan`, …) are
   removed. The commands of the current app (`projects`, `project`, `refresh`, `frames`, `stack`, `stacks`,
   `history`) no longer need the `neu` prefix.

@@ -1,4 +1,4 @@
-// b2stacker – splits a colour master (dual-band filter on a colour camera) into single channels.
+// Astor – splits a colour master (dual-band filter on a colour camera) into single channels.
 // Call: PixInsight.exe -n --automation-mode -r="split.js,in=<rgb.xisf>,out1=<path>,ch1=R,out2=<path>,ch2=GB" --force-exit
 // Channels: R, G, B or combinations (GB = mean of green and blue).
 

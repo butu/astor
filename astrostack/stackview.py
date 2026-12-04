@@ -4,7 +4,7 @@ After every successful stack (and once in the background for older stacks) the l
 
 - Quality values with ``stackqa.kpis`` (FWHM, noise, stars, eccentricity, gradient) → ``stacks.quality_json``.
 - A small linear copy (at most ``SMALL_W`` pixels wide, float16, ``.npy``) and a stretched JPEG preview
-  under ``system/previews/stacks/``. Both belong to b2stacker and disappear with the stack.
+  under ``system/previews/stacks/``. Both belong to Astor and disappear with the stack.
 
 Comparing two stacks: both small copies are rendered with the same stretch. First B is registered to A
 (phase correlation, shift only – a rotation between the stacks is not compensated yet)
@@ -60,7 +60,7 @@ def light_master(db: dbm.Database, sid: int) -> str | None:
     lm = _light_master(paths)
     if lm:
         return lm[0]
-    # imported stack (0.10/PixInsight): the file does not belong to b2stacker, but it is the result
+    # imported stack (0.10/PixInsight): the file does not belong to Astor, but it is the result
     if not paths and json.loads(db.value("SELECT settings_json FROM stacks WHERE id = ?", (sid,)) or "{}").get("imported"):
         other = [r[0] for r in db.query("SELECT path FROM assets WHERE stack_id = ? ORDER BY id", (sid,))]
         return other[0] if other else None

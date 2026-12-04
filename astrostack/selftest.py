@@ -44,7 +44,7 @@ def _stars(seed, shape=(800, 1200), n=260, fwhm=3.2, bg=1100):
 
 
 BASE = {"EXPOSURE": 120.0, "EXPTIME": 120.0, "GAIN": 120, "OFFSET": 30, "BAYERPAT": "RGGB", "XBINNING": 1,
-        "INSTRUME": "b2stacker self-test", "CCD-TEMP": -10.0, "SET-TEMP": -10.0, "FOCALLEN": 800.0, "XPIXSZ": 3.76,
+        "INSTRUME": "Astor self-test", "CCD-TEMP": -10.0, "SET-TEMP": -10.0, "FOCALLEN": 800.0, "XPIXSZ": 3.76,
         "SITELAT": 48.86, "SITELONG": 15.01, "SWCREATE": "N.I.N.A. 3.2.0.9001 (x64)"}
 
 

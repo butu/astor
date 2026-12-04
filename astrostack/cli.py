@@ -1,16 +1,16 @@
 """Command line. Every command can answer machine-readably with ``--json`` (global, before the command).
 
-Project commands talk to the running b2stacker server with the same working directory (one queue, one
+Project commands talk to the running Astor server with the same working directory (one queue, one
 PixInsight). Without a running server they use ``Core`` directly; tasks then run in this process and the command
 waits for them to finish. ``B2_WEB_URL`` pins the server address (tests: a dead address → always direct).
 
-    b2stacker projects                    all projects
-    b2stacker project NAME                overview (plan, stacks)
-    b2stacker refresh NAME [--no-wait]    check for new or changed files now
-    b2stacker frames NAME [--type T] [--status use|skip] [--limit N]
-    b2stacker stack NAME [--runs ID …] [--no-wait]
-    b2stacker stacks NAME                 stacks with quality values
-    b2stacker history [NAME] [--limit N]  history in plain language
+    astor projects                    all projects
+    astor project NAME                overview (plan, stacks)
+    astor refresh NAME [--no-wait]    check for new or changed files now
+    astor frames NAME [--type T] [--status use|skip] [--limit N]
+    astor stack NAME [--runs ID …] [--no-wait]
+    astor stacks NAME                 stacks with quality values
+    astor history [NAME] [--limit N]  history in plain language
 """
 from __future__ import annotations
 
@@ -307,8 +307,8 @@ def cmd_settings(args, s: Settings):
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="b2stacker", description="Review, rate and stack astro raw data with PixInsight.")
-    ap.add_argument("--version", action="version", version="b2stacker " + __version__)
+    ap = argparse.ArgumentParser(prog="astor", description="Review, rate and stack astro raw data with PixInsight.")
+    ap.add_argument("--version", action="version", version="Astor " + __version__)
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     sub = ap.add_subparsers(dest="cmd")
     sub.add_parser("app", help="open the program window (default on double-click)")

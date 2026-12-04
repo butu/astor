@@ -28,7 +28,7 @@ url, t0 = None, time.time()
 while not url and time.time() - t0 < 60:
     for port in range(8775, 8795):
         try:
-            if get("http://127.0.0.1:%d/" % port, "api/ping", 1).get("app") == "b2stacker":
+            if get("http://127.0.0.1:%d/" % port, "api/ping", 1).get("app") in ("astor", "b2stacker"):
                 url = "http://127.0.0.1:%d/" % port
                 break
         except Exception:  # noqa: BLE001

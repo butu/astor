@@ -1,6 +1,9 @@
 # Architecture
 
-How b2stacker is built. User-facing behaviour is described in [USER_GUIDE.md](USER_GUIDE.md); dated lessons from
+Astor (until 1.0: b2stacker) – Astrophotography Organizer. The Python package is still called `astrostack`, internal
+file names keep the old name (`b2stacker.db`, `b2stacker.log`, `b2launch.js`, `B2_*` environment variables).
+
+How Astor is built. User-facing behaviour is described in [USER_GUIDE.md](USER_GUIDE.md); dated lessons from
 real data and WBPP quirks are in [FINDINGS.md](FINDINGS.md).
 
 ## Principles
@@ -73,7 +76,7 @@ The **watcher** (`watcher.py`) checks folder fingerprints (folder mtimes and ent
 
 ## Stacking (`handover.py`, `stacking.py`, `pjsr/`)
 
-"Route B": b2stacker writes a JSON job and a launch script and starts
+"Route B": Astor writes a JSON job and a launch script and starts
 
 ```
 PixInsight.exe -n --automation-mode -r="<b2launch.js>,job=<job.json>" --force-exit
@@ -134,15 +137,15 @@ PixInsight.exe -n --automation-mode -r="<b2launch.js>,job=<job.json>" --force-ex
 - `mcp_http.py`: MCP over HTTP (`/mcp`) inside the running app, bearer key from the settings, foreign `Origin`
   rejected. Tools in `web/mcp_tools.py` on `Core`; no tool can delete or modify image files. Jobs started via MCP carry
   "· via Claude".
-- `mcp.py`: stdio server for the Claude desktop app (`b2stacker.exe mcp`); it forwards everything to `/mcp` of the
+- `mcp.py`: stdio server for the Claude desktop app (`Astor.exe mcp`); it forwards everything to `/mcp` of the
   running app (started if needed via `appclient.py`), so the tool list always comes from the running version.
-- `claude_link.py` maintains the `mcpServers.b2stacker` entry in `claude_desktop_config.json`.
+- `claude_link.py` maintains the `mcpServers.Astor` entry in `claude_desktop_config.json`.
 
 ## Packaging and updates
 
-- `packaging/astrostack.spec` (PyInstaller) builds `b2stacker.exe`; `.github/workflows/build-exe.yml` builds, tests
+- `packaging/astrostack.spec` (PyInstaller) builds `Astor.exe`; `.github/workflows/build-exe.yml` builds, tests
   and publishes a release on every push to `main`.
-- `install.py` installs to `%LOCALAPPDATA%\b2stacker\`; `updater.py` downloads a new release, swaps the exe via a small
+- `install.py` installs to `%LOCALAPPDATA%\Astor\` (and moves an old `%LOCALAPPDATA%\b2stacker\b2stacker.exe` there); `updater.py` downloads a new release, swaps the exe via a small
   script and falls back to the old version on failure.
 
 ## Tests

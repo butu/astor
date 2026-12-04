@@ -1,4 +1,4 @@
-"""Operate b2stacker from a phone in the home network.
+"""Operate Astor from a phone in the home network.
 
 The main server only listens on 127.0.0.1. If “Reachable in the home network” is on, a second access is added
 (``LanServer``, all network adapters, own port – default 8875) that uses the same ``Core``. Rules:
@@ -157,7 +157,7 @@ def _ps(script: str, timeout: float = 20) -> str:
 
 
 def firewall_status(exe: str | None, port: int) -> dict | None:
-    """Windows: network profile (private/public) and firewall rules for b2stacker. Without Windows: None.
+    """Windows: network profile (private/public) and firewall rules for Astor. Without Windows: None.
     Most common cause when the phone reaches nothing: the firewall prompt at the first start was dismissed (then
     Windows creates a block rule) or the Wi-Fi is classified as “Public”."""
     import json
@@ -198,21 +198,21 @@ def firewall_status(exe: str | None, port: int) -> dict | None:
               and r.get("proto") in ("TCP", "Any", "") and r.get("port") in (str(port), "Any", "")]
     public = [n for n in out["networks"] if n.get("category") == "Public"]
     if blocks:
-        out["problems"].append(tr("The Windows firewall blocks b2stacker (%d block rule%s – created when the firewall prompt at the first start was refused or dismissed).")
+        out["problems"].append(tr("The Windows firewall blocks Astor (%d block rule%s – created when the firewall prompt at the first start was refused or dismissed).")
                                % (len(blocks), "" if len(blocks) == 1 else "n"))
     if not allows:
         out["problems"].append(tr("No rule in the Windows firewall for incoming connections on port %d.") % port)
     elif public and not any(("Any" in (r.get("profile") or "") or "Public" in (r.get("profile") or "")) for r in allows):
         out["problems"].append(tr("The network adapter “%s” is classified as “Public” in Windows, but the rule only applies to private networks.") % (public[0].get("alias") or public[0].get("name")))
     if out.get("security"):
-        out["problems"].append(tr("Additional firewall active: %s. It can block the phone even when the Windows firewall is off – allow b2stacker.exe or port %d for the home network there.")
+        out["problems"].append(tr("Additional firewall active: %s. It can block the phone even when the Windows firewall is off – allow Astor.exe or port %d for the home network there.")
                                % (", ".join(out["security"]), port))
     out["ok"] = not out["problems"]
     return out
 
 
 def firewall_fix(exe: str, port: int) -> None:
-    """Remove block rules for b2stacker and create an allow rule only for home-network/VPN addresses.
+    """Remove block rules for Astor and create an allow rule only for home-network/VPN addresses.
     Needs administrator rights: Windows asks once (UAC)."""
     import os
     import subprocess

@@ -2,7 +2,7 @@
 
 Runs only with ``pytest --realpi`` (or ``-m realpi``), never in CI. Checks real WBPP: discovery to plan,
 two stacking passes, reusing masters. The second variant starts from ``C:\\Windows\\System32`` – like
-b2stacker when the Claude desktop app starts it via MCP (0.14.1: PixInsight crashed there immediately)."""
+Astor when the Claude desktop app starts it via MCP (0.14.1: PixInsight crashed there immediately)."""
 import os
 import sys
 

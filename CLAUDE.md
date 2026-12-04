@@ -1,18 +1,19 @@
-# b2stacker – notes for Claude
+# Astor – notes for Claude
 
 @AGENTS.md
 
 ## Developing on this PC (Windows, real PixInsight)
 
 Development happens on a Windows PC with PixInsight installed (`C:\Program Files\PixInsight`) and an installed
-**release** of b2stacker (`%LOCALAPPDATA%\b2stacker\b2stacker.exe`, data in `G:\b2stackerwork`). The release is the
+**release** (`%LOCALAPPDATA%\b2stacker\b2stacker.exe` up to 0.15, `%LOCALAPPDATA%\Astor\Astor.exe` from 1.0; data in
+`G:\b2stackerwork`). The release is the
 user's tool for real captures – **never experiment with it**, do not touch its settings, database or working
 directory.
 
 | | Release (user) | Dev instance (source) |
 |---|---|---|
-| Program | `%LOCALAPPDATA%\b2stacker\b2stacker.exe` | this repo, `.venv` |
-| MCP server | `b2stacker` (Claude desktop config) | `b2stacker-dev` (`.mcp.json`) |
+| Program | `%LOCALAPPDATA%\Astor\Astor.exe` (before: `…\b2stacker\b2stacker.exe`) | this repo, `.venv` |
+| MCP server | `astor` (before: `b2stacker`, Claude desktop config) | `b2stacker-dev` (`.mcp.json`) |
 | Port | 8775 (searches 8765–8784) | 18775 (`B2_PORT`) |
 | Settings | `%APPDATA%\AstroStack\settings.json` | `%LOCALAPPDATA%\b2stacker-dev\settings.json` |
 | Working directory | `G:\b2stackerwork` | `G:\b2stackerdev` |
@@ -23,7 +24,7 @@ directory.
 - **Dev instance:** `powershell -File dev\start-dev.ps1` (window with "DEV" in the title), `-Headless`, `-Restart`
   after code changes (the server does not reload Python code), `-Stop`. The MCP server `b2stacker-dev` starts it on
   demand; after code changes still use `-Restart`.
-- For tests with Claude via MCP use **`b2stacker-dev`**, not `b2stacker`.
+- For tests with Claude via MCP use **`b2stacker-dev`**, not `astor`.
 
 ## Testing – from fast to real
 
@@ -46,4 +47,4 @@ Local results do not replace the Windows CI: push a feature branch, then `gh run
 - Every start of an external program gets a fixed working folder (`system.pixinsight_cwd`, `appclient.start_cwd`):
   under the Claude desktop app it would otherwise be `C:\Windows\System32`, and PixInsight 1.9.6 crashes there
   immediately (0.14.1).
-- PowerShell 5.1 writes UTF-8 with BOM (`Out-File -Encoding utf8`); write files for b2stacker without BOM.
+- PowerShell 5.1 writes UTF-8 with BOM (`Out-File -Encoding utf8`); write files for Astor without BOM.

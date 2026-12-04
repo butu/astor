@@ -59,7 +59,7 @@ def run(port: int = server.PORT) -> None:
         if not active:
             return True
         ok = w.create_confirmation_dialog(
-            tr("Quit b2stacker?"),
+            tr("Quit Astor?"),
             tr("Currently running: %s.\n\nClosing cancels the task. Close anyway?") % active[0].title)
         if not ok:
             return False

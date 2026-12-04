@@ -1,7 +1,7 @@
-"""Register b2stacker as an MCP server in the Claude desktop app (or remove it again).
+"""Register Astor as an MCP server in the Claude desktop app (or remove it again).
 
 The file ``claude_desktop_config.json`` belongs to the Claude app and may contain other servers and settings:
-only the entry ``mcpServers.b2stacker`` is changed, a backup is made first, and an unreadable file is never
+only the entry ``mcpServers.astor`` (and the old ``mcpServers.b2stacker``) is changed, a backup is made first, and an unreadable file is never
 overwritten.
 """
 from __future__ import annotations
@@ -13,7 +13,8 @@ import sys
 import time
 from .i18n import tr
 
-KEY = "b2stacker"
+KEY = "astor"
+LEGACY_KEYS = ("b2stacker",)                 # the name before Astor – moved to KEY on the next install
 FILE = "claude_desktop_config.json"
 
 
@@ -45,7 +46,7 @@ def config_candidates() -> list[str]:
 
 
 def server_entry(command: str | None = None) -> dict:
-    """How the Claude app starts b2stacker: the installed exe (``command``), otherwise the same exe or the same Python
+    """How the Claude app starts Astor: the installed exe (``command``), otherwise the same exe or the same Python
     as now."""
     if command:
         entry = {"command": command, "args": ["mcp"]}
@@ -84,7 +85,7 @@ def _read(p: str) -> dict:
 def _write(p: str, d: dict) -> None:
     os.makedirs(os.path.dirname(p), exist_ok=True)
     if os.path.exists(p):
-        bak = p + ".b2stacker-" + time.strftime("%Y%m%d-%H%M%S") + ".bak"
+        bak = p + ".astor-" + time.strftime("%Y%m%d-%H%M%S") + ".bak"
         with open(p, "rb") as a, open(bak, "wb") as b:
             b.write(a.read())
     tmp = p + ".tmp"
@@ -94,7 +95,7 @@ def _write(p: str, d: dict) -> None:
 
 
 def status() -> dict:
-    """Is b2stacker registered, and does the entry point to this program?"""
+    """Is Astor registered, and does the entry point to this program?"""
     cands = config_candidates()
     claude = any(os.path.isdir(os.path.dirname(p)) for p in cands)
     if not claude and sys.platform == "win32":     # MSIX: package present, but LocalCache\Roaming\Claude not yet
@@ -105,12 +106,14 @@ def status() -> dict:
         if not os.path.exists(p):
             continue
         try:
-            e = (_read(p).get("mcpServers") or {}).get(KEY)
+            servers = _read(p).get("mcpServers") or {}
+            e = servers.get(KEY) or next((servers[k] for k in LEGACY_KEYS if k in servers), None)
         except ValueError as err:
             files.append(dict(file=p, error=str(err)))
             continue
-        files.append(dict(file=p, installed=bool(e), current=bool(e) and e.get("command") == want["command"]
-                          and e.get("args") == want["args"], command=e and e.get("command")))
+        legacy = any(k in servers for k in LEGACY_KEYS)
+        files.append(dict(file=p, installed=bool(e), current=bool(e) and not legacy and e.get("command") == want["command"]
+                          and e.get("args") == want["args"], command=e and e.get("command"), legacy=legacy))
     installed = any(f.get("installed") for f in files)
     current = installed and all(f.get("current") for f in files if f.get("installed"))
     if not claude:
@@ -120,24 +123,25 @@ def status() -> dict:
     elif not current:
         text = tr("Connected, but with a different program path – please reconnect.")
     else:
-        text = tr("Connected. Claude can operate b2stacker.")
+        text = tr("Connected. Claude can operate Astor.")
     return dict(claude_found=claude, installed=installed, current=current, files=files, entry=want, text=text)
 
 
 def install(command: str | None = None) -> dict:
     targets = _targets()
     if not targets:
-        raise ValueError(tr("Claude desktop app not found. Looked in: %s. If Claude is installed: in Claude open the folder under Settings → Developer → “Edit config” and report the path – or set the program path by hand in the “b2stacker” entry there: %s")
+        raise ValueError(tr("Claude desktop app not found. Looked in: %s. If Claude is installed: in Claude open the folder under Settings → Developer → “Edit config” and report the path – or set the program path by hand in the “Astor” entry there: %s")
                          % ("; ".join(config_candidates()) or "–", server_entry()["command"]))
     for p in targets:
         d = _read(p)                                         # unreadable → abort, nothing is written
         servers = d.get("mcpServers")
         if servers is not None and not isinstance(servers, dict):
             raise ValueError(tr("mcpServers in %s has an unexpected format – nothing changed.") % p)
-        d["mcpServers"] = dict(servers or {}, **{KEY: server_entry(command)})
+        servers = {k: v for k, v in (servers or {}).items() if k not in LEGACY_KEYS}
+        d["mcpServers"] = dict(servers, **{KEY: server_entry(command)})
         _write(p, d)
     return dict(status(), changed=targets,
-                next=tr("Quit the Claude app completely (also in the system tray) and start it again so that it loads b2stacker."))
+                next=tr("Quit the Claude app completely (also in the system tray) and start it again so that it loads Astor."))
 
 
 def uninstall() -> dict:
@@ -146,8 +150,8 @@ def uninstall() -> dict:
         if not os.path.exists(p):
             continue
         d = _read(p)
-        if KEY in (d.get("mcpServers") or {}):
-            d["mcpServers"] = {k: v for k, v in d["mcpServers"].items() if k != KEY}
+        if set((KEY,) + LEGACY_KEYS) & set(d.get("mcpServers") or {}):
+            d["mcpServers"] = {k: v for k, v in d["mcpServers"].items() if k != KEY and k not in LEGACY_KEYS}
             _write(p, d)
             changed.append(p)
     return dict(status(), changed=changed)

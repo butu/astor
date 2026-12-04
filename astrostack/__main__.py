@@ -18,7 +18,7 @@ def _attach_std_streams():
     import msvcrt
     k32 = ctypes.windll.kernel32
     attached = False
-    if sys.stdin is None:                     # MCP server (b2stacker.exe mcp) reads requests from stdin
+    if sys.stdin is None:                     # MCP server (Astor.exe mcp) reads requests from stdin
         h = k32.GetStdHandle(-10)
         if h not in (0, -1, None) and k32.GetFileType(h) in (1, 3):
             try:

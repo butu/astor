@@ -3,7 +3,7 @@
 - Address: ``http://127.0.0.1:<port>/mcp`` (this computer only).
 - Every call needs ``Authorization: Bearer <key>``; the key is shown in the settings
   (AI control) and can be regenerated there. Without the key no web page and no foreign
-  program can control b2stacker; requests with a foreign ``Origin`` are rejected as well.
+  program can control Astor; requests with a foreign ``Origin`` are rejected as well.
 - Responses are plain JSON (no server-sent events needed): one JSON-RPC message or a
   list of them in, the response(s) back. Notifications → 202 without content.
 - The same tools and rules as the stdio server (``mcp.Tools``); jobs are marked "· via Claude".
@@ -59,10 +59,10 @@ def info(base_url: str, token: str) -> dict:
     header = {"Authorization": "Bearer " + token}
     return dict(
         url=url, token=token,
-        opencode=json.dumps({"mcp": {"b2stacker": {"type": "remote", "url": url, "enabled": True,
+        opencode=json.dumps({"mcp": {"astor": {"type": "remote", "url": url, "enabled": True,
                                                    "headers": header}}}, indent=2),
-        claude_code="claude mcp add --transport http b2stacker %s --header \"Authorization: Bearer %s\"" % (url, token),
-        generic=json.dumps({"mcpServers": {"b2stacker": {"type": "http", "url": url, "headers": header}}}, indent=2),
+        claude_code="claude mcp add --transport http astor %s --header \"Authorization: Bearer %s\"" % (url, token),
+        generic=json.dumps({"mcpServers": {"astor": {"type": "http", "url": url, "headers": header}}}, indent=2),
         note=tr("Only reachable on this computer. Treat the key like a password."))
 
 

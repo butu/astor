@@ -60,7 +60,7 @@ def pixinsight_cwd(exe: str) -> str | None:
     r"""Working folder for every PixInsight start: PixInsight's program folder.
 
     PixInsight 1.9.6 crashes at start (QtWebEngine, ``user_agent_utils.cc NOTREACHED``, code 0x80000003) when
-    the working folder is ``C:\Windows\System32``. b2stacker inherits it as soon as it is started by a process
+    the working folder is ``C:\Windows\System32``. Astor inherits it as soon as it is started by a process
     with this working folder – e.g. through the MCP bridge from the Claude desktop app. So never pass on the own
     working folder. → folder or None (unknown; then as before)"""
     d = os.path.dirname(os.path.abspath(exe)) if exe and os.path.dirname(exe) else ""

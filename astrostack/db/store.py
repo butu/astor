@@ -22,7 +22,7 @@ _BACKUP_RE = re.compile(r"^b2stacker-(\d{8}-\d{6}(?:-\d+)?)(?:-[a-z0-9-]+)?\.db$
 
 
 class DatabaseTooNew(RuntimeError):
-    """The database comes from a newer b2stacker version; this version must not touch it."""
+    """The database comes from a newer Astor version; this version must not touch it."""
 
 
 def now() -> str:
@@ -39,7 +39,7 @@ def _connect(path: str) -> sqlite3.Connection:
 
 
 class Database:
-    """An open, migrated b2stacker database."""
+    """An open, migrated Astor database."""
 
     def __init__(self, path: str):
         self.path = path
@@ -133,7 +133,7 @@ def _migrate(con: sqlite3.Connection) -> list[int]:
     current = int(con.execute("PRAGMA user_version").fetchone()[0])
     if current > SCHEMA_VERSION:
         raise DatabaseTooNew(
-            tr("The database has schema version %d, this b2stacker version only knows up to %d. Please update b2stacker.") % (current, SCHEMA_VERSION))
+            tr("The database has schema version %d, this Astor version only knows up to %d. Please update Astor.") % (current, SCHEMA_VERSION))
     done = []
     for version in range(current + 1, SCHEMA_VERSION + 1):
         script = MIGRATIONS[version - 1]
@@ -164,7 +164,7 @@ def open_database(path: str, backup_dir: str | None = None, keep: int = BACKUP_K
         version = int(con.execute("PRAGMA user_version").fetchone()[0])
         if version > SCHEMA_VERSION:
             raise DatabaseTooNew(
-                tr("The database has schema version %d, this b2stacker version only knows up to %d. Please update b2stacker.") % (version, SCHEMA_VERSION))
+                tr("The database has schema version %d, this Astor version only knows up to %d. Please update Astor.") % (version, SCHEMA_VERSION))
         if existed and backup_dir:
             if version < SCHEMA_VERSION:
                 _backup_con(con, backup_dir, keep, label="vor-update-v%d" % SCHEMA_VERSION)
@@ -249,7 +249,7 @@ def restore_backup(backup_path: str, db_path: str) -> None:
             raise sqlite3.DatabaseError(tr("Backup is damaged: %s") % ok)
         version = int(src.execute("PRAGMA user_version").fetchone()[0])
         if version > SCHEMA_VERSION:
-            raise DatabaseTooNew(tr("The backup comes from a newer b2stacker version (schema %d).") % version)
+            raise DatabaseTooNew(tr("The backup comes from a newer Astor version (schema %d).") % version)
         dst = _connect(db_path)
         try:
             src.backup(dst)

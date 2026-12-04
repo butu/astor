@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Start b2stacker from source as a dev instance – next to the installed release, without interfering.
+  Start Astor from source as a dev instance – next to the installed release, without interfering.
 
 .DESCRIPTION
   The dev instance has its own port (18775, outside 8765–8785, which the release and its MCP bridge search),
@@ -33,7 +33,7 @@ $settingsDir = Join-Path $env:LOCALAPPDATA "b2stacker-dev"
 $settings = Join-Path $settingsDir "settings.json"
 
 function Test-DevApp {
-    try { return (Invoke-RestMethod -Uri ($url + "api/ping") -TimeoutSec 2 -ErrorAction Stop).app -eq "b2stacker" } catch { return $false }
+    try { return (Invoke-RestMethod -Uri ($url + "api/ping") -TimeoutSec 2 -ErrorAction Stop).app -in @("astor", "b2stacker") } catch { return $false }
 }
 
 function Stop-DevApp {
@@ -50,7 +50,7 @@ if ($Stop) { Stop-DevApp; return }
 if ($Restart) { Stop-DevApp }
 
 if (-not (Test-Path $py)) {
-    Write-Host "Creating .venv and installing b2stacker with development dependencies ..."
+    Write-Host "Creating .venv and installing Astor with development dependencies ..."
     & py -m venv (Join-Path $repo ".venv")
     if ($LASTEXITCODE) { throw "venv failed" }
     & $py -m pip install -q -e "$repo[dev]"

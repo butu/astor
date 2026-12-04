@@ -345,7 +345,7 @@ document.getElementById('checks').innerHTML = D.checks.map(c=>`<div class="check
     <b>${esc(r.name)} · ${r.mode==='extract'?_t('Channels')+' '+r.outputs.join(' + '):(r.mode==='mono'?'Mono':_t('Colour image'))}</b>
     <span class="t">${_t('{a} frames from {n} nights',{a:r.lightCount,n:r.nights.length})} · ~${fmt(r.gb,0)} GB ${_t('disk')} · ~${fmt(r.ram_gb,0)} GB RAM · ${_t('Reference')}: ${r.reference==='auto'?_t('automatic'):esc(r.reference.replace('master:',''))+' master'} · ${r.engine==='pixinsight-pipeline'?'PixInsight pipeline':'PixInsight WBPP'}</span><br>
     <span class="badge ${r.flat_ok?'b-good':'b-warning'}" style="margin-top:4px">${r.flat_ok?_t('Flats match'):_t('Check flats')}</span></div></div>`).join('')+
-    (P.suggest_n?`<div class="check"><span class="badge b-serious">${_t('Before')}</span><div><span class="t">${_t('{n} frames are excluded automatically and will not be stacked. In b2stacker you can include them again by clicking the frame → "Use anyway".',{n:P.suggest_n})}</span></div></div>`:'');
+    (P.suggest_n?`<div class="check"><span class="badge b-serious">${_t('Before')}</span><div><span class="t">${_t('{n} frames are excluded automatically and will not be stacked. In Astor you can include them again by clicking the frame → "Use anyway".',{n:P.suggest_n})}</span></div></div>`:'');
   const js=JSON.stringify(P.job,null,2); document.getElementById('jobJson').textContent=js;
   document.getElementById('copyJob').onclick=async e=>{try{await navigator.clipboard.writeText(js);e.target.textContent=_t('Copied')}catch(x){e.target.textContent=_t('Not possible')}};
 })();
@@ -530,7 +530,7 @@ seg(document.getElementById('fFilter'),[ALL,...D.filters],()=>selF,v=>selF=v);
 seg(document.getElementById('fStatus'),SOPTS,()=>selS,v=>selS=v);
 document.getElementById('stLegend').innerHTML=[
   ['ok',_t('will be stacked.')],['warn',_t('will be stacked, but the measurements are conspicuous.')],
-  ['suggest',_t('b2stacker really leaves the frame out when stacking because of weak measurements.')],
+  ['suggest',_t('Astor really leaves the frame out when stacking because of weak measurements.')],
   ['error',_t('there are no measurements for this frame – it is not used automatically.')],
   ['rejected',_t('excluded by you or lies in an exclusion folder (e.g. _rejected) – will not be stacked.')]]
   .map(([k,t])=>`<div><span class="badge ${st(k)[1]}">${st(k)[0]}</span>${esc(t)}</div>`).join('')+

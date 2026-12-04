@@ -1,4 +1,4 @@
-"""SQLite schema of b2stacker and its migrations.
+"""SQLite schema of Astor and its migrations.
 
 The database is the single source of truth (concept sections 2/4). Each migration is a step from
 schema version n-1 to n; the current version is stored in ``PRAGMA user_version``. A migration that has been
@@ -14,7 +14,7 @@ Terms:
 from __future__ import annotations
 
 MIGRATIONS: list[str] = [
-    # ---------------------------------------------------------------- 1: base schema (b2stacker 1.0)
+    # ---------------------------------------------------------------- 1: base schema (Astor 1.0)
     """
     CREATE TABLE projects (
         id            INTEGER PRIMARY KEY,
@@ -201,7 +201,7 @@ MIGRATIONS: list[str] = [
         size           INTEGER,
         added_at       TEXT NOT NULL,
         missing_since  TEXT,
-        owned          INTEGER NOT NULL DEFAULT 0,            -- 1 = created by b2stacker (may delete it)
+        owned          INTEGER NOT NULL DEFAULT 0,            -- 1 = created by Astor (may delete it)
         UNIQUE (project_id, path)
     );
 

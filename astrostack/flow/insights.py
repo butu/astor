@@ -72,7 +72,7 @@ def _compute(db: dbm.Database, pid: int, ws) -> dict:
     except Exception as e:  # noqa: BLE001 – notes must not prevent the overview
         import logging
         logging.getLogger(__name__).exception("Rig notes")
-        diag_note = (tr("The rig notes could not be calculated (%s: %s). This is a bug in b2stacker – please report it; the rest of the evaluation is correct.") % (type(e).__name__, e))
+        diag_note = (tr("The rig notes could not be calculated (%s: %s). This is a bug in Astor – please report it; the rest of the evaluation is correct.") % (type(e).__name__, e))
     if diag is None and diag_note is None:
         no_night = sum(1 for r in rows if not r.get("night"))
         no_tiles = sum(1 for r in rows if not r.get("tiles_fwhm"))

@@ -903,7 +903,7 @@ class Core:
         return out
 
     def reveal(self, path: str, opener=None) -> str:
-        """Show a file in Explorer: open the folder with the file selected. Only files b2stacker knows (frames, images,
+        """Show a file in Explorer: open the folder with the file selected. Only files Astor knows (frames, images,
         stacks, masters) – no arbitrary path from outside."""
         import subprocess
         import sys
@@ -1056,7 +1056,7 @@ class Core:
         return out
 
     def delete_master(self, master_id: int) -> dict:
-        """Forget a stored master and delete its file (a file created by b2stacker, not raw data).
+        """Forget a stored master and delete its file (a file created by Astor, not raw data).
         The next stack recreates it from the raw frames if needed."""
         if [t for t in self.tasks.active() if t.lane == "stack"]:
             raise ValueError(tr("The calibration library stays unchanged while stacking."))

@@ -23,9 +23,9 @@ _lock = threading.Lock()
 _state = {"dir": None}
 log = logging.getLogger("b2stacker")
 
-README = """# b2stacker – logs (for humans and AI agents)
+README = """# Astor – logs (for humans and AI agents)
 
-This folder is written automatically by b2stacker.
+This folder is written automatically by Astor.
 
 * `events-YYYY-MM.jsonl` – structured events, one JSON line per event:
   `{"ts": "...", "v": "<program version>", "kind": "...", "project": "...", ...}`
@@ -37,12 +37,12 @@ This folder is written automatically by b2stacker.
   - `mcp_call` – calls from AI agents
   - `error` – errors with traceback
 * `b2stacker.log` – the same as readable text plus complete tracebacks.
-* `pixinsight-scripts/` – output of PixInsight scripts run through b2stacker.
+* `pixinsight-scripts/` – output of PixInsight scripts run through Astor.
 * A failed stack keeps the WBPP logs in `projects/<project>/<stack> – failed/logs/`.
 
 Debugging tips:
-- Latest errors:   `b2stacker logs --kind error --last 20`
-- One project:     `b2stacker logs --project "vdB 15"`
+- Latest errors:   `astor logs --kind error --last 20`
+- One project:     `astor logs --project "vdB 15"`
 - PixInsight crashes show up as `pixinsight_exit` with a code ≠ 0 (e.g. 0xC000041D = usually memory).
 """
 

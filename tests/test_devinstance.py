@@ -26,7 +26,7 @@ def ping_server():
     class H(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path == "/api/ping":
-                body = json.dumps({"app": "b2stacker", "ui": "neu", "version": "test"}).encode()
+                body = json.dumps({"app": "astor", "ui": "neu", "version": "test"}).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.end_headers()

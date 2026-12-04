@@ -60,8 +60,8 @@ def test_initialize_negotiates_version_and_has_instructions():
     r = s.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize",
                   "params": {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "t"}}})
     assert r["result"]["protocolVersion"] == "2025-03-26"
-    assert r["result"]["serverInfo"]["name"] == "b2stacker" and "tools" in r["result"]["capabilities"]
-    assert "b2stacker" in r["result"]["instructions"]
+    assert r["result"]["serverInfo"]["name"] == "astor" and "tools" in r["result"]["capabilities"]
+    assert "Astor" in r["result"]["instructions"]
     r = s.handle({"jsonrpc": "2.0", "id": 2, "method": "initialize", "params": {"protocolVersion": "1999-01-01"}})
     assert r["result"]["protocolVersion"] == mcp.PROTOCOLS[0]
 
@@ -132,7 +132,7 @@ def test_subprocess_speaks_mcp_over_pipes(tmp_path):
     lines = [json.loads(x) for x in r.stdout.decode("utf-8").splitlines() if x.strip()]
     by_id = {m["id"]: m for m in lines}
     assert set(by_id) == {1, 2, 3, 4}, (r.stdout[:500], r.stderr[-800:])
-    assert by_id[1]["result"]["serverInfo"]["name"] == "b2stacker"
+    assert by_id[1]["result"]["serverInfo"]["name"] == "astor"
     for i in (2, 3, 4):                       # no app at the pinned address: clear error, never a hang
         assert "läuft nicht" in by_id[i]["error"]["message"] or "not running" in by_id[i]["error"]["message"]
     assert r.returncode == 0
@@ -153,14 +153,14 @@ def test_claude_config_merge_backup_and_remove(tmp_path, monkeypatch):
     res = claude_link.install()
     d = json.loads(cfg.read_text())
     assert d["globalShortcut"] == "Ctrl+Space" and d["mcpServers"]["andere"] == {"command": "x"}
-    assert d["mcpServers"]["b2stacker"]["args"][-1] == "mcp" and res["installed"] and res["current"]
+    assert d["mcpServers"]["astor"]["args"][-1] == "mcp" and res["installed"] and res["current"]
     assert list(cfg.parent.glob("*.bak")), "Sicherung vor dem Ändern"
-    d["mcpServers"]["b2stacker"]["command"] = "C:/alt/b2stacker.exe"
+    d["mcpServers"]["astor"]["command"] = "C:/alt/b2stacker.exe"
     cfg.write_text(json.dumps(d))
     assert claude_link.status()["installed"] and not claude_link.status()["current"]
     claude_link.uninstall()
     d = json.loads(cfg.read_text())
-    assert "b2stacker" not in d["mcpServers"] and d["mcpServers"]["andere"] == {"command": "x"}
+    assert "astor" not in d["mcpServers"] and d["mcpServers"]["andere"] == {"command": "x"}
 
 
 def test_claude_config_broken_file_is_never_overwritten(tmp_path, monkeypatch):

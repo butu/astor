@@ -105,7 +105,7 @@ def test_mcp_endpoint_checks_token_and_origin(bare):
     assert call(bare, "POST", "mcp", init, headers={"Authorization": "Bearer " + TOKEN,
                                                    "Origin": "https://evil.example"})[0] == 403
     st, body, _ = call(bare, "POST", "mcp", init, headers={"Authorization": "Bearer " + TOKEN})
-    assert st == 200 and body["result"]["serverInfo"]["name"] == "b2stacker"
+    assert st == 200 and body["result"]["serverInfo"]["name"] == "astor"
 
 
 def test_bootstrap_and_settings_never_return_the_token(bare):
@@ -399,7 +399,7 @@ def test_pickers_and_pixinsight_check(bare, monkeypatch, tmp_path):
 def test_mcp_info_and_new_token(bare):
     st, info, _ = call(bare, "POST", "api/mcp-info")
     assert st == 200 and info["token"] == TOKEN and info["url"] == bare.url + "mcp"
-    assert TOKEN in info["claude_code"] and "b2stacker" in info["opencode"]
+    assert TOKEN in info["claude_code"] and "astor" in info["opencode"]
     assert call(bare, "GET", "api/mcp-info")[0] == 404                  # never via GET
     st, info, _ = call(bare, "POST", "api/mcp-token")
     assert st == 200 and info["token"] != TOKEN and Settings.load().mcp_token == info["token"]

@@ -1,4 +1,4 @@
-// b2stacker – WBPP "pipeline builder script": CosmeticCorrection (auto detect) without darks and without a process icon.
+// Astor – WBPP "pipeline builder script": CosmeticCorrection (auto detect) without darks and without a process icon.
 //
 // WBPP applies CosmeticCorrection only through a process icon; in automation mode (-n) there are no icons.
 // This script is run by WBPP itself (parameters usePipelineBuilderScript / pipelineBuilderScriptFile,
@@ -7,7 +7,7 @@
 //   2. sets this name on all light groups (= WBPP's own "Cosmetic Correction" step after
 //      calibration, with cache, log and file mapping as usual),
 //   3. then builds WBPP's normal light pipeline.
-// If something fails, WBPP builds the standard pipeline (without correction) – b2stacker detects that in the log.
+// If something fails, WBPP builds the standard pipeline (without correction) – Astor detects that in the log.
 {
    let B2_ICON = "b2stacker_CC";
    let B2_HOT = __HOT__;
@@ -41,6 +41,6 @@
          b2Groups[ i ].setCcTemplate( B2_ICON );
          b2Count++;
       }
-   console.noteln( "b2stacker: CosmeticCorrection (Auto Detect, hot " + B2_HOT + " sigma) enabled for " + b2Count + " light group(s)" );
+   console.noteln( "Astor: CosmeticCorrection (Auto Detect, hot " + B2_HOT + " sigma) enabled for " + b2Count + " light group(s)" );
    this.buildPipelineForLight();
 }

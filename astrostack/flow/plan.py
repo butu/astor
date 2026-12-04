@@ -1,6 +1,6 @@
 """Step 5: update the plan – runs, WBPP settings with reasons, space and memory needed.
 
-Principle: b2stacker passes **all** settings to WBPP explicitly, each with a plain-language reason. Stored
+Principle: Astor passes **all** settings to WBPP explicitly, each with a plain-language reason. Stored
 WBPP dialog settings do not apply in automation mode anyway.
 
 The plan is stored in ``plans.plan_json``. The user's changes are kept separately in ``plans.edits_json``

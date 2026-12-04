@@ -1,7 +1,7 @@
 """MCP protocol core and the stdio bridge for AI assistants (e.g. Claude).
 
-Start: ``b2stacker.exe mcp`` or ``python -m astrostack mcp`` – speaks MCP (JSON-RPC 2.0) over stdin/stdout.
-The bridge forwards tool lists and tool calls to ``/mcp`` of the running b2stacker app (``mcp_http`` +
+Start: ``Astor.exe mcp`` or ``python -m astrostack mcp`` – speaks MCP (JSON-RPC 2.0) over stdin/stdout.
+The bridge forwards tool lists and tool calls to ``/mcp`` of the running Astor app (``mcp_http`` +
 ``web/mcp_tools``): one queue, one PixInsight instance, and the program window shows live what the AI started.
 If the app is not running it is started. Tool list and behaviour therefore always come from the running app,
 even if the registered exe is older.
@@ -27,8 +27,8 @@ MAX_WAIT = 120                       # longest wait inside one tool call (s)
 RO = {"readOnlyHint": True, "openWorldHint": False}
 RW = {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False}
 
-INSTRUCTIONS = """b2stacker reviews astro raw data (FITS/XISF), rates every frame and stacks with PixInsight (WBPP).
-The tools come from the running b2stacker app; call status first."""
+INSTRUCTIONS = """Astor reviews astro raw data (FITS/XISF), rates every frame and stacks with PixInsight (WBPP).
+The tools come from the running Astor app; call status first."""
 
 
 class ToolError(Exception):
@@ -109,7 +109,7 @@ class Server:
             want = params.get("protocolVersion")
             return self._ok(mid, {"protocolVersion": want if want in PROTOCOLS else PROTOCOLS[0],
                                   "capabilities": {"tools": {"listChanged": False}},
-                                  "serverInfo": {"name": "b2stacker", "title": "b2stacker", "version": __version__},
+                                  "serverInfo": {"name": "astor", "title": "Astor", "version": __version__},
                                   "instructions": INSTRUCTIONS})
         if method.startswith("notifications/"):
             return None
@@ -148,9 +148,9 @@ class Server:
         try:
             r = self.forward(msg)
             if r is None:
-                r = self._err(msg["id"], -32603, "b2stacker does not answer on /mcp (update b2stacker).")
+                r = self._err(msg["id"], -32603, "Astor does not answer on /mcp (update Astor).")
         except Exception as e:  # noqa: BLE001
-            r = self._err(msg["id"], -32603, "b2stacker not reachable: %s" % e)
+            r = self._err(msg["id"], -32603, "Astor not reachable: %s" % e)
         try:
             self.send(r)
         except Exception:  # noqa: BLE001

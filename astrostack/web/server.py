@@ -216,6 +216,7 @@ def startup_chores() -> None:
     try:
         from .. import claude_link, install
         if install.is_installed():
+            install.cleanup_legacy()                   # the old b2stacker.exe after moving to Astor
             st = claude_link.status()
             if st.get("installed") and not st.get("current"):
                 claude_link.install()
@@ -302,7 +303,7 @@ def fix_firewall(srv: WebServer) -> dict:
     from .. import updater
     exe = updater.exe_path()
     if not exe:
-        raise ValueError(tr("Only possible in the installed b2stacker.exe."))
+        raise ValueError(tr("Only possible in the installed Astor.exe."))
     port = srv.lan_server.server_address[1] if srv.lan_server is not None else Settings.load().lan_port
     lan.firewall_fix(exe, port)
     logbook.event("lan_firewall_fixed", port=port)
@@ -490,7 +491,7 @@ def _text(b: dict, key: str) -> str:
 
 class Handler(BaseHTTPRequestHandler):
     server: WebServer
-    server_version = "b2stacker/" + __version__
+    server_version = "astor/" + __version__
 
     def log_message(self, fmt, *args):  # quiet
         pass
@@ -596,8 +597,8 @@ class Handler(BaseHTTPRequestHandler):
     def _remote_denied(self):
         body = ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
                 "<body style='background:#0b0b0c;color:#fff;font:16px system-ui;padding:24px'>"
-                "<h2>b2stacker</h2><p>%s</p>" % html.escape(tr(
-                    "This device is not paired yet. On the computer, scan the QR code in b2stacker under "
+                "<h2>Astor</h2><p>%s</p>" % html.escape(tr(
+                    "This device is not paired yet. On the computer, scan the QR code in Astor under "
                     "Settings → Phone."))).encode("utf-8")
         if (self.headers.get("Accept") or "").startswith("text/html") or self.path in ("/", "/index.html"):
             return self._send(401, body, "text/html; charset=utf-8")
@@ -617,8 +618,8 @@ class Handler(BaseHTTPRequestHandler):
                 "<body style='background:#0b0b0c;color:#fff;font:17px system-ui;padding:24px'>"
                 "<h2 style='color:#8ff0a4'>✓ %s</h2><p>%s</p>"
                 "<p><a href='/' style='color:#8ab4f8'>%s</a></p>"
-                "<script>location.replace('/')</script>" % (html.escape(tr("Paired")), html.escape(tr("Opening b2stacker …")),
-                                                            html.escape(tr("Continue to b2stacker")))).encode("utf-8")
+                "<script>location.replace('/')</script>" % (html.escape(tr("Paired")), html.escape(tr("Opening Astor …")),
+                                                            html.escape(tr("Continue to Astor")))).encode("utf-8")
         self._send(200, body, "text/html; charset=utf-8",
                    headers={"Set-Cookie": lan.cookie(self.server.lan_key)})
 
@@ -632,7 +633,7 @@ class Handler(BaseHTTPRequestHandler):
                 body = ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
                         "<body style='background:#0b0b0c;color:#fff;font:17px system-ui;padding:24px'>"
                         "<h2 style='color:#8ff0a4'>✓ %s</h2><p>%s</p>"
-                        % (html.escape(tr("Connection to b2stacker works")), html.escape(tr(
+                        % (html.escape(tr("Connection to Astor works")), html.escape(tr(
                             "This device (%s) reaches the computer. Now scan the QR code on the computer under "
                             "Settings → Phone.") % self.client_address[0]))).encode("utf-8")
                 return self._send(200, body, "text/html; charset=utf-8")
@@ -664,7 +665,7 @@ class Handler(BaseHTTPRequestHandler):
             from .. import updater
             return self._json(updater.status())
         if api == ["ping"]:                       # appclient.find (MCP over stdio, CLI) recognises the app
-            return self._json({"app": "b2stacker", "ui": "neu", "version": __version__})
+            return self._json({"app": "astor", "ui": "neu", "version": __version__})
         if api == ["projects"]:
             return self._json(c.projects())
         if api == ["hidden-projects"]:
@@ -977,7 +978,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(403, "forbidden origin")
             if not mcp_http.authorized(self.headers, mcp_http.ensure_token(Settings.load())):
                 return self._send(401, _json_bytes({"error": "Key missing or wrong (Settings → AI control)"}),
-                                  "application/json; charset=utf-8", headers={"WWW-Authenticate": 'Bearer realm="b2stacker"'})
+                                  "application/json; charset=utf-8", headers={"WWW-Authenticate": 'Bearer realm="Astor"'})
             n = int(self.headers.get("Content-Length") or 0)
             code, body = self.server.mcp_handler().handle_body(self.rfile.read(n) if n > 0 else b"")
             if body is None:
@@ -1067,7 +1068,7 @@ def already_running(port: int) -> str | None:
 def main(port: int = PORT, open_browser: bool = True) -> None:
     url = already_running(port)
     if url:
-        print("b2stacker is already running: " + url, flush=True)
+        print("Astor is already running: " + url, flush=True)
         if open_browser:
             webbrowser.open(url)
         return
@@ -1077,7 +1078,7 @@ def main(port: int = PORT, open_browser: bool = True) -> None:
                   pixinsight_ok=os.path.exists(s.pixinsight), frozen=bool(getattr(sys, "frozen", False)),
                   python=sys.version.split()[0], platform=sys.platform)
     srv = create(port, s)
-    print("b2stacker is running: " + srv.url + "  (Ctrl+C quits the program)", flush=True)
+    print("Astor is running: " + srv.url + "  (Ctrl+C quits the program)", flush=True)
     if open_browser:
         threading.Timer(0.6, lambda: webbrowser.open(srv.url)).start()
     try:

@@ -1,6 +1,6 @@
 """Gallery of a project: processed and other images (JPEG, PNG, TIFF, PSD, XISF, FITS, old masters).
 
-- Adding by choice (several files or whole folders at once): the files stay where they are; b2stacker only
+- Adding by choice (several files or whole folders at once): the files stay where they are; Astor only
   remembers the path (``assets`` with ``owned = 0``) and never deletes or changes them.
 - What the user puts into the project folder is found by the watcher (``scan_project_dir``). If the file lies in
   a stack folder it belongs to that stack, otherwise to the whole project.

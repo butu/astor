@@ -226,7 +226,7 @@ def stack_project(db: dbm.Database, ws: Workspace, pid: int, pixinsight: str, ru
                        "wbpp_version = ?, size_bytes = ? WHERE id = ?",
                        (status, error, folder, dbm.now(), res.get("pixinsight"), res.get("wbpp"), _size(files), sid))
             for f in files:
-                # upsert: the watcher may already have seen the file as a foreign image – it belongs to b2stacker
+                # upsert: the watcher may already have seen the file as a foreign image – it belongs to Astor
                 db.execute("INSERT INTO assets (project_id, stack_id, path, size, added_at, owned) "
                            "VALUES (?, ?, ?, ?, ?, 1) ON CONFLICT (project_id, path) DO UPDATE SET owned = 1, "
                            "stack_id = excluded.stack_id, size = excluded.size, hidden = 0, missing_since = NULL",
@@ -242,7 +242,7 @@ def stack_project(db: dbm.Database, ws: Workspace, pid: int, pixinsight: str, ru
 
 
 def delete_stack(db: dbm.Database, ws: Workspace, pid: int, sid: int) -> list[str]:
-    """Delete a stack: only files created by b2stacker; foreign files in the stack folder stay. → deleted"""
+    """Delete a stack: only files created by Astor; foreign files in the stack folder stay. → deleted"""
     row = db.one("SELECT folder, name, settings_json FROM stacks WHERE id = ? AND project_id = ?", (sid, pid))
     if not row:
         raise ValueError(tr("Stack not found."))

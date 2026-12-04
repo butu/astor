@@ -1,4 +1,4 @@
-# b2stacker
+# Astor – Astrophotography Organizer
 
 Review, rate and stack astrophotography raw data with **PixInsight** – automatically, traceably,
 with a click or through an AI assistant. Original files are never modified.
@@ -16,17 +16,20 @@ language).
 | [Changelog](CHANGELOG.md) | What changed in which version |
 | [Agent guide](AGENTS.md) | Short reference for AI agents and developers |
 
+Astor was called **b2stacker** before version 1.0. An installed b2stacker updates itself to Astor and then offers to
+move to its new place; projects, settings and the Claude connection are kept.
+
 ## Getting started (Windows)
 
-Download **`b2stacker.exe`** from [Releases](https://github.com/butu/b2stacker/releases/latest) and double-click it
-(SmartScreen: "More info" → "Run anyway"). The start page offers to **install** b2stacker to
-`%LOCALAPPDATA%\b2stacker\` – this adds a Start menu shortcut and makes updates reliable. b2stacker opens in its own
+Download **`Astor.exe`** from [Releases](https://github.com/butu/b2stacker/releases/latest) and double-click it
+(SmartScreen: "More info" → "Run anyway"). The start page offers to **install** Astor to
+`%LOCALAPPDATA%\Astor\` – this adds a Start menu shortcut and makes updates reliable. Astor opens in its own
 program window (WebView2); a second double-click brings the open window to the front.
 
 **Updates:** "Update x.y.z" appears in the top right → "Update now and restart". A small window shows the swap; if it
 fails, the previous version starts again.
 
-On first start b2stacker asks for the **working directory** (a large, fast disk – not OneDrive) and for PixInsight.
+On first start Astor asks for the **working directory** (a large, fast disk – not OneDrive) and for PixInsight.
 
 ## How it works
 
@@ -46,26 +49,26 @@ Raw data is only read; the only exception is deleting frames marked for deletion
 ## AI control (MCP)
 
 **Settings → AI control (MCP)** shows the address (`http://127.0.0.1:8775/mcp`) and key, plus ready-made entries for
-OpenCode, Claude Code and other tools. For the Claude desktop app, `b2stacker.exe mcp` forwards to the running
+OpenCode, Claude Code and other tools. For the Claude desktop app, `Astor.exe mcp` forwards to the running
 program. Details: [User guide, section 12](docs/USER_GUIDE.md#12-control-by-claude-and-other-ai-tools).
 
 ## Command line
 
 All commands give machine-readable output with `--json` (before the command). The exe accepts the same commands
-(`b2stacker.exe --json projects`) – output goes to the calling console or redirection.
+(`Astor.exe --json projects`) – output goes to the calling console or redirection.
 
 | Command | Purpose |
 |---|---|
-| `b2stacker.exe` (no arguments) | program window |
-| `b2stacker web [--no-browser]` / `gui` | user interface in the browser, or only the server |
-| `b2stacker projects` · `project <p>` | all projects · overview of one project |
-| `b2stacker refresh <p>` | check for new or changed files now |
-| `b2stacker frames <p> [--type …] [--status …]` | frames with status, reason and measurements |
-| `b2stacker stack <p> [--runs …]` · `stacks <p>` | stack with PixInsight · stacks with quality values |
-| `b2stacker history [<p>]` | history in plain language |
-| `b2stacker mcp [--install]` | MCP server for AI assistants, or register it in the Claude desktop app |
-| `b2stacker logs [--kind error] [--project X] [--trace]` | log events |
-| `b2stacker settings [--set key=value]` | settings |
+| `Astor.exe` (no arguments) | program window |
+| `Astor web [--no-browser]` / `gui` | user interface in the browser, or only the server |
+| `Astor projects` · `project <p>` | all projects · overview of one project |
+| `Astor refresh <p>` | check for new or changed files now |
+| `Astor frames <p> [--type …] [--status …]` | frames with status, reason and measurements |
+| `Astor stack <p> [--runs …]` · `stacks <p>` | stack with PixInsight · stacks with quality values |
+| `Astor history [<p>]` | history in plain language |
+| `Astor mcp [--install]` | MCP server for AI assistants, or register it in the Claude desktop app |
+| `Astor logs [--kind error] [--project X] [--trace]` | log events |
+| `Astor settings [--set key=value]` | settings |
 
 The commands that change something talk to the running app (one job queue); it is started if needed.
 
@@ -91,7 +94,7 @@ py -m venv .venv
 .venv\Scripts\activate
 pip install -e .[dev]
 pip install pyinstaller
-pyinstaller packaging/astrostack.spec --noconfirm   # → dist/b2stacker.exe
+pyinstaller packaging/astrostack.spec --noconfirm   # → dist/Astor.exe
 ```
 
 Every push to `main` builds the exe on GitHub (Windows), tests it and publishes it as release `v<version>` (version in
@@ -104,7 +107,7 @@ uses `tr("…")`, the browser UI `_t("…")`; `tests/test_i18n.py` fails when a 
 
 ## License
 
-b2stacker is free software: you can redistribute it and/or modify it under the terms of the
+Astor is free software: you can redistribute it and/or modify it under the terms of the
 [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License,
 or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY.
 

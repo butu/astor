@@ -18,7 +18,7 @@ from ..settings import Settings
 from ..i18n import tr
 
 STATE = {"window": None}
-TITLE = "b2stacker"
+TITLE = "Astor"
 
 
 def _post(url: str, path: str):
@@ -99,7 +99,7 @@ def focus() -> bool:
 def _storage_dir() -> str:
     base = os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA") or os.path.expanduser("~")
     port = os.environ.get("B2_PORT")                       # development instance: own folder next to the release
-    d = os.path.join(base, "b2stacker", "webview-%s" % port if port else "webview")
+    d = os.path.join(base, "Astor", "webview-%s" % port if port else "webview")
     os.makedirs(d, exist_ok=True)
     return d
 

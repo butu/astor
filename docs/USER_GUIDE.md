@@ -1,6 +1,6 @@
-# b2stacker – user guide
+# Astor – user guide
 
-b2stacker collects your astro captures per object, checks every frame, matches flats, bias and darks, suggests the
+Astor collects your astro captures per object, checks every frame, matches flats, bias and darks, suggests the
 WBPP settings and stacks with one click in PixInsight. Everything except stacking runs by itself in the background.
 Technical details are in [ARCHITECTURE.md](ARCHITECTURE.md), experience with PixInsight in [FINDINGS.md](FINDINGS.md).
 
@@ -22,23 +22,28 @@ language). This guide uses the English labels.
 11. [Settings, backup, self-test](#11-settings-backup-self-test)
 12. [Control by Claude and other AI tools](#12-control-by-claude-and-other-ai-tools)
     · [On the phone](#on-the-phone)
-13. [What b2stacker does with your data – and what it doesn't](#13-what-b2stacker-does-with-your-data--and-what-it-doesnt)
+13. [What Astor does with your data – and what it doesn't](#13-what-astor-does-with-your-data--and-what-it-doesnt)
 14. [When something goes wrong](#14-when-something-goes-wrong)
 
 ---
 
 ## 1. Installation and first start
 
-1. Download **`b2stacker.exe`** from [Releases](https://github.com/butu/b2stacker/releases/latest) and double-click
+1. Download **`Astor.exe`** from [Releases](https://github.com/butu/b2stacker/releases/latest) and double-click
    it. SmartScreen warning: "More info" → "Run anyway".
-2. If b2stacker runs from the download folder, the start page offers **Install**. b2stacker then always lives in
-   `%LOCALAPPDATA%\b2stacker\b2stacker.exe`, gets a Start menu shortcut, and updates work reliably. The downloaded
+2. If Astor runs from the download folder, the start page offers **Install**. Astor then always lives in
+   `%LOCALAPPDATA%\Astor\Astor.exe`, gets a Start menu shortcut, and updates work reliably. The downloaded
    file can be deleted afterwards.
-3. On first start b2stacker asks for the **working directory** (database, previews, results – a large, fast disk, not
+3. On first start Astor asks for the **working directory** (database, previews, results – a large, fast disk, not
    OneDrive) and for **PixInsight** (usually `C:\Program Files\PixInsight\bin\PixInsight.exe`; a tick shows that WBPP
    was found as well).
 4. New versions are announced by an **Update x.y.z** button in the top right. "Update now and restart" downloads the
-   new version, a small window shows the swap, and b2stacker restarts. If something goes wrong, the old version stays.
+   new version, a small window shows the swap, and Astor restarts. If something goes wrong, the old version stays.
+
+**Coming from b2stacker:** Astor was called b2stacker before version 1.0. The normal update installs Astor in place of
+b2stacker.exe; the start page then says "b2stacker is now called Astor" and offers **Install**, which moves the program to
+`%LOCALAPPDATA%\Astor\`, replaces the Start menu shortcut and the Claude entry and removes the old file. Projects,
+settings and the working directory stay as they are.
 
 ## 2. Projects
 
@@ -48,7 +53,7 @@ all nights clear, yellow warning sign = something to check, red sign = flats mis
 or object, sort, group by month. Collapsible sections open with a click anywhere on their header.
 
 **New project** → name, optionally a description, and one or more folders with captures. Lights, flats, bias and darks
-may be mixed in subfolders: b2stacker detects the type **from the header**, never from the folder name. Folders with
+may be mixed in subfolders: Astor detects the type **from the header**, never from the folder name. Folders with
 `_rejected`, `_verworfen` or `_alt` in their name count as sorted out. Folders can be added later (menu **⋮**) or added
 and removed in the overview under **Source folders**; the files themselves stay where they are.
 
@@ -57,7 +62,7 @@ There are three ways to add folders:
 - **Browse …** – select several folders at once in the Windows dialog (Ctrl- or Shift-click).
 - **Frequently used** – folders that other projects already use (e.g. the shared flat and bias folder), with one
   click.
-- **Drag and drop** – drag folders from Explorer into the b2stacker window. On the start page this creates a new
+- **Drag and drop** – drag folders from Explorer into the Astor window. On the start page this creates a new
   project; inside a project they are added as source folders.
 
 A project has the tabs **Overview**, **Frames**, **Gallery** and **History**. The **⋮** menu in the top right contains
@@ -137,11 +142,11 @@ use / Auto / Mark for deletion. The same works in the overview for the frames of
 | Mouse wheel, + / −, 0 | zoom, 0 = fit |
 | Esc | close |
 
-The large view appears immediately at full screen size (b2stacker prepares the images while measuring and preloads
+The large view appears immediately at full screen size (Astor prepares the images while measuring and preloads
 the neighbours). On the right are measurements and capture data: temperature, gain/offset, camera, telescope,
 coordinates, object altitude, moon, HFR from the file name and more.
 
-**Show detected stars** shows b2stacker's own star detection as ellipses: size = FWHM, shape and direction =
+**Show detected stars** shows Astor's own star detection as ellipses: size = FWHM, shape and direction =
 eccentricity; green = round, yellow = slightly oval, red = elongated. Below: count, FWHM, star shape. The stars are
 there without waiting; the setting stays for the next image.
 
@@ -151,7 +156,7 @@ Your decisions are kept at every new check. "Auto" hands a frame back to the aut
 
 ## 5. Deleting frames
 
-Deleting is the **only** action in which b2stacker changes your raw data – and only like this:
+Deleting is the **only** action in which Astor changes your raw data – and only like this:
 
 1. **Mark frames for deletion** (selection bar at the bottom or **Del** in the large view). Marked frames are not
    stacked, but not deleted yet. "Mark for deletion" is something different from "Don't use".
@@ -195,7 +200,7 @@ PixInsight **live log** to expand.
 If a stack fails, the cause is shown in plain language on the tile; "Open log" in the tile's menu shows the kept WBPP
 log.
 
-Before starting, b2stacker checks the free memory (setting "Min. free RAM"). While stacking the PC stays awake. If
+Before starting, Astor checks the free memory (setting "Min. free RAM"). While stacking the PC stays awake. If
 "Open the result in PixInsight after stacking" is on, PixInsight opens the result.
 
 ## 7. Viewing and comparing stacks
@@ -203,17 +208,17 @@ Before starting, b2stacker checks the free memory (setting "Min. free RAM"). Whi
 Stacks are shown in the **gallery** before the other images. Clicking a stack opens its menu: **Open in PixInsight**,
 **As project picture**, **Open folder**, **View, quality and note** (sharpness, noise, stars, star shape, gradient –
 hovering explains what each value means), **Compare …**, **Cheat sheet** (order of processing in PixInsight, matching
-RGB or Ha/OIII) and **Delete** (deletes only what b2stacker created – your own files in the folder stay).
+RGB or Ha/OIII) and **Delete** (deletes only what Astor created – your own files in the folder stay).
 
 **Import stacks …** (project menu ⋮) brings existing results into the list: the project folder of a 0.10 project
 (with date, exposure and note from `stacks.json`), a WBPP output folder (all `masterLight` files) or single
 XISF/FITS/TIFF files. Preview and quality are computed; the files stay where they are, and "Delete" only removes the
-entry for imported stacks. b2stacker reads the **total exposure** from `NCOMBINE` or the PixInsight history in the
+entry for imported stacks. Astor reads the **total exposure** from `NCOMBINE` or the PixInsight history in the
 file, otherwise from the 0.10 file name ("…_4.7h.xisf"); if neither works, enter it in the stack's menu with **Enter
 exposure …**.
 
 **Compare:** in a stack's menu, from the large view or in the gallery's ⋮ menu ("Compare newest stack"). Both images
-lie on top of each other with the same stretch; the slider shows A on the left and B on the right. b2stacker registers
+lie on top of each other with the same stretch; the slider shows A on the left and B on the right. Astor registers
 B to A – even if the camera was rotated. The values with "better/worse" are on the right. The mouse wheel or a double
 click zooms; dragging next to the slider pans the image.
 
@@ -241,18 +246,18 @@ For frames, images, stacks and masters, **Show in Explorer** opens the folder wi
 
 ## 10. Calibration library
 
-**Calibration** in the top right shows all masters that b2stacker kept while stacking, across all projects: type,
+**Calibration** in the top right shows all masters that Astor kept while stacking, across all projects: type,
 number of frames, filter, exposure, gain, offset, temperature, nights and the stacks they were used in.
 
 **Raw frames** lists all flats, bias and darks from all projects, grouped by how they form a master together (type,
 camera, gain/offset, exposure, binning; bias/darks per temperature, flats per filter and night) – with count, nights,
 projects, size and missing files.
 
-If a stack – in any project – needs **exactly the same raw calibration frames**, b2stacker takes the finished master
+If a stack – in any project – needs **exactly the same raw calibration frames**, Astor takes the finished master
 instead of computing it again. If a frame is added or removed, a new master is created. This saves creating the
 masters; calibrating and registering the lights still happens for every stack.
 
-Removing deletes only the stored master (a file created by b2stacker), never the raw frames.
+Removing deletes only the stored master (a file created by Astor), never the raw frames.
 
 ## 11. Settings, backup, self-test
 
@@ -285,7 +290,7 @@ the settings.
 
 ## 12. Control by Claude and other AI tools
 
-b2stacker can be controlled by AI tools (MCP), e.g. "Look at the new M 31 nights, sort out blurry frames and stack
+Astor can be controlled by AI tools (MCP), e.g. "Look at the new M 31 nights, sort out blurry frames and stack
 Ha". **Settings → AI control (MCP)** shows the address (`http://127.0.0.1:8775/mcp`) and the key, plus ready-made
 entries for **OpenCode**, **Claude Code** and other tools to copy. The address is only reachable on this computer;
 treat the key like a password ("Regenerate" invalidates the old one). For the **Claude desktop app**, **Connect to
@@ -301,9 +306,9 @@ AI carry "· via Claude" in their title.
 
 ### On the phone
 
-Turn on **Settings → Phone (home network)**. A QR code appears: scan it with the phone's camera, and b2stacker opens
+Turn on **Settings → Phone (home network)**. A QR code appears: scan it with the phone's camera, and Astor opens
 in the phone's browser (tip: "Add to home screen"). If Windows asks about the firewall the first time, allow "Private
-networks". The computer must be running and b2stacker must be open.
+networks". The computer must be running and Astor must be open.
 
 - Reachable only in your own network (private addresses) and only for paired devices – whoever has not scanned the
   QR code sees nothing. **Sign out all phones** creates a new QR code.
@@ -311,7 +316,7 @@ networks". The computer must be running and b2stacker must be open.
   history. Marking frames for deletion works, **deleting only happens on the computer**. Settings, backup, update and
   quitting are not available on the phone.
 - **Not working?** **Test connection** shows an address (`http://<IP>:8875/test`). Open it on the phone: if it says
-  that the connection to b2stacker works, only pairing is missing. If it is "not reachable", the request does not reach
+  that the connection to Astor works, only pairing is missing. If it is "not reachable", the request does not reach
   the computer – the settings show live whether anything arrived. The causes are then the Windows firewall (**Allow**
   sets it up), an additional firewall from the antivirus, a guest Wi-Fi that isolates devices, or an address that
   belongs to a different network adapter. It works the same over a VPN (e.g. WireGuard).
@@ -319,10 +324,10 @@ networks". The computer must be running and b2stacker must be open.
   completely once (Settings → Apps → Chrome → Force stop) – otherwise the page does not load despite the permission.
   If Chrome's site settings say "Local network: Blocked", set it to "Allow".
 
-## 13. What b2stacker does with your data – and what it doesn't
+## 13. What Astor does with your data – and what it doesn't
 
 - Raw data is only **read**. The only exception: deleting marked frames after your confirmation (section 5).
-- Everything b2stacker creates is in the working directory: `projects/<project>/` (one folder per stack,
+- Everything Astor creates is in the working directory: `projects/<project>/` (one folder per stack,
   `masters/`), `temp/` (emptied before and after every stack, may be deleted at any time) and `system/` (database,
   backups, previews, logs).
 - If a file is missing, it is shown as "File missing" – decisions are kept in case it comes back.
@@ -334,4 +339,4 @@ networks". The computer must be running and b2stacker must be open.
   in the stack folder under `logs/` (`protokoll/` before version 1.0).
 - The **self-test** shows whether PixInsight, WBPP and the NAS cooperate.
 - Logs: `<working directory>/logs/` (`events-YYYY-MM.jsonl`). For error reports to developers or AI tools:
-  `b2stacker.exe logs --kind error --trace`.
+  `Astor.exe logs --kind error --trace`.

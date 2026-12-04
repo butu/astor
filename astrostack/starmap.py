@@ -2,7 +2,7 @@
 
 Uses the same star detection as the analysis (``analyze._stars``), coordinates in original pixels. Calculated on
 the first request and cached in the project (``analysis/stars/<key>.json``) – the originals are only read.
-This is b2stacker's own detection, not PixInsight's; “would discard” approximates the StarAlignment rule
+This is Astor's own detection, not PixInsight's; “would discard” approximates the StarAlignment rule
 ``area/square < maxStarDistortion``.
 """
 from __future__ import annotations

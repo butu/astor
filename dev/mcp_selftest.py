@@ -6,7 +6,7 @@ starts the app itself (B2_AUTOSTART), the self-test runs, then the app is shut d
 started it). The installed release and its data stay untouched.
 
     .venv\\Scripts\\python dev\\mcp_selftest.py                                   # source, port 18777
-    .venv\\Scripts\\python dev\\mcp_selftest.py --exe dist\\b2stacker.exe --port 18776
+    .venv\\Scripts\\python dev\\mcp_selftest.py --exe dist\\Astor.exe --port 18776
 
 Exit code 0 = all green.
 
@@ -27,7 +27,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def _ping(url: str) -> bool:
     try:
         with urllib.request.urlopen(url + "api/ping", timeout=1.5) as r:
-            return (json.loads(r.read() or b"{}") or {}).get("app") == "b2stacker"
+            return (json.loads(r.read() or b"{}") or {}).get("app") in ("astor", "b2stacker")
     except Exception:  # noqa: BLE001
         return False
 
@@ -86,7 +86,7 @@ class Mcp:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--exe", help="packaged b2stacker.exe (otherwise source with this Python)")
+    ap.add_argument("--exe", help="packaged Astor.exe (otherwise source with this Python)")
     ap.add_argument("--port", type=int, default=18777)
     ap.add_argument("--workdir", help="working directory (default G:\\b2stackerdev-test-<port>)")
     ap.add_argument("--cwd", default=os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32"),
@@ -96,7 +96,7 @@ def main() -> int:
 
     url = "http://127.0.0.1:%d/" % a.port
     if _ping(url):
-        print("A b2stacker instance is already running on port %d – choose another --port or stop it." % a.port)
+        print("A Astor instance is already running on port %d – choose another --port or stop it." % a.port)
         return 2
     workdir = a.workdir or r"G:\b2stackerdev-test-%d" % a.port
     sdir = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "b2stacker-dev")

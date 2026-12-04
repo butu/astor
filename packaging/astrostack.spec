@@ -1,4 +1,4 @@
-# PyInstaller spec for b2stacker.exe (one file, no console window)
+# PyInstaller spec for Astor.exe (one file, no console window)
 # Bauen: pyinstaller packaging/astrostack.spec --noconfirm
 import os
 import sys
@@ -38,7 +38,7 @@ a = Analysis(
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz, a.scripts, a.binaries, a.datas, [],
-    name="b2stacker",
+    name="Astor",
     console=False,                 # own program window, no black console window
     icon=os.path.join(SPECPATH, "astrostack.ico"),
     upx=False,

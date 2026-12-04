@@ -1,5 +1,5 @@
 """Checks the packaged exe as an MCP server – exactly as the Claude desktop app starts it (stdin/stdout pipes).
-Usage: python packaging/mcp_smoke.py dist/b2stacker.exe   (starts b2stacker without a window if needed)"""
+Usage: python packaging/mcp_smoke.py dist/Astor.exe   (starts Astor without a window if needed)"""
 import json
 import os
 import queue

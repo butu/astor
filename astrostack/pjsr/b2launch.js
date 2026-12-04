@@ -1,11 +1,11 @@
 #engine v8
 // ----------------------------------------------------------------------------
-// b2stacker – launch script for PixInsight/WBPP (route B of the concept).
+// Astor – launch script for PixInsight/WBPP (route B of the concept).
 //
 // Call (no paths on the command line except the job):
 //   PixInsight.exe -n --automation-mode -r="<this script>,job=<job.json>" --force-exit
 //
-// The job (JSON, written by b2stacker) contains:
+// The job (JSON, written by Astor) contains:
 //   outputDirectory  output folder (in <workdir>/temp)
 //   result           result file that this script writes
 //   status           status file for the event script (progress)
@@ -21,7 +21,7 @@
 // Important: PixInsight 1.9.6 does not run scripts without "#engine v8" in the first line.
 // Real paths, no links/copies; commas in paths are no problem here.
 // ----------------------------------------------------------------------------
-// b2stacker fills in the path when writing the script (WBPP of the PixInsight installation in use):
+// Astor fills in the path when writing the script (WBPP of the PixInsight installation in use):
 #include "__WBPP_MAIN__"
 
 function b2Arg( name )

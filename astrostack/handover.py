@@ -25,7 +25,7 @@ from .i18n import tr
 SESSION_KEYWORD = "B2SESSION"
 LAUNCHER = os.path.join(os.path.dirname(__file__), "pjsr", "b2launch.js")
 
-EVENT_SCRIPT = r"""// b2stacker – Event-Script (von WBPP kompiliert, daher ohne #engine): Fortschritt als JSON in eine Datei.
+EVENT_SCRIPT = r"""// Astor – Event-Script (von WBPP kompiliert, daher ohne #engine): Fortschritt als JSON in eine Datei.
 var B2_STATUS = "__STATUS__";
 function b2write( state ) { try { File.writeTextFile( B2_STATUS, JSON.stringify( state.b2 ) ); } catch ( x ) {} }
 function onPipelineStart( env, state )

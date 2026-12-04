@@ -12,18 +12,19 @@
 - Debug with `python -m astrostack logs --kind error --trace`; logs live under `<workdir>/logs/`.
 
 ## Language and translations
+- The product is called **Astor – Astrophotography Organizer** (until 1.0: b2stacker); the PyPI name is `butu-astor`, the import package stays `astrostack` (the PyPI module `astor` exists). Internal names keep the old name: `b2stacker.db`, `b2stacker.log`, `b2launch.js`, `B2_*` variables, the firewall rule.
 - The repository language is English: code, comments, docstrings, docs, commit messages and the changelog.
 - The UI is bilingual (English/German). Write every user-visible text in English and wrap it: Python `tr("…")` (from `astrostack.i18n`), browser `_t("…")`. Add the German translation to `astrostack/locale/de.json` (keys sorted); `tests/test_i18n.py` fails on missing entries.
 - Keep `%s`/`{name}` placeholders identical in both languages. Translate constants where they are displayed, not at import time.
 - Some persisted identifiers stay German for compatibility (folder names like `selbsttest/`, hash routes `#/verlauf`, `#/kalibrierung`); do not rename them without a migration.
 
 ## Wiring and data safety
-- Both console scripts (`astrostack`, `b2stacker`) and module execution enter `astrostack/__main__.py`; commands dispatch through `cli.py`. Global `--json` goes **before** the subcommand.
+- The entry points (`astrostack`, `astor`, `b2stacker`) and module execution enter `astrostack/__main__.py`; commands dispatch through `cli.py`. Global `--json` goes **before** the subcommand.
 - `core.py` is the service layer; the HTTP server (`web/server.py`), the CLI and MCP (`web/mcp_tools.py`, `mcp_http.py`) all use it. Keep them on the shared logic.
 - AI control: `/mcp` in the running app (`mcp_http.py`); `astrostack mcp` (`mcp.py`) is a dependency-free stdio bridge that forwards to it via `appclient.py`. stdout of `mcp` carries JSON-RPC only. New tools need an entry in `web/mcp_tools.py` and a test in `tests/test_mcp.py` or `tests/test_mcp_http.py`. Tests pin `B2_APP_URL` to a dead port so they never touch a real app.
 - `astrostack/web/static/index.html` is the application; `astrostack/report/template.html` is the detailed report. Both contain inline JavaScript. Chart.js is vendored for offline reports; there is no frontend bundler.
 - The database (`astrostack/db`) is the single source of truth. Schema changes only as a new migration at the end of `MIGRATIONS`; never edit a shipped migration. User edits (plan edits, frame decisions) are stored separately from computed results and must survive recomputation.
-- Runtime projects live in `Settings.workdir` (outside the repo by default). Never rename, move or modify original data; WBPP gets the real paths through the JSON job (`handover.py`). Cleanup only ever touches files b2stacker created.
+- Runtime projects live in `Settings.workdir` (outside the repo by default). Never rename, move or modify original data; WBPP gets the real paths through the JSON job (`handover.py`). Cleanup only ever touches files Astor created.
 - WBPP automation uses combined debayer output (`debayerOutputMethod=0`); dual-band splitting happens afterward through `pjsr/split.js`.
 - User-facing documentation lives in `docs/USER_GUIDE.md` (linked from README); update it when UI behavior changes. Internals are in `docs/ARCHITECTURE.md`.
 - Before changing WBPP behavior, read `docs/ARCHITECTURE.md` and the relevant dated findings in `docs/FINDINGS.md`, then confirm against current code; the notes include historical/superseded approaches.

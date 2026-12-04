@@ -3,9 +3,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "astrostack"
+name = "butu-astor"
 version = "0.15.3"
-description = "Review, rate and stack astrophotography raw data with PixInsight – automatically, traceably, with a click or through AI."
+description = "Astor – Astrophotography Organizer: review, rate and stack astro raw data with PixInsight – automatically, traceably, with a click or through AI."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "GPL-3.0-or-later" }
@@ -31,6 +31,7 @@ dev = ["pytest>=7"]
 astrostack = "astrostack.__main__:run"
 
 [project.gui-scripts]
+astor = "astrostack.__main__:run"
 b2stacker = "astrostack.__main__:run"
 
 [tool.setuptools.packages.find]
