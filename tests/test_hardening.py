@@ -275,3 +275,13 @@ def test_setting_values_from_ui(key, cur, val, want):
 def test_setting_values_from_ui_rejected(key, cur, val):
     with pytest.raises(ValueError):
         desktop._setting_value(key, cur, val)
+
+
+def test_version_is_the_same_in_package_and_pyproject():
+    """The release tag comes from astrostack.__version__ – a forgotten version (1.0.0 went out as 0.16.0) replaces an
+    existing release."""
+    import re
+    import astrostack
+    root = os.path.dirname(os.path.dirname(__file__))
+    toml = open(os.path.join(root, "pyproject.toml"), encoding="utf-8").read()
+    assert re.search(r'^version = "([^"]+)"', toml, re.M).group(1) == astrostack.__version__
