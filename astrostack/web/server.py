@@ -240,6 +240,8 @@ def save_settings(srv: WebServer, data: dict) -> dict:
                 raise ValueError("Der MCP-Schlüssel wird nicht über die Einstellungen gesetzt.")
             if not hasattr(s, k):
                 raise ValueError("unbekannte Einstellung: " + k)
+            if k == "language" and (v or "") not in ("", "en", "de"):
+                raise ValueError("unknown language: %s" % v)
             v = _site_value(k, v) if k in ("site_lat", "site_lon", "site_elev") else _setting_value(k, getattr(s, k), v)
             setattr(s, k, v)
         if (s.site_lat is None) != (s.site_lon is None):
@@ -247,6 +249,8 @@ def save_settings(srv: WebServer, data: dict) -> dict:
         if s.workdir:
             os.makedirs(s.workdir, exist_ok=True)
         s.save()
+    from .. import i18n
+    i18n.set_language(s.language)
     srv.core.pixinsight = s.pixinsight
     srv.core.workers = s.analysis_workers
     if srv.core.backup_dir != s.backup_dir:
@@ -644,6 +648,10 @@ class Handler(BaseHTTPRequestHandler):
         if not parts or parts == ["index.html"]:
             with open(os.path.join(HERE, "static", "index.html"), "rb") as fh:
                 return self._send(200, fh.read(), "text/html; charset=utf-8", cache="no-cache")
+        if parts == ["i18n.js"]:                  # language and catalog for the page (loaded before its script)
+            from .. import i18n
+            return self._send(200, i18n.script().encode("utf-8"), "application/javascript; charset=utf-8",
+                              cache="no-cache")
         if parts[0] != "api":
             raise NotFound("nicht gefunden")
         api = parts[1:]

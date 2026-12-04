@@ -4,6 +4,9 @@ import numpy as np
 import pytest
 from astropy.io import fits
 
+# The assertions check the German user interface texts (catalog astrostack/locale/de.json).
+os.environ.setdefault("B2_LANG", "de")
+
 
 def make_fits(path, header: dict, shape=(32, 48), value=1000, data=None):
     os.makedirs(os.path.dirname(path), exist_ok=True)

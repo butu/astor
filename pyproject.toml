@@ -37,7 +37,7 @@ b2stacker = "astrostack.__main__:run"
 include = ["astrostack*"]
 
 [tool.setuptools.package-data]
-astrostack = ["report/*.html", "report/vendor/*", "pjsr/*.js", "web/static/*.html"]
+astrostack = ["report/*.html", "report/vendor/*", "pjsr/*.js", "web/static/*.html", "locale/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -34,7 +34,7 @@ class Settings:
     cleanup_intermediate: bool = True
     open_results: bool = True                  # Ergebnisse am Ende in PixInsight öffnen
     min_free_ram_gb: float = 8.0
-    language: str = "de"
+    language: str = ""                         # "en", "de" or "" = the system language
     backup_dir: str = ""                       # zusätzlicher Ort für Datenbank-Sicherungen (neue Oberfläche); leer = nur system/backup
     watch_interval_s: int = 45                 # Watcher der neuen Oberfläche: so oft werden die Ordner geprüft
     mcp_token: str = ""                        # Schlüssel für MCP über HTTP (OpenCode, Claude Code …); leer = beim ersten Bedarf erzeugen
