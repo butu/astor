@@ -91,8 +91,10 @@ PixInsight.exe -n --automation-mode -r="<b2launch.js>,job=<job.json>" --force-ex
   returns the tail of the running WBPP log.
 - Without darks, hot pixels are handled by WBPP's own CosmeticCorrection via `pjsr/cc_builder.js` (pipeline builder
   script).
-- Dual-band on a colour camera is stacked as a colour image (`debayerOutputMethod=0`); `pjsr/split.js` then splits it
-  into channels (Ha/SII = R, OIII = (G+B)/2).
+- Narrow-/dual-band on a colour camera: WBPP debayers to separate channels and stacks each one
+  (`stack_mode="separated"`); `stacking.extract_lines()` then makes the lines like the Ha-OIII extraction in Astro
+  Pixel Processor – Ha/SII from red, OIII from green and blue weighted by signal and noise. The channel masters R/G/B
+  go to the stack subfolder `Kanäle`; older stacks with only R/G/B are split the next time they are measured.
 - `stacking.py` moves the master into a well-named stack folder (`2026-11-04 Ha 12h30`), records the stack with
   frames, settings, versions and reference image, keeps new master calibration files in `masters/` and empties
   `temp/`. Further runs of "Stack all" are registered to the master of the first run. A failed run keeps its WBPP logs

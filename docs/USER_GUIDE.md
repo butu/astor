@@ -197,6 +197,13 @@ already contain finished `masterLight` files, the gallery offers to import them.
 running and what is still to come, each with its duration, plus all WBPP steps, a rough remaining time and the
 PixInsight **live log** to expand.
 
+**Dual- and narrowband filters on a colour camera** (HaO3, SII/OIII, Ha or SII alone): WBPP separates the colour
+channels and stacks each one. Astor then makes the lines from them, like the Ha-OIII extraction in Astro Pixel
+Processor: **Ha** (or SII) from the red channel, **OIII** from green and blue, weighted by signal and noise (the less
+noisy channel counts more). The stack folder then holds `…_Ha.xisf` and `…_OIII.xisf`; the three channel masters
+R/G/B are in the subfolder `Kanäle`. Older dual-band stacks that only have R/G/B are split the next time the project
+is opened.
+
 If a stack fails, the cause is shown in plain language on the tile; "Open log" in the tile's menu shows the kept WBPP
 log.
 

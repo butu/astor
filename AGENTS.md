@@ -25,13 +25,13 @@
 - `astrostack/web/static/index.html` is the application; `astrostack/report/template.html` is the detailed report. Both contain inline JavaScript. Chart.js is vendored for offline reports; there is no frontend bundler.
 - The database (`astrostack/db`) is the single source of truth. Schema changes only as a new migration at the end of `MIGRATIONS`; never edit a shipped migration. User edits (plan edits, frame decisions) are stored separately from computed results and must survive recomputation.
 - Runtime projects live in `Settings.workdir` (outside the repo by default). Never rename, move or modify original data; WBPP gets the real paths through the JSON job (`handover.py`). Cleanup only ever touches files Astor created.
-- WBPP automation uses combined debayer output (`debayerOutputMethod=0`); dual-band splitting happens afterward through `pjsr/split.js`.
+- WBPP debayers to a colour image (`debayerOutputMethod=0`), except for narrow-/dual-band runs on a colour camera: there WBPP stacks the channels separately (`stack_mode="separated"`) and `stacking.extract_lines()` turns R/G/B into Ha, OIII, SII (channel masters go to the stack subfolder `Kanäle`).
 - User-facing documentation lives in `docs/USER_GUIDE.md` (linked from README); update it when UI behavior changes. Internals are in `docs/ARCHITECTURE.md`.
 - Before changing WBPP behavior, read `docs/ARCHITECTURE.md` and the relevant dated findings in `docs/FINDINGS.md`, then confirm against current code; the notes include historical/superseded approaches.
 
 ## Windows packaging and releases
 - `.github/workflows/build-exe.yml` is the executable build/release reference. Windows packaging is not validated by Linux pytest.
-- CI runs tests, **uninstalls `pytest` and `pytest-timeout`** to avoid the astropy PyInstaller hook failure, then runs `pyinstaller packaging/astrostack.spec --noconfirm` to produce `dist/b2stacker.exe`.
+- CI runs tests, **uninstalls `pytest` and `pytest-timeout`** to avoid the astropy PyInstaller hook failure, then runs `pyinstaller packaging/astrostack.spec --noconfirm` to produce `dist/Astor.exe` (the release also carries a copy as `b2stacker.exe` for the updater of versions before 1.0).
 - New bundled resources (HTML/JS/JSON, e.g. a new `locale/<lang>.json`) must be covered by both `pyproject.toml` package-data and the explicit `datas` list in `packaging/astrostack.spec`.
 - Every version needs a `## <version>` section in `CHANGELOG.md` (English, user-facing); `packaging/release_notes.py` turns it into the GitHub release text shown in the in-app update dialog, and `tests/test_hardening.py` fails without it.
 - Keep versions in `astrostack/__init__.py` and `pyproject.toml` synchronized. Release tags are derived from `astrostack.__version__`, including tag-triggered builds.

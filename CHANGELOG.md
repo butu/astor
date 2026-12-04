@@ -3,7 +3,7 @@
 Newest version first. The section of the current version also appears in Astor's update dialog. Astor was called
 b2stacker before version 1.0; the entries below keep the old name.
 
-## Unreleased
+## 1.0.0 – 2026-12-04
 
 **b2stacker is now Astor – Astrophotography Organizer,** and an open source project.
 
@@ -21,6 +21,15 @@ b2stacker before version 1.0; the entries below keep the old name.
   `history`) no longer need the `neu` prefix.
 - The logs of a failed stack are now kept in a `logs/` folder inside the stack folder (before: `protokoll/`).
 - Code, documentation and this changelog are now in English.
+
+## 0.16.0 – 2026-12-04
+
+- **Ha and OIII masters for dual-band:** a HaO3 stack from the colour camera now delivers an **Ha** and an **OIII**
+  image directly instead of three colour channels – as in Astro Pixel Processor. Ha comes from the red channel, OIII
+  from green and blue combined, weighted by signal and noise. The same for SII/OIII filters (SII + OIII) and for Ha or
+  SII single filters.
+- The channel masters R/G/B are kept, in the stack's subfolder "Kanäle". "Open in PixInsight" only opens Ha and OIII.
+- Dual-band stacks stacked before are split automatically the next time the project is opened.
 
 ## 0.15.3 – 2026-12-04
 

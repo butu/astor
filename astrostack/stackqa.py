@@ -8,6 +8,7 @@ accuracy (cubic spline interpolation). For dual-band (Ha/OIII) Ha then lies exac
 from __future__ import annotations
 
 import math
+import re
 
 import numpy as np
 
@@ -121,3 +122,14 @@ def stretch(a: np.ndarray, target: float = 0.22) -> np.ndarray:
 # ------------------------------------------------------------------ whole flow per run
 
 
+def keywords_of(path: str) -> dict:
+    """FITS keywords of an XISF file (without structural ones), for writing derived images with the same header."""
+    try:
+        xml, _ = xisf._xml(path)
+    except Exception:  # noqa: BLE001
+        return {}
+    out = {}
+    for name, value in re.findall(r'<FITSKeyword name="([^"]+)" value="([^"]*)"', xml):
+        if name not in out and name not in ("HISTORY", "COMMENT", "NAXIS", "NAXIS1", "NAXIS2", "NAXIS3", "BITPIX"):
+            out[name] = value.strip().strip("'").strip()
+    return out
