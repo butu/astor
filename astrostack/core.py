@@ -595,7 +595,7 @@ class Core:
         cover = self.db.value("SELECT cover_asset_id FROM projects WHERE id = ?", (pid,))
         out, todo = [], []
         for r in self.db.query("SELECT * FROM stacks WHERE project_id = ? ORDER BY created_at DESC, id DESC", (pid,)):
-            if stackview.needs_measure(r):
+            if stackview.needs_measure(r) or stacking.needs_lines(self.db, int(r["id"])):
                 todo.append(int(r["id"]))
             d = dict(r)
             d["settings"] = json.loads(d.pop("settings_json") or "{}")
@@ -629,9 +629,17 @@ class Core:
 
         def work(task: tasks.Task):
             ids = stack_ids or [int(r["id"]) for r in self.db.query("SELECT * FROM stacks WHERE project_id = ?", (pid,))
-                                if stackview.needs_measure(r)]
+                                if stackview.needs_measure(r) or stacking.needs_lines(self.db, int(r["id"]))]
             for i, sid in enumerate(ids):
                 task.check_cancel()
+                if stacking.needs_lines(self.db, sid):           # Dualband-Stack vor 0.16: Ha/OIII nachträglich
+                    task.progress(step="Linien trennen (Ha/OIII …)", done=i, total=len(ids))
+                    try:
+                        notes = stacking.split_existing(self.db, sid)
+                        if notes:
+                            logbook.event("stack_lines", project=pid, stack=sid, notes=notes)
+                    except Exception as e:  # noqa: BLE001 – Kanal-Master bleiben nutzbar
+                        logbook.event("stack_lines_failed", project=pid, stack=sid, error=str(e))
                 task.progress(step="Stack-Qualität messen", done=i, total=len(ids))
                 stackview.measure(self.db, self.ws, sid)
             self._notify("project", id=pid)

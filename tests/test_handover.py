@@ -60,7 +60,18 @@ if mode == "nomaster":
     out.update(ok=True, phase="done", groups=[dict(mode="pre", type="Light", n=3)])
     json.dump(out, open(job["result"], "w"))
     sys.exit(0)
-open(os.path.join(mdir, "masterLight_HaO3.xisf"), "w").write("x")
+if mode == "channels":                       # getrenntes Debayern (Dualband an Farbkamera): drei Kanal-Master
+    import numpy as np
+    from astrostack import xisf
+    rng = np.random.default_rng(1)
+    neb = np.zeros((64, 64), np.float32)
+    neb[20:40, 20:40] = 1
+    for c, s, n in (("R", 0.3, 0.01), ("G", 0.2, 0.01), ("B", 0.1, 0.02)):
+        img = 0.1 + s * neb + rng.normal(0, n, neb.shape).astype(np.float32)
+        xisf.write_image(os.path.join(mdir, "masterLight_BIN-1_FILTER-HaO3__%s.xisf" % c), img,
+                         dict(FILTER="HaO3", IMAGETYP="Master Light"), color=False)
+else:
+    open(os.path.join(mdir, "masterLight_HaO3.xisf"), "w").write("x")
 raw = [f for f in job["files"] if "masters" not in f["path"].replace("\\", "/").split("/")]
 if any(f["type"] == "bias" for f in raw):
     open(os.path.join(mdir, "masterBias_BIN-1_128x192.xisf"), "w").write("b")
@@ -322,3 +333,65 @@ def test_fake_wbpp_rejects_text_instead_of_number_like_real_wbpp(stacked, tmp_pa
     res = handover.run("PixInsight.exe", launcher, job_path, popen=popen, poll_s=0.02)
     assert not res.get("ok") and res["phase"] == "params" and "hotPixelFilterRadius" in res["error"]
     assert res["masters"] == []
+
+
+def test_dualband_stack_gives_ha_and_oiii(stacked, monkeypatch):
+    """HaO3 an der Farbkamera: WBPP liefert R/G/B – b2stacker macht daraus Ha und OIII (wie APP)."""
+    from astrostack import stackqa, stacking
+    ws, db, plan, popen, tmp = stacked
+    assert _ha(plan)["stack_mode"] == "separated"
+    monkeypatch.setenv("FAKE_MODE", "channels")
+    pid = db.value("SELECT id FROM projects")
+    runner = lambda *a, **kw: handover.run(*a, popen=popen, poll_s=0.05, **kw)          # noqa: E731
+    res = stacking.stack_project(db, ws, pid, str(tmp / "pi" / "bin" / "PixInsight.exe"), runner=runner)[0]
+    assert res["status"] == "done", res
+    sdir = os.path.join(ws.project_dir("vdB 131"), res["folder"])
+    assert sorted(os.listdir(sdir)) == ["Kanäle", "masterLight_BIN-1_FILTER-HaO3__Ha.xisf",
+                                        "masterLight_BIN-1_FILTER-HaO3__OIII.xisf"]
+    assert sorted(os.listdir(os.path.join(sdir, "Kanäle"))) == [
+        "masterLight_BIN-1_FILTER-HaO3__%s.xisf" % c for c in "BGR"]
+    ha, o3 = (os.path.join(sdir, "masterLight_BIN-1_FILTER-HaO3__%s.xisf" % n) for n in ("Ha", "OIII"))
+    assert stackqa.keywords_of(ha)["FILTER"] == "Ha" and stackqa.keywords_of(o3)["FILTER"] == "OIII"
+    assert stackqa.load_master(ha).shape == (1, 64, 64)
+    assert any(n.startswith("OIII: G ") for n in res["lines"])
+    # Öffnen/Vorschau: Ha zuerst, Kanal-Master ausgeblendet
+    shown = [r[0] for r in db.query("SELECT path FROM assets WHERE stack_id = ? AND hidden = 0 ORDER BY id",
+                                    (res["stack_id"],))]
+    assert [os.path.basename(p) for p in shown] == [os.path.basename(ha), os.path.basename(o3)]
+    from astrostack import stackview
+    assert stackview.light_master(db, res["stack_id"]) == ha
+    assert not stacking.needs_lines(db, res["stack_id"])
+
+
+def test_old_dualband_stack_is_split_later(stacked, monkeypatch):
+    """Stacks vor 0.16 haben nur R/G/B – sie werden beim nächsten Anzeigen nachträglich getrennt."""
+    from astrostack import stacking
+    ws, db, plan, popen, tmp = stacked
+    monkeypatch.setenv("FAKE_MODE", "channels")
+    monkeypatch.setattr(stacking, "extract_lines", lambda run, files, log=None: files)     # Verhalten wie 0.15
+    pid = db.value("SELECT id FROM projects")
+    runner = lambda *a, **kw: handover.run(*a, popen=popen, poll_s=0.05, **kw)          # noqa: E731
+    res = stacking.stack_project(db, ws, pid, str(tmp / "pi" / "bin" / "PixInsight.exe"), runner=runner)[0]
+    monkeypatch.undo()
+    sid = res["stack_id"]
+    assert stacking.needs_lines(db, sid)
+    notes = stacking.split_existing(db, sid)
+    assert [n.split(":")[0] for n in notes] == ["Ha", "OIII"]
+    assert not stacking.needs_lines(db, sid)
+    names = sorted(os.path.relpath(r[0], os.path.join(ws.project_dir("vdB 131"), res["folder"]))
+                   for r in db.query("SELECT path FROM assets WHERE stack_id = ?", (sid,)))
+    assert len(names) == 5 and sum(n.startswith("Kanäle") for n in names) == 3
+
+
+def test_combine_channels_weights_by_snr():
+    import numpy as np
+    from astrostack import stacking
+    rng = np.random.default_rng(0)
+    neb = np.zeros((200, 200), np.float32)
+    neb[50:150, 50:150] = 1
+    g = 0.1 + 0.2 * neb + rng.normal(0, 0.005, neb.shape).astype(np.float32)
+    b = 0.1 + 0.2 * neb + rng.normal(0, 0.02, neb.shape).astype(np.float32)   # gleiches Signal, viel mehr Rauschen
+    out, share = stacking.combine_channels([g, b])
+    assert share[0] > 0.9                                   # rauscharmer Kanal zählt fast allein
+    assert abs(float(np.median(out[60:140, 60:140])) - 0.3) < 0.01      # Helligkeit bleibt erhalten
+    assert out[:40, :40].std() < b[:40, :40].std()

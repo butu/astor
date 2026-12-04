@@ -201,6 +201,13 @@ Aufklappen.
 Schlägt ein Stack fehl, steht die Ursache in Klartext an der Kachel; im Menü der Kachel zeigt „Protokoll öffnen“ das
 aufgehobene WBPP-Protokoll.
 
+**Dual- und Schmalbandfilter an der Farbkamera** (HaO3, SII/OIII, Ha oder SII allein): WBPP trennt die Farbkanäle
+und stackt jeden einzeln. Danach macht b2stacker daraus die Linien, wie die Ha-OIII-Extraktion in Astro Pixel
+Processor: **Ha** (bzw. SII) aus dem roten Kanal, **OIII** aus Grün und Blau, gewichtet nach Signal und Rauschen
+(der rauschärmere Kanal zählt mehr). Im Stack-Ordner liegen dann `…_Ha.xisf` und `…_OIII.xisf`; die drei
+Kanal-Master R/G/B liegen im Unterordner `Kanäle`. Ältere Dualband-Stacks, die nur R/G/B haben, trennt b2stacker
+beim nächsten Öffnen des Projekts nachträglich.
+
 Vor dem Start prüft b2stacker den freien Arbeitsspeicher (Einstellung „Mind. freier RAM“). Während des Stackens
 bleibt der PC wach. Ist „Ergebnis nach dem Stacken in PixInsight öffnen“ an, öffnet PixInsight das Ergebnis.
 

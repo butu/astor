@@ -2,6 +2,12 @@
 
 Neueste Version oben. Der Abschnitt der aktuellen Version erscheint auch im Update-Dialog von b2stacker.
 
+## 0.16.0 – 04.12.2026
+
+- **Ha- und OIII-Master bei Dualband:** Ein HaO3-Stack von der Farbkamera liefert jetzt direkt ein **Ha**- und ein **OIII**-Bild statt drei Farbkanälen – wie in Astro Pixel Processor. Ha kommt aus dem roten Kanal, OIII aus Grün und Blau zusammen, gewichtet nach Signal und Rauschen. Genauso bei SII/OIII-Filtern (SII + OIII) und bei Ha- oder SII-Einzelfiltern.
+- Die Kanal-Master R/G/B bleiben erhalten, im Unterordner „Kanäle“ des Stacks. „In PixInsight öffnen“ öffnet nur Ha und OIII.
+- Schon gestackte Dualband-Stacks werden beim nächsten Öffnen des Projekts automatisch nachträglich getrennt.
+
 ## 0.15.3 – 04.12.2026
 
 - **Handy koppeln:** Nach dem Scannen des QR-Codes mit der Kamera- oder Lens-App zeigte das Handy „Dieses Gerät ist noch nicht gekoppelt“. Jetzt erscheint kurz „✓ Gekoppelt“ und b2stacker öffnet sich. Wer das schon einmal probiert hat: QR-Code einfach noch einmal scannen.

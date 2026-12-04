@@ -15,7 +15,10 @@ from __future__ import annotations
 import datetime
 import json
 import os
+import re
 import shutil
+
+import numpy as np
 
 from . import db as dbm
 from . import handover
@@ -55,11 +58,142 @@ def _size(paths) -> int:
     return total
 
 
+_CHANNEL = re.compile(r"_([RGB])\.xisf$", re.I)
+CHANNEL_DIR = "Kanäle"
+
+
 def _light_master(masters: list[str]) -> list[str]:
-    """Das Light-Master (WBPP legt bei Autocrop eine zweite Variante an – die ohne Zuschnitt zählt)."""
+    """Das Light-Master (WBPP legt bei Autocrop eine zweite Variante an – die ohne Zuschnitt zählt). Bei getrennten
+    Kanälen (Dualband an Farbkamera) zählen zuerst die Ergebnisse (Ha, OIII …), dann die Kanal-Master R/G/B."""
     lights = [m for m in masters if os.path.basename(m).lower().startswith("masterlight")]
-    plain = [m for m in lights if "autocrop" not in os.path.basename(m).lower()]
-    return plain or lights
+    plain = [m for m in lights if "autocrop" not in os.path.basename(m).lower()] or lights
+    return [m for m in plain if not _CHANNEL.search(m)] + [m for m in plain if _CHANNEL.search(m)]
+
+
+def combine_channels(chans: list[np.ndarray]) -> tuple[np.ndarray, list[float]]:
+    """Mehrere Kanal-Master mit derselben Linie (z. B. OIII in Grün und Blau) zu einem Bild mit bestem
+    Signal-Rausch-Verhältnis vereinen (wie die Ha-OIII-Extraktion in Astro Pixel Processor).
+
+    Modell je Kanal: x = s·Signal + Rauschen(σ). Signalstärke s aus dem Nebel- und Sternlicht über dem Hintergrund (4×4 gemittelt),
+    σ aus Nachbarpixel-Differenzen. Optimale Gewichte w ∝ s/σ²; das Ergebnis bleibt in der Helligkeit des
+    stärksten Kanals. → (Bild, Anteile der Kanäle in Summe 1)"""
+    from .stackqa import _bg_noise
+    sig, noise = [], []
+    for c in chans:
+        bg, n = _bg_noise(c)
+        h, w_ = c.shape[0] // 4 * 4, c.shape[1] // 4 * 4
+        binned = c[:h, :w_].reshape(h // 4, 4, w_ // 4, 4).mean(axis=(1, 3))   # 4×4 gemittelt: Rauschen kaum im Maß
+        sig.append(max(float(np.percentile(binned, 99.5) - np.median(binned)), 1e-6))
+        noise.append(n)
+    w = [s / (n * n) for s, n in zip(sig, noise)]
+    norm = sum(wi * si for wi, si in zip(w, sig)) / max(sig)
+    out = np.zeros_like(chans[0], dtype=np.float32)
+    for wi, c in zip(w, chans):
+        out += (wi / norm) * c
+    np.clip(out, 0, 1, out=out)
+    share = [wi * si for wi, si in zip(w, sig)]
+    return out, [x / sum(share) for x in share]
+
+
+def extract_lines(run: dict, files: list[str], log=None) -> list[str]:
+    """Getrennte Kanal-Master eines Schmal-/Dualband-Laufs an der Farbkamera in die Linien zerlegen:
+    HaO3 → Ha (Rot) + OIII (Grün und Blau vereint), SII/OIII → SII + OIII, Ha-Filter → Ha.
+    Die Kanal-Master R/G/B wandern in den Unterordner „Kanäle“. → neue Liste der Stack-Dateien (Ergebnisse zuerst)"""
+    cmap = run.get("channel_map") or {}
+    if run.get("stack_mode") != "separated" or not cmap:
+        return files
+    by_ch = {}
+    for f in files:
+        m = _CHANNEL.search(f)
+        if m and os.path.basename(f).lower().startswith("masterlight"):
+            by_ch.setdefault(m.group(1).upper(), f)
+    todo = [(name, code) for name, code in cmap.items() if code and all(c in by_ch for c in code)]
+    if not todo:
+        return files
+    from . import stackqa, xisf
+    cache, made = {}, []
+
+    def chan(c):
+        if c not in cache:
+            cache[c] = stackqa.load_master(by_ch[c])[0]
+        return cache[c]
+    for name, code in todo:
+        src = by_ch[code[0]]
+        kw = stackqa.keywords_of(src)
+        if len(code) == 1:
+            img, note = chan(code[0]), "Kanal %s" % code
+        else:
+            img, share = combine_channels([chan(c) for c in code])
+            note = " + ".join("%s %d %%" % (c, round(100 * x)) for c, x in zip(code, share))
+        kw = dict(kw, FILTER=name, B2LINE="%s aus %s" % (name, note))
+        dst = _CHANNEL.sub("_%s.xisf" % name, src)
+        xisf.write_image(dst, img, kw, color=False)
+        made.append(dst)
+        if log:
+            log("%s: %s" % (name, note))
+    chdir = os.path.join(os.path.dirname(made[0]), CHANNEL_DIR)
+    os.makedirs(chdir, exist_ok=True)
+    moved = []
+    for f in files:
+        if f in by_ch.values():
+            dst = os.path.join(chdir, os.path.basename(f))
+            shutil.move(f, dst)
+            moved.append(dst)
+    rest = [f for f in files if f not in by_ch.values()]
+    return made + rest + moved
+
+
+def _line_run(db: dbm.Database, sid: int) -> dict | None:
+    """Fertiger Stack, der nur aus Kanal-Mastern R/G/B besteht (vor 0.16 gestackt) → Lauf-Angaben zum Trennen."""
+    row = db.one("SELECT status, run_label FROM stacks WHERE id = ?", (sid,))
+    if not row or row["status"] != "done":
+        return None
+    paths = [r[0] for r in db.query("SELECT path FROM assets WHERE stack_id = ? AND owned = 1 ORDER BY id", (sid,))]
+    lights = _light_master(paths)
+    if not lights or not all(_CHANNEL.search(p) for p in lights) or not all(os.path.isfile(p) for p in lights):
+        return None
+    from . import filters as flt
+    proc = flt.processing_for(flt.classify(row["run_label"]), True)
+    if proc.mode != "extract" or not proc.channel_map:
+        return None
+    return dict(stack_mode="separated", channel_map=proc.channel_map, outputs=list(proc.outputs), files=paths)
+
+
+def needs_lines(db: dbm.Database, sid: int) -> bool:
+    """Dualband-Stack aus einer Version vor 0.16, der nur R/G/B-Kanal-Master hat?"""
+    return _line_run(db, sid) is not None
+
+
+def split_existing(db: dbm.Database, sid: int) -> list[str]:
+    """Älteren Dualband-Stack nachträglich in Ha/OIII (bzw. SII/OIII …) trennen. → Notizen (leer: nichts zu tun)"""
+    run = _line_run(db, sid)
+    if not run:
+        return []
+    notes: list[str] = []
+    old = run["files"]
+    files = extract_lines(run, old, log=notes.append)
+    if files == old:
+        return []
+    pid = db.value("SELECT project_id FROM stacks WHERE id = ?", (sid,))
+    with db.transaction():
+        for f in old:
+            if not os.path.exists(f):                            # nach „Kanäle“ verschoben
+                db.execute("DELETE FROM assets WHERE stack_id = ? AND path = ?", (sid, f))
+        _add_assets(db, pid, sid, files)
+        db.execute("UPDATE stacks SET size_bytes = ?, quality_json = NULL WHERE id = ?", (_size(files), sid))
+    return notes
+
+
+def _add_assets(db: dbm.Database, pid: int, sid: int, files: list[str]) -> None:
+    for f in files:
+        # Upsert: der Watcher könnte die Datei schon als fremdes Bild gesehen haben – sie gehört b2stacker.
+        # Kanal-Master R/G/B neben Ha/OIII gehören zum Stack, öffnen sich aber nicht mit (ausgeblendet).
+        hidden = int(os.path.basename(os.path.dirname(f)) == CHANNEL_DIR)
+        db.execute("INSERT INTO assets (project_id, stack_id, path, size, added_at, owned, hidden) "
+                   "VALUES (?, ?, ?, ?, ?, 1, ?) ON CONFLICT (project_id, path) DO UPDATE SET owned = 1, "
+                   "stack_id = excluded.stack_id, size = excluded.size, hidden = excluded.hidden, "
+                   "missing_since = NULL",
+                   (pid, sid, f, _size([f]), dbm.now(), hidden))
 
 
 def _keep_masters(db: dbm.Database, pid: int, pdir: str, sid: int, job: dict, masters: list[str]) -> list[dict]:
@@ -191,7 +325,7 @@ def stack_project(db: dbm.Database, ws: Workspace, pid: int, pixinsight: str, ru
             status, error = "done", None
         else:
             status, error = "failed", explain_failure(res, out)
-        folder, files = "", []
+        folder, files, line_notes = "", [], []
         try:
             from . import logbook
             logbook.event("stack_result", project=pid, run=run["name"], status=status, error=error,
@@ -215,6 +349,14 @@ def stack_project(db: dbm.Database, ws: Workspace, pid: int, pixinsight: str, ru
             logs = os.path.join(out, "logs")
             if os.path.isdir(logs):
                 shutil.copytree(logs, os.path.join(sdir, "protokoll"))
+            if run.get("stack_mode") == "separated":
+                if progress:
+                    progress(step="Linien trennen: %s" % " + ".join(run.get("outputs") or []), done=0, total=0)
+                try:
+                    files = extract_lines(run, files, log=lambda t: line_notes.append(t))
+                except Exception as e:  # noqa: BLE001 – die Kanal-Master bleiben, der Stack ist trotzdem gültig
+                    line_notes.append("Linien nicht getrennt (%s: %s) – Kanal-Master R/G/B liegen im Stack." % (
+                        type(e).__name__, e))
             if align_master is None:
                 align_master = files[0]
         kept = []
@@ -224,19 +366,20 @@ def stack_project(db: dbm.Database, ws: Workspace, pid: int, pixinsight: str, ru
             db.execute("UPDATE stacks SET status = ?, error = ?, folder = ?, finished_at = ?, pixinsight_version = ?, "
                        "wbpp_version = ?, size_bytes = ? WHERE id = ?",
                        (status, error, folder, dbm.now(), res.get("pixinsight"), res.get("wbpp"), _size(files), sid))
-            for f in files:
-                # Upsert: der Watcher könnte die Datei schon als fremdes Bild gesehen haben – sie gehört b2stacker
-                db.execute("INSERT INTO assets (project_id, stack_id, path, size, added_at, owned) "
-                           "VALUES (?, ?, ?, ?, ?, 1) ON CONFLICT (project_id, path) DO UPDATE SET owned = 1, "
-                           "stack_id = excluded.stack_id, size = excluded.size, hidden = 0, missing_since = NULL",
-                           (pid, sid, f, _size([f]), dbm.now()))
+            _add_assets(db, pid, sid, files)
             if status == "done":
                 db.execute("UPDATE projects SET stacked_at = ? WHERE id = ?", (dbm.now(), pid))
             db.event("stack_" + status, pid, json.dumps(dict(stack=sid, run=run["name"], lights=run["lights"],
                                                              hours=run["hours"], error=error)))
         ws.clear_temp()
+        if line_notes:
+            try:
+                from . import logbook
+                logbook.event("stack_lines", project=pid, run=run["name"], notes=line_notes)
+            except Exception:  # noqa: BLE001
+                pass
         results.append(dict(stack_id=sid, run=run["name"], status=status, error=error, folder=folder, files=files,
-                            masters=kept))
+                            masters=kept, lines=line_notes))
     return results
 
 
