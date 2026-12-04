@@ -395,3 +395,23 @@ def test_combine_channels_weights_by_snr():
     assert share[0] > 0.9                                   # rauscharmer Kanal zählt fast allein
     assert abs(float(np.median(out[60:140, 60:140])) - 0.3) < 0.01      # Helligkeit bleibt erhalten
     assert out[:40, :40].std() < b[:40, :40].std()
+
+
+@pytest.mark.parametrize("label,names", [("S2O3", ["OIII", "SII"]), ("SII", ["SII"]), ("Ha", ["Ha"])])
+def test_extract_lines_other_filters(tmp_path, label, names):
+    """Nicht jeder Filter ist HaO3: SII/OIII → SII + OIII, Einzelfilter → nur der Rotkanal (WBPP liefert nur R)."""
+    import numpy as np
+    from astrostack import filters as flt
+    from astrostack import stackqa, stacking, xisf
+    proc = flt.processing_for(flt.classify(label), True)
+    chans = sorted({c for code in proc.channel_map.values() for c in code})
+    files = []
+    for c in chans:
+        p = str(tmp_path / ("masterLight_FILTER-%s__%s.xisf" % (label, c)))
+        xisf.write_image(p, np.full((32, 32), 0.2, np.float32), dict(FILTER=label), color=False)
+        files.append(p)
+    out = stacking.extract_lines(dict(stack_mode="separated", channel_map=proc.channel_map), files)
+    made = sorted(os.path.basename(p) for p in out if os.path.dirname(p) == str(tmp_path))
+    assert made == sorted("masterLight_FILTER-%s__%s.xisf" % (label, n) for n in names)
+    assert sorted(stackqa.keywords_of(str(tmp_path / m))["FILTER"] for m in made) == sorted(names)
+    assert sorted(os.listdir(tmp_path / "Kanäle")) == sorted(os.path.basename(f) for f in files)
