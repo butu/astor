@@ -212,7 +212,9 @@ def test_phone_layout_swipe_and_no_delete(browser, app):  # noqa: F811
         _wait(lambda: next(f for f in app.core.frames(pid, limit=10)["frames"] if f["id"] == fid)["status"] == "skip")
         pg.keyboard.press("Escape")
         app.core.decide(pid, [fid], "delete")
+        assert app.core.tasks.wait_idle(60)
         pg.goto(app.url + "#/p/%d/frames" % pid)
+        assert app.core.tasks.wait_idle(60)          # opening re-checks the project; the page is redrawn meanwhile
         pg.click("#delShow")
         expect(pg.locator("#delBody")).to_contain_text("nur am Computer")
         expect(pg.locator("#delOk")).to_be_disabled()

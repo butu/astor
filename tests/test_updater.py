@@ -1,5 +1,6 @@
 """Auto-update: version comparison, check, swap script."""
 import os
+import sys
 
 from astrostack import __version__, updater
 
@@ -64,7 +65,7 @@ def test_install_swaps_via_script(tmp_path, monkeypatch):
         time.sleep(0.05)
     assert quit_called and launched
     cmd = launched[0][-1]
-    text = open(cmd, encoding="utf-8").read()
+    text = open(cmd, encoding="oem" if sys.platform == "win32" else "utf-8").read()   # cmd.exe: OEM code page
     assert target in text and new in text and "B2_UPDATED_FROM" in text
     assert str(exe) in text                                            # fallback: start the old file again
     assert open(new, "rb").read() == b"MZnew"

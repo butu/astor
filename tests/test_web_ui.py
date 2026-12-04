@@ -479,6 +479,8 @@ def test_flat_warning_ack_persists_and_expires_with_other_flats(page, app):
     # UI: fake a warning in the plan → "Looks good" stores the key, "Undo" deletes it
     co.edit_plan(pid, runs={run["id"]: {"flat_ok": None}})
     page.goto(app.url + "#/p/%d/overview" % pid)
+    assert co.tasks.wait_idle(60)                 # opening re-checks the project; a redraw would undo the fake below
+    page.wait_for_timeout(500)
     page.locator(".rstack", has_text="HaO3").locator(".nrow").click()
     res = page.evaluate("""() => { const r = S.P.plan.runs.find(x => x.filter === 'HaO3'), f = r.flats[0];
         f.verdict = 'critical'; f.hints = [{level: 'critical', title: 'Flats zu hell', text: 'x'}]; renderRuns();
