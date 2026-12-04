@@ -586,10 +586,12 @@ def test_home_tile_shows_clear_state_and_accordion_heads_click_everywhere(page, 
     assert page.evaluate("clearIcon(null)") == ""
     assert "warnc" in page.evaluate("clearIcon({level:'warn',problems:0,todo:2})")
     page.goto(app.url + "#/p/%d/overview" % pid)
+    assert app.core.tasks.wait_idle(60)          # opening re-checks the project; the card may be redrawn meanwhile
     card = page.locator("#srcCard")
     expect(card.locator(".ovh")).to_be_visible()
+    page.wait_for_timeout(300)
     was = card.locator(".srcrow").count()
-    box = card.locator(".ovh").bounding_box()
     head = card.locator(".ovh")
-    head.click(position={"x": box["width"] - 30, "y": box["height"] / 2})       # free space on the right of the header
+    w, h = head.evaluate("e=>[e.getBoundingClientRect().width,e.getBoundingClientRect().height]")
+    head.click(position={"x": w - 30, "y": h / 2})       # free space on the right of the header
     expect(card.locator(".srcrow")).to_have_count(0 if was else 1)
