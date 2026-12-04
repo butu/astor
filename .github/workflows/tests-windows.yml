@@ -1,6 +1,6 @@
 name: Tests (Windows)
 
-# Arbeits-Branches: nur testen, nichts veröffentlichen (Release macht build-exe.yml auf main/Tags).
+# Work branches: only test, publish nothing (build-exe.yml makes the release on main/tags).
 on:
   push:
     branches-ignore: [main]
@@ -15,23 +15,23 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - name: Abhängigkeiten
+      - name: Dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -e .[dev] pytest-timeout
-      - name: Systemlage (Symlinks, LongPaths, Netzwerkfreigabe)
+      - name: System state (symlinks, LongPaths, network share)
         shell: pwsh
         run: |
           fsutil behavior query SymlinkEvaluation
           Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled
           Test-Path "\\localhost\C$\Windows"
-      - name: Szenarien (nachgebautes PixInsight, UNC-Freigabe)
-        run: pytest -v -p no:warnings --timeout=300 --timeout-method=thread tests/test_stack_scenarios.py tests/test_flat_groups.py
+      - name: Handover to WBPP (fake PixInsight)
+        run: pytest -v -p no:warnings --timeout=300 --timeout-method=thread tests/test_handover.py tests/test_engine.py
         timeout-minutes: 15
-      - name: Browser für die Oberflächen-Tests (Playwright + Chromium)
+      - name: Browser for the UI tests (Playwright + Chromium)
         run: |
           pip install playwright
           python -m playwright install chromium
-      - name: Alle Tests (inkl. Oberfläche im echten Browser)
+      - name: All tests (including the UI in a real browser)
         run: pytest -q -p no:warnings --timeout=240 --timeout-method=thread
         timeout-minutes: 25

@@ -61,7 +61,7 @@ class Mcp:
         while True:
             line = self.p.stdout.readline()
             if not line:
-                raise RuntimeError("MCP-Server beendet (Exit-Code %s)" % self.p.poll())
+                raise RuntimeError("MCP server exited (exit code %s)" % self.p.poll())
             r = json.loads(line)
             if r.get("id") == self.n:
                 return r
@@ -86,17 +86,17 @@ class Mcp:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--exe", help="fertige b2stacker.exe (sonst Quellcode mit diesem Python)")
+    ap.add_argument("--exe", help="packaged b2stacker.exe (otherwise source with this Python)")
     ap.add_argument("--port", type=int, default=18777)
-    ap.add_argument("--workdir", help="Arbeitsverzeichnis (Standard G:\\b2stackerdev-test-<port>)")
+    ap.add_argument("--workdir", help="working directory (default G:\\b2stackerdev-test-<port>)")
     ap.add_argument("--cwd", default=os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32"),
-                    help="Arbeitsordner, aus dem der MCP-Server startet (Standard System32 wie in der Claude-App)")
-    ap.add_argument("--window", action="store_true", help="App mit Fenster statt ohne")
+                    help="working folder the MCP server starts from (default System32 as in the Claude app)")
+    ap.add_argument("--window", action="store_true", help="app with a window instead of without")
     a = ap.parse_args()
 
     url = "http://127.0.0.1:%d/" % a.port
     if _ping(url):
-        print("Auf Port %d läuft schon eine b2stacker-Instanz – anderen --port wählen oder sie beenden." % a.port)
+        print("A b2stacker instance is already running on port %d – choose another --port or stop it." % a.port)
         return 2
     workdir = a.workdir or r"G:\b2stackerdev-test-%d" % a.port
     sdir = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "b2stacker-dev")
@@ -114,8 +114,8 @@ def main() -> int:
     cmd = [os.path.abspath(a.exe), "mcp"] if a.exe else [sys.executable, "-m", "astrostack", "mcp"]
     if not a.exe:
         env["PYTHONPATH"] = REPO + os.pathsep + env.get("PYTHONPATH", "")
-    print("MCP-Server: %s  (Arbeitsordner %s)" % (" ".join(cmd), a.cwd))
-    print("App: %s  Arbeitsverzeichnis %s" % (url, workdir), flush=True)
+    print("MCP server: %s  (working folder %s)" % (" ".join(cmd), a.cwd))
+    print("App: %s  working directory %s" % (url, workdir), flush=True)
 
     m = Mcp(cmd, env, a.cwd)
     ok = False
@@ -125,7 +125,7 @@ def main() -> int:
                               "clientInfo": {"name": "mcp_selftest", "version": "1"}})
         m._send({"jsonrpc": "2.0", "method": "notifications/initialized"})
         st = m.tool("status")
-        print("Version %s · PixInsight %s · %s" % (st["version"], "gefunden" if st["pixinsight_ok"] else "FEHLT",
+        print("Version %s · PixInsight %s · %s" % (st["version"], "found" if st["pixinsight_ok"] else "MISSING",
                                                   st["pixinsight"]), flush=True)
         job = m.tool("selftest")["job"]["id"]
         while True:
@@ -137,12 +137,12 @@ def main() -> int:
         for s in res.get("steps", []):
             print("  %s %s – %s" % ("ok" if s["ok"] else ("--" if s.get("optional") else "XX"), s["name"], s["detail"]))
         if j.get("error"):
-            print("Fehler: %s" % j["error"])
+            print("Error: %s" % j["error"])
         ok = bool(res.get("ok"))
-        print("%s nach %.0f s (Bericht: %s)" % ("SELBSTTEST OK" if ok else "SELBSTTEST FEHLGESCHLAGEN",
+        print("%s after %.0f s (report: %s)" % ("SELF-TEST OK" if ok else "SELF-TEST FAILED",
                                                 time.time() - t0, res.get("report")))
     except Exception as e:  # noqa: BLE001
-        print("FEHLER: %s" % e)
+        print("ERROR: %s" % e)
     finally:
         m.close()
         _quit(url)

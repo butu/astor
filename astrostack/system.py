@@ -4,7 +4,6 @@ from __future__ import annotations
 import ctypes
 import os
 import shutil
-import subprocess
 import sys
 
 
@@ -57,31 +56,6 @@ class KeepAwake:
         return False
 
 
-def _decode(b: bytes) -> str:
-    """Console output of Windows programs: OEM code page (German usually cp850), never crash."""
-    if not b:
-        return ""
-    for enc in ("utf-8", "oem" if sys.platform == "win32" else "latin-1", "cp850"):
-        try:
-            return b.decode(enc)
-        except (UnicodeDecodeError, LookupError):
-            continue
-    return b.decode("latin-1", errors="replace")
-
-
-def parse_tasklist(out: str) -> list[dict]:
-    res = []
-    for line in out.splitlines():
-        parts = [p.strip('"') for p in line.strip().split('","')]
-        if len(parts) >= 5 and parts[0].lower().startswith("pixinsight"):
-            mem = "".join(ch for ch in parts[4] if ch.isdigit())
-            try:
-                res.append(dict(pid=int(parts[1]), mem_mb=int(mem) / 1024 if mem else None))
-            except ValueError:
-                res.append(dict(pid=parts[1], mem_mb=None))
-    return res
-
-
 def pixinsight_cwd(exe: str) -> str | None:
     r"""Working folder for every PixInsight start: PixInsight's program folder.
 
@@ -91,18 +65,6 @@ def pixinsight_cwd(exe: str) -> str | None:
     working folder. → folder or None (unknown; then as before)"""
     d = os.path.dirname(os.path.abspath(exe)) if exe and os.path.dirname(exe) else ""
     return d if d and os.path.isdir(d) else None
-
-
-def pixinsight_processes() -> list[dict]:
-    """Running PixInsight processes (Windows: tasklist). → [{pid, mem_mb}]"""
-    if sys.platform != "win32":
-        return []
-    try:
-        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq PixInsight.exe", "/FO", "CSV", "/NH"],
-                             capture_output=True, timeout=15, creationflags=0x08000000).stdout
-        return parse_tasklist(_decode(out))
-    except Exception:  # noqa: BLE001 – a status query must never block the user interface
-        return []
 
 
 def estimate_disk_gb(n_frames: int, width: int, height: int, osc: bool, mode: str) -> float:

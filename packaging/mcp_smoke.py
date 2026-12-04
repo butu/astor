@@ -30,7 +30,7 @@ def answer(mid, timeout=90):
             continue
         if m.get("id") == mid:
             return m, time.time() - t0
-    raise SystemExit("Keine Antwort auf %s nach %d s. stderr: %s" % (mid, timeout, p.stderr.read1(4000) if p.poll() is not None else "–"))
+    raise SystemExit("No answer to %s after %d s. stderr: %s" % (mid, timeout, p.stderr.read1(4000) if p.poll() is not None else "–"))
 
 
 send({"jsonrpc": "2.0", "id": 1, "method": "initialize",
@@ -40,7 +40,7 @@ print("initialize: %s %s (%.1f s)" % (m["result"]["serverInfo"]["name"], m["resu
 send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
 m, dt = answer(2)
-print("Werkzeuge: %d (%.1f s)" % (len(m["result"]["tools"]), dt))
+print("Tools: %d (%.1f s)" % (len(m["result"]["tools"]), dt))
 send({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "status", "arguments": {}}})
 m, dt = answer(3)
 r = m["result"]
@@ -58,14 +58,14 @@ try:
     p.wait(timeout=30)
 except subprocess.TimeoutExpired:
     p.kill()
-    raise SystemExit("MCP-Server beendet sich nicht, wenn die Verbindung endet. stderr: %s" % p.stderr.read()[-3000:])
-print("MCP-Server beendet nach %.1f s (Exit %s)" % (time.time() - t0, p.returncode))
+    raise SystemExit("MCP server does not exit when the connection ends. stderr: %s" % p.stderr.read()[-3000:])
+print("MCP server exited after %.1f s (exit %s)" % (time.time() - t0, p.returncode))
 import urllib.request
 time.sleep(2)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 os.environ.pop("B2_APP_URL", None)
 from astrostack import appclient  # noqa: E402
 if not appclient.find():                                                  # the app must survive the end of MCP
-    raise SystemExit("App läuft nach dem Ende der MCP-Verbindung nicht mehr")
-print("App läuft nach dem Ende der MCP-Verbindung weiter")
-print("MCP-Server der exe OK")
+    raise SystemExit("App is no longer running after the MCP connection ended")
+print("App keeps running after the MCP connection ended")
+print("MCP server of the exe OK")

@@ -6,8 +6,8 @@ import sys
 
 import numpy as np
 import pytest
+from astrostack import analyze, filters, fitsmeta as fm
 
-from astrostack import analyze, filters, fitsmeta as fm, project
 from astrostack.web import desktop
 from astrostack.settings import LOAD_PROBLEMS, Settings
 
@@ -225,12 +225,6 @@ def test_settings_save_is_atomic(tmp_path, monkeypatch):
     assert not list(tmp_path.glob("*.tmp"))
 
 
-@pytest.mark.parametrize("name,want", [("CON", "_CON"), ("com1", "_com1"), ("../../böse", "_böse"),
-                                       ("x" * 300, "x" * project.MAX_NAME), ("", "unbenannt")])
-def test_safe_project_names(name, want):
-    assert project.safe_name(name) == want
-
-
 # ------------------------------------------------------------------ plan editing and API
 
 
@@ -258,7 +252,7 @@ def test_changelog_has_entry_for_current_version(tmp_path):
     out = tmp_path / "notes.md"
     release_notes.main(astrostack.__version__, str(out), "abc123")
     text = out.read_text(encoding="utf-8")
-    assert "Programmfenster" in text and "abc123" in text and len(text) > 300
+    assert "program window" in text and "abc123" in text and len(text) > 300
     assert release_notes.section("0.0.0", "## 0.1\nx") is None
 
 

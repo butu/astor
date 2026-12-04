@@ -36,11 +36,11 @@ while not url and time.time() - t0 < 60:
     time.sleep(0.5)
 if not url:
     p.kill()
-    raise SystemExit("Neue Oberfläche antwortet nicht")
+    raise SystemExit("The app does not answer")
 boot = get(url, "api/bootstrap")
-print("Neue Oberfläche: %s, Version %s, PixInsight gefunden: %s" % (url, boot["version"], boot["pixinsight_ok"]))
+print("App: %s, version %s, PixInsight found: %s" % (url, boot["version"], boot["pixinsight_ok"]))
 html = urllib.request.urlopen(url, timeout=10).read()
-assert b"/api/bootstrap" in html, "Seite fehlt in der exe"
+assert b"/api/bootstrap" in html, "Page missing in the exe"
 proj = post(url, "api/projects", {"name": "Rauchtest", "folders": [data]})
 pid = proj["id"]
 t0 = time.time()
@@ -50,21 +50,21 @@ while time.time() - t0 < 180:
         break
     time.sleep(1)
 else:
-    raise SystemExit("Projekt wurde nicht eingelesen: %s" % ps.get(pid))
+    raise SystemExit("Project was not imported: %s" % ps.get(pid))
 fr = get(url, "api/projects/%d/frames?type=light" % pid)
 plan = get(url, "api/projects/%d/plan" % pid)
-print("Projekt eingelesen: %d Lights, %d mit Vorschaubild, Plan: %d Läufe (%.1f s)"
+print("Project imported: %d lights, %d with thumbnail, plan: %d runs (%.1f s)"
       % (fr["total"], sum(1 for f in fr["frames"] if f.get("thumb_url")), len((plan or {}).get("runs") or []),
          time.time() - t0))
 assert fr["total"] > 0 and any(f.get("thumb_url") for f in fr["frames"])
 info = post(url, "api/mcp-info")
 m = post(url, "mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
          headers={"Authorization": "Bearer " + info["token"]})
-print("MCP über HTTP: %d Werkzeuge" % len(m["result"]["tools"]))
+print("MCP over HTTP: %d tools" % len(m["result"]["tools"]))
 post(url, "api/quit")
 try:
     p.wait(timeout=30)
 except subprocess.TimeoutExpired:
     p.kill()
-    raise SystemExit("Programm hat sich nach „beenden“ nicht beendet")
-print("Neue Oberfläche der exe OK (Exit %s)" % p.returncode)
+    raise SystemExit("Program did not exit after \"quit\"")
+print("App in the exe OK (exit %s)" % p.returncode)

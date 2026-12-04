@@ -41,5 +41,5 @@ astrostack = ["report/*.html", "report/vendor/*", "pjsr/*.js", "web/static/*.htm
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["stack_options: echte Stack-Einstellungen (RAM-Grenze, Wachhalten, Ergebnis öffnen) statt neutraler",
-           "realpi: mit dem installierten PixInsight (nur mit --realpi, siehe CLAUDE.md)"]
+markers = ["stack_options: real stack settings (RAM limit, keep awake, open result) instead of neutral ones",
+           "realpi: with the installed PixInsight (only with --realpi, see CLAUDE.md)"]

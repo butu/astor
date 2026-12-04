@@ -1,4 +1,4 @@
-name: Windows-exe bauen
+name: Build Windows exe
 
 on:
   push:
@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Abhängigkeiten
+      - name: Dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -e .[dev] pyinstaller pytest-timeout
@@ -28,21 +28,21 @@ jobs:
         run: pytest -v -p no:warnings --timeout=240 --timeout-method=thread
         timeout-minutes: 15
 
-      - name: exe bauen
-        # pytest muss weg: sonst bricht der astropy-Hook von PyInstaller (importorskip in wcsaxes)
+      - name: Build exe
+        # pytest must go: otherwise PyInstaller's astropy hook breaks (importorskip in wcsaxes)
         run: |
           pip uninstall -y pytest pytest-timeout
           pyinstaller packaging/astrostack.spec --noconfirm
 
-      - name: Selbsttest der exe
+      - name: Self-test of the exe
         shell: pwsh
         run: |
-          # Die exe hat kein Konsolenfenster – Ausgabe über Umleitung prüfen
+          # The exe has no console window – check output via redirection
           $p = Start-Process dist\b2stacker.exe -ArgumentList "_selftest" -Wait -PassThru -NoNewWindow -RedirectStandardOutput selftest.txt
           Get-Content selftest.txt
-          if ($p.ExitCode -ne 0) { throw "Selbsttest fehlgeschlagen" }
+          if ($p.ExitCode -ne 0) { throw "Self-test failed" }
 
-      - name: Analyse mit der exe (Testdaten, Kommandozeile)
+      - name: Command line of the exe (test data)
         shell: pwsh
         run: |
           $env:ASTROSTACK_SETTINGS = "$env:RUNNER_TEMP\as\settings.json"
@@ -50,13 +50,13 @@ jobs:
           function Run-Exe($a) {
             $p = Start-Process dist\b2stacker.exe -ArgumentList $a -Wait -PassThru -NoNewWindow -RedirectStandardOutput out.txt
             Get-Content out.txt
-            if ($p.ExitCode -ne 0) { throw "Fehler bei: $a" }
+            if ($p.ExitCode -ne 0) { throw "Failed: $a" }
           }
           Run-Exe @("settings", "--set", "workdir=$env:RUNNER_TEMP\as\work")
           Run-Exe @("--json", "projects")
           Run-Exe @("logs", "--last", "5")
 
-      - name: Neue Oberfläche ohne Fenster (Projekt anlegen, einlesen, MCP)
+      - name: Server without window (create project, import, MCP)
         shell: pwsh
         run: |
           $env:ASTROSTACK_SETTINGS = "$env:RUNNER_TEMP\as\settings.json"
@@ -64,7 +64,7 @@ jobs:
           Get-Process b2stacker -ErrorAction SilentlyContinue | Stop-Process -Force
           Start-Sleep -Seconds 2
 
-      - name: MCP-Server der exe (so wie Claude ihn startet)
+      - name: MCP server of the exe (as Claude starts it)
         shell: pwsh
         run: |
           $env:ASTROSTACK_SETTINGS = "$env:RUNNER_TEMP\as\settings.json"
@@ -72,7 +72,7 @@ jobs:
           Get-Process b2stacker -ErrorAction SilentlyContinue | Stop-Process -Force
           Start-Sleep -Seconds 2
 
-      - name: Programmfenster öffnen (WebView2)
+      - name: Open the program window (WebView2)
         shell: pwsh
         continue-on-error: true
         run: |
@@ -81,31 +81,31 @@ jobs:
           $p = Start-Process dist\b2stacker.exe -PassThru
           $ok = $p.WaitForExit(60000)
           Get-Process b2stacker -ErrorAction SilentlyContinue | Stop-Process -Force
-          Write-Host "beendet: $ok  Exit: $($p.ExitCode)"
+          Write-Host "exited: $ok  Exit: $($p.ExitCode)"
           $ev = Get-Content "$env:RUNNER_TEMP\as\work\logs\events-*.jsonl" | Select-Object -Last 12
           $ev | ForEach-Object { Write-Host $_ }
           Write-Host "--- b2stacker.log ---"
           Get-Content "$env:RUNNER_TEMP\as\work\logs\b2stacker.log" -Tail 40 | ForEach-Object { Write-Host $_ }
-          if (-not ($ev -match "window_loaded")) { throw "Programmfenster wurde nicht geladen" }
-          if (-not $ok) { Stop-Process -Id $p.Id -Force; throw "Programm hat sich nicht beendet" }
-          Write-Host "Programmfenster OK (geöffnet, geladen, geschlossen)"
+          if (-not ($ev -match "window_loaded")) { throw "Program window was not loaded" }
+          if (-not $ok) { Stop-Process -Id $p.Id -Force; throw "Program did not exit" }
+          Write-Host "Program window OK (opened, loaded, closed)"
 
       - uses: actions/upload-artifact@v4
         with:
           name: AstroStack-exe
           path: dist/b2stacker.exe
 
-      - name: Version lesen
+      - name: Read version
         id: ver
         shell: pwsh
         run: |
           $v = python -c "import astrostack; print(astrostack.__version__)"
           "version=$v" >> $env:GITHUB_OUTPUT
 
-      - name: Release-Text aus CHANGELOG.md
+      - name: Release text from CHANGELOG.md
         run: python packaging/release_notes.py ${{ steps.ver.outputs.version }} release-notes.md ${{ github.sha }}
 
-      - name: Release veröffentlichen (main → v<Version>)
+      - name: Publish release (main → v<version>)
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:

@@ -40,4 +40,4 @@ for f in ("RGB", "HaO3"):
 for i in range(3):
     write(f"{root}/Bias/b_{i:04d}.fits", dict(NINA, EXPOSURE=0.0001, EXPTIME=0.0001, FILTER="RGB"),
           np.full((256, 384), 500, np.uint16))
-print("Testdaten in", root)
+print("Test data in", root)

@@ -13,12 +13,8 @@ Method (like CosmeticCorrection "Auto detect", but Bayer-aware):
 """
 from __future__ import annotations
 
-import hashlib
-import os
-from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
-from astropy.io import fits
 from scipy import ndimage as ndi
 
 K_SIGMA = 6.0          # threshold above the noise
@@ -55,68 +51,3 @@ def detect(data: np.ndarray, is_cfa: bool = True) -> tuple[np.ndarray, np.ndarra
     return hot | cold, med
 
 
-def clean_file(src: str, dst: str, is_cfa: bool | None = None) -> dict:
-    """Write a cleaned FITS file to dst. Returns statistics."""
-    with fits.open(src, memmap=False) as hd:
-        h = hd[0].header.copy()
-        data = hd[0].data
-    if data is None or data.ndim != 2:
-        raise ValueError("not a 2D raw image: " + src)
-    if is_cfa is None:
-        is_cfa = bool(h.get("BAYERPAT") or h.get("COLORTYP") or h.get("CFA-PAT"))
-    mask, rep = detect(data, is_cfa)
-    out = data.copy()
-    if np.issubdtype(out.dtype, np.integer):
-        info = np.iinfo(out.dtype)
-        out[mask] = np.clip(np.rint(rep[mask]), info.min, info.max).astype(out.dtype)
-    else:
-        out[mask] = rep[mask]
-    n = int(mask.sum())
-    h.add_history("b2stacker: %d hot/cold pixels replaced (no darks available)" % n)
-    os.makedirs(os.path.dirname(dst), exist_ok=True)
-    tmp = dst + ".tmp"
-    for k in ("BZERO", "BSCALE", "BITPIX"):           # astropy sets this according to the data type (uint16 → int16+32768)
-        h.remove(k, ignore_missing=True, remove_all=True)
-    hdu = fits.PrimaryHDU(out, header=h)
-    hdu.writeto(tmp, overwrite=True, output_verify="silentfix")
-    os.replace(tmp, dst)
-    return {"src": src, "dst": dst, "pixels": n}
-
-
-def cleaned_path(cache: str, src: str) -> str:
-    """Unique target path: a subfolder per source folder, the file name stays (important for matching)."""
-    d = hashlib.sha1(os.path.dirname(os.path.abspath(src)).lower().encode("utf-8")).hexdigest()[:10]
-    base = os.path.splitext(os.path.basename(src))[0]
-    return os.path.join(cache, d, base + ".fits")
-
-
-def clean_lights(paths: list[str], cache: str, is_cfa: bool | None = None, workers: int = 4,
-                 log=lambda *a: None, progress=None, cancel=None) -> tuple[dict, list[dict]]:
-    """Clean all lights (already cleaned, up-to-date files are reused).
-
-    → ({original: cleaned}, statistics per file)."""
-    mapping: dict[str, str] = {}
-    todo = []
-    for p in paths:
-        q = cleaned_path(cache, p)
-        mapping[p] = q
-        if not (os.path.exists(q) and os.path.getmtime(q) >= os.path.getmtime(p)):
-            todo.append((p, q))
-    stats: list[dict] = []
-    done = len(paths) - len(todo)
-    if progress:
-        progress(done, len(paths))
-
-    def one(pq):
-        if cancel is not None and cancel.is_set():
-            return None
-        return clean_file(pq[0], pq[1], is_cfa)
-
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
-        for r in ex.map(one, todo):
-            done += 1
-            if r:
-                stats.append(r)
-            if progress:
-                progress(done, len(paths))
-    return mapping, stats

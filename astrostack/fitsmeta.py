@@ -86,9 +86,6 @@ class FrameMeta:
             return 206.265 * self.pixel_size * self.binning / self.focal_length
         return None
 
-    def settings_key(self) -> tuple:
-        """Camera settings that must match between lights/flats/bias/darks."""
-        return (camera_norm(self.camera), self.gain, self.offset, (self.readout or "").lower(), self.binning, self.width, self.height)
 
     def to_dict(self) -> dict:
         d = asdict(self)

@@ -98,9 +98,9 @@ PixInsight.exe -n --automation-mode -r="<b2launch.js>,job=<job.json>" --force-ex
   same raw calibration frames (key = checksums + relevant settings).
 - `wbpplog.py` reads the WBPP log: registration per frame (hot pixel lock, wrong scale), causes of failures in plain
   language.
-- `engines/pixinsight.py` holds the shared PixInsight helpers (crash codes, command line, cosmetic check, keep awake);
-  `staging.py` is the only place that links or copies files for PixInsight (symlink → hardlink → cached copy; never
-  modifies originals, `remove_link_tree()` only unlinks).
+- `engines/pixinsight.py` holds the small shared helpers for starting PixInsight (command line, network paths);
+  `piscript.py` runs custom PJSR scripts for diagnosis. Original files are never linked, copied or modified – WBPP
+  gets their real paths from the JSON job.
 
 ## Server and UI (`web/`)
 
@@ -147,10 +147,11 @@ PixInsight.exe -n --automation-mode -r="<b2launch.js>,job=<job.json>" --force-ex
 
 ## Tests
 
-- `pytest` creates its own FITS data. `tests/fake_pixinsight.py` is a fake PixInsight/WBPP that runs as a **separate
-  process** with the real command line and mimics WBPP's quirks (comma splitting, command line limit, frame type only
-  from the header, parameter types, aborted integration with fewer than 3 raw calibration frames, long paths).
-- `tests/test_stack_scenarios.py` covers cases from real bug reports; on Windows also over a real UNC share.
+- `pytest` creates its own FITS data. `FAKE` in `tests/test_handover.py` is a fake PixInsight that runs as a
+  **separate process** with the real command line, reads the JSON job like `b2launch.js` (`#engine v8` check, sessions,
+  drizzle, masters) and checks WBPP parameter types against `tests/wbpp_engine_types.json`.
+- `tests/test_handover.py` covers the handover to WBPP including cases from real bug reports; `tests/test_hardening.py`
+  covers odd data and input.
 - Browser tests use Playwright; JavaScript syntax checks need Node.js.
 - `.github/workflows/tests-windows.yml` runs the suite on Windows for every branch.
 - Only the **self-test** in the app checks the real WBPP; its report is in `<workdir>/selbsttest/`. Tests marked

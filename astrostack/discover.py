@@ -4,13 +4,10 @@ from __future__ import annotations
 import os
 import re
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
-from . import filters as flt
 from . import fitsmeta as fm
-from .catalog import canonical, open_catalog
-from .i18n import tr
+from .catalog import canonical
 
 DEFAULT_SKIP_DIRS = ("work", "final", "_claude", "$recycle.bin", ".git", "__pycache__")
 # NINA snapshot folder: ignore test lights, but use calibration frames (e.g. bias)
@@ -38,20 +35,6 @@ _CATALOGS = [
     (r"(?:cr|collinder)", "cr"), (r"(?:mel|melotte)", "mel"), (r"ugc", "ugc"), (r"pgc", "pgc"), (r"arp", "arp"),
     (r"(?:hcg|hickson)", "hcg"), (r"lynds", "ldn"), (r"dwb", "dwb"), (r"(?:vdb-?ha|vdbh)", "vdbha"),
 ]
-
-
-def target_key(name: str | None) -> str:
-    """Normalise target names: case, spaces, hyphens, leading zeros, catalogue spellings.
-    Additions like “Panel 2” are kept (mosaic fields are projects of their own)."""
-    n = (name or "").strip().lower()
-    n = re.sub(r"[_\-.,;:]+", " ", n)
-    n = re.sub(r"\s+", " ", n).strip()
-    for pat, pre in _CATALOGS:
-        m = re.match(r"^%s\s*0*(\d+)([a-z]?)\b(.*)$" % pat, n)
-        if m:
-            rest = re.sub(r"\s+", " ", m.group(3)).strip()
-            return pre + m.group(1) + m.group(2) + ((" " + rest) if rest else "")
-    return n.replace(" ", "")
 
 
 def normalize_roots(roots) -> list[str]:
@@ -161,134 +144,6 @@ class Inventory:
                     unknown=[u.path for u in self.unknown], errors=self.errors)
 
 
-def scan(roots: list[str], opt: ScanOptions | None = None, progress=None) -> Inventory:
-    opt = opt or ScanOptions()
-    roots = normalize_roots(roots)
-    files = find_files(roots, opt)
-    metas, errors = [], []
-    cat = open_catalog(opt.catalog_dir) if opt.catalog_dir else None
-
-    def work(item):
-        path, excl = item
-        try:
-            # Raw header may come from cache; type/filter/folder are translated fresh (context-dependent).
-            raw = cat.header(path) if cat else fm.read_header(path)
-            m = fm.finalize(fm.from_header(raw, path), opt.custom_filters)
-            m.excluded = excl
-            return m, None
-        except Exception as e:  # do not let defective files abort
-            return None, (path, fm.friendly_error(e))
-
-    with ThreadPoolExecutor(max_workers=opt.workers) as ex:
-        for i, (m, err) in enumerate(ex.map(work, files)):
-            if m:
-                metas.append(m)
-            else:
-                errors.append(err)
-            if progress:
-                progress(i + 1, len(files))
-    if cat:
-        cat.flush()
-
-    lights: dict[tuple, LightGroup] = {}
-    calib: dict[tuple, CalibSet] = {}
-    flat_pool: dict[tuple, list] = {}
-    unknown = []
-    for m in metas:
-        snap = any(p.lower() in SNAPSHOT_DIRS for p in os.path.dirname(m.path).split(os.sep))
-        if m.type == fm.LIGHT and not m.is_master:
-            if snap:                       # never stack test captures from the snapshot folder
-                continue
-            target = m.object or _guess_target(m.path, roots, opt.custom_filters)
-            tk = target_key(target)
-            target = opt.target_map.get(tk, target)            # confirmed assignment (e.g. merged)
-            key = (target_key(target), m.filter, m.settings_key())
-            g = lights.get(key)
-            if g is None:
-                g = lights[key] = LightGroup(target, m.filter, m.filter_kind, m.is_osc, m.settings_key())
-            g.frames.append(m)
-            g.names[m.object or target] = g.names.get(m.object or target, 0) + 1
-        elif m.type == fm.FLAT and m.is_master:            # finished master: a set of its own per file
-            c = CalibSet(fm.FLAT, m.filter, m.settings_key(), os.path.dirname(m.path),
-                         round(m.exposure, 3) if m.exposure is not None else None, [m], session="Master")
-            calib[("master", m.path)] = c
-        elif m.type == fm.FLAT:
-            flat_pool.setdefault((m.filter, m.settings_key(), os.path.dirname(m.path)), []).append(m)
-        elif m.type in (fm.BIAS, fm.DARK, fm.DARKFLAT):
-            exp = round(m.exposure, 3) if m.exposure is not None else None
-            folder = os.path.dirname(m.path)
-            key = (m.type, None, m.settings_key(), folder, exp if m.type in (fm.DARK, fm.DARKFLAT) else None,
-                   m.path if m.is_master else None)
-            c = calib.get(key)
-            if c is None:
-                c = calib[key] = CalibSet(m.type, None, m.settings_key(), folder, exp)
-            c.frames.append(m)
-        else:
-            unknown.append(m)
-    for (flt, settings, folder), frames in flat_pool.items():
-        for sess in flat_sessions(frames):
-            exp = _median_exp(sess)
-            c = CalibSet(fm.FLAT, flt, settings, folder, exp, list(sess),
-                         session=(sess[0].date_loc or sess[0].date_obs or "")[:19])
-            calib[(fm.FLAT, flt, settings, folder, c.session, exp)] = c
-    # same targets with different spellings: one display name (most frequent spelling)
-    by_key: dict[str, dict] = {}
-    for g in lights.values():
-        d = by_key.setdefault(target_key(g.target), {})
-        for n, c in g.names.items():
-            d[n] = d.get(n, 0) + c
-    for g in lights.values():
-        if g.target in opt.target_map.values():
-            continue
-        names = by_key.get(target_key(g.target)) or {}
-        if names:
-            g.target = max(names.items(), key=lambda kv: (kv[1], -len(kv[0])))[0]
-    for g in lights.values():
-        g.frames.sort(key=lambda f: f.date_obs or "")
-    for c in calib.values():
-        c.frames.sort(key=lambda f: f.date_obs or "")
-    return Inventory(roots=list(roots), lights=sorted(lights.values(), key=lambda g: (g.target.lower(), g.filter or "")),
-                     calib=sorted(calib.values(), key=lambda c: (c.type, c.filter or "", c.folder)),
-                     unknown=unknown, errors=errors)
-
-
-def flat_sessions(frames: list) -> list[list]:
-    """Split the flats of a folder into sessions: by time gaps or exposure jumps.
-
-    Sky flats (NINA sky flat wizard) have a different exposure per frame because the twilight gets brighter/darker –
-    they still belong together. Panel series with 0.006 s and 0.062 s do not.
-    """
-    fr = sorted(frames, key=lambda f: f.date_obs or f.date_loc or "")
-    out, cur = [], []
-    import datetime as _dt
-
-    def t(f):
-        s = (f.date_obs or f.date_loc or "")[:19]
-        try:
-            return _dt.datetime.fromisoformat(s)
-        except ValueError:
-            return None
-    for f in fr:
-        if cur:
-            p = cur[-1]
-            tp, tf = t(p), t(f)
-            gap = (tf - tp).total_seconds() / 60 if (tp and tf) else 0
-            e1, e2 = p.exposure or 0, f.exposure or 0
-            jump = (max(e1, e2) / min(e1, e2)) if (e1 > 0 and e2 > 0) else 1
-            if gap > FLAT_SESSION_GAP_MIN or jump > FLAT_SESSION_EXP_JUMP:
-                out.append(cur)
-                cur = []
-        cur.append(f)
-    if cur:
-        out.append(cur)
-    return out
-
-
-def _median_exp(frames):
-    v = sorted(f.exposure for f in frames if f.exposure is not None)
-    return round(v[len(v) // 2], 3) if v else None
-
-
 # folders that are never an object name: dates in all common spellings …
 _DATE_DIR = re.compile(r"(\d{4}-\d{2}-\d{2}.*|\d{1,2}\.\d{1,2}\.(\d{2}|\d{4})?.*|\d{1,2}\.?-\d{1,2}\.\d{1,2}\.\d{2,4}.*|"
                        r"\d{8}(?:[-_].*)?|\d{4}[._]\d{2}[._]\d{2}.*)")
@@ -298,37 +153,3 @@ _GENERIC_DIR = {"lights", "light", "raw", "subs", "frames", "fits", "data", "dat
 _NAME_OBJECT = re.compile(r"^light[_ -]+([^_]+?)[_ ]", re.I)         # ASIAIR/NINA: Light_IC434_180.0s_…
 
 
-def _object_from_name(path: str) -> str | None:
-    m = _NAME_OBJECT.match(os.path.basename(path))
-    if not m:
-        return None
-    name = m.group(1).strip()
-    if not name or re.fullmatch(r"[\d.,]+s?|bin\d+|gain\d+", name, re.I) or flt.classify(name) not in (flt.UNKNOWN,):
-        return None
-    return name
-
-
-def _folder_is_not_object(p: str, custom_filters: dict | None = None) -> bool:
-    low = p.lower().strip()
-    if p in (".", "") or _DATE_DIR.fullmatch(p.strip()) or low in _GENERIC_DIR:
-        return True
-    if fm.type_from_string(p)[0] != fm.UNKNOWN:
-        return True
-    return flt.classify(p, custom_filters) != flt.UNKNOWN          # RGB, Dual, IR, L-Pro, Ha, … (also custom filters)
-
-
-def _guess_target(path: str, roots: list[str], custom_filters: dict | None = None) -> str:
-    """Without an OBJECT header: first the object name in the file name (Light_IC434_…), then the first folder below
-    the root that is not a date, image type, filter or collective term, otherwise the name of the root itself."""
-    n = _object_from_name(path)
-    if n:
-        return n
-    for r in roots:
-        if path.startswith(os.path.abspath(r)):
-            rel = os.path.relpath(os.path.dirname(path), r).split(os.sep)
-            for p in rel:
-                if _folder_is_not_object(p, custom_filters):
-                    continue
-                return p
-            return os.path.basename(os.path.abspath(r))
-    return tr("unnamed")

@@ -1,4 +1,4 @@
-# PyInstaller-Spezifikation für AstroStack.exe (eine Datei, mit Konsole)
+# PyInstaller spec for b2stacker.exe (one file, no console window)
 # Bauen: pyinstaller packaging/astrostack.spec --noconfirm
 import os
 import sys
@@ -18,10 +18,10 @@ datas += collect_data_files("astropy", excludes=["**/tests/**", "**/*.c", "**/*.
 datas += collect_data_files("astropy_iers_data")
 hidden = collect_submodules("astropy.coordinates") + collect_submodules("astropy.io.fits") + ["erfa"]
 hidden += ["astrostack.mcp", "astrostack.appclient", "astrostack.claude_link", "astrostack.web.server",
-           "astrostack.web.window", "astrostack.web.lan", "astrostack.web.desktop", "astrostack.trash", "astrostack.selftest_neu",
+           "astrostack.web.window", "astrostack.web.lan", "astrostack.web.desktop", "astrostack.trash", "astrostack.selftest_neu", "astrostack.i18n",
            "astrostack.wbppschema", "astrostack.stackimport", "astrostack.flow.insights", "astrostack.checklist",
            "astrostack.fmt"]
-hidden += collect_submodules("segno")         # QR-Code fürs Handy (nur in Funktionen importiert)
+hidden += collect_submodules("segno")         # QR code for the phone (only imported inside functions)
 if sys.platform == "win32":
     hidden += ["tkinter", "tkinter.filedialog", "clr"]
     hidden += collect_submodules("webview")
@@ -39,7 +39,7 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz, a.scripts, a.binaries, a.datas, [],
     name="b2stacker",
-    console=False,                 # eigenes Programmfenster, kein schwarzes Konsolenfenster
+    console=False,                 # own program window, no black console window
     icon=os.path.join(SPECPATH, "astrostack.ico"),
     upx=False,
 )

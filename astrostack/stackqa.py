@@ -8,11 +8,8 @@ accuracy (cubic spline interpolation). For dual-band (Ha/OIII) Ha then lies exac
 from __future__ import annotations
 
 import math
-import os
-import re
 
 import numpy as np
-from scipy import ndimage as ndi
 
 from . import xisf
 from .analyze import _stars
@@ -32,18 +29,6 @@ def load_master(path: str) -> np.ndarray:
     return a
 
 
-def keywords_of(path: str) -> dict:
-    try:
-        xml, _ = xisf._xml(path)
-    except Exception:  # noqa: BLE001
-        return {}
-    out = {}
-    for name, value in re.findall(r'<FITSKeyword name="([^"]+)" value="([^"]*)"', xml):
-        if name not in out and name not in ("HISTORY", "COMMENT", "NAXIS", "NAXIS1", "NAXIS2", "NAXIS3", "BITPIX"):
-            out[name] = value.strip().strip("'").strip()
-    return out
-
-
 # ------------------------------------------------------------------ stars / offset
 
 def _lum(img: np.ndarray) -> np.ndarray:
@@ -60,64 +45,10 @@ def _bg_noise(L: np.ndarray) -> tuple[float, float]:
     return bg, max(noise, 1e-9)
 
 
-def _centroids(ch: np.ndarray, pts: np.ndarray, r: int = 7) -> np.ndarray:
-    yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
-    out = np.full((len(pts), 2), np.nan)
-    H, W = ch.shape
-    for i, (y, x) in enumerate(pts):
-        y, x = int(y), int(x)
-        if y < r or x < r or y >= H - r or x >= W - r:
-            continue
-        w = ch[y - r:y + r + 1, x - r:x + r + 1]
-        b = np.concatenate([w[0], w[-1], w[1:-1, 0], w[1:-1, -1]])
-        c = w - np.median(b)
-        thr = 0.15 * c.max()
-        c = np.where(c > thr, c - thr, 0)
-        s = c.sum()
-        if s > 0:
-            out[i] = ((c * yy).sum() / s + y, (c * xx).sum() / s + x)
-    return out
-
-
 def star_points(L: np.ndarray, maxn: int = 600) -> tuple[int, np.ndarray]:
     bg, noise = _bg_noise(L)
     n, S = _stars(L * FULL, bg * FULL, noise * FULL, maxn=maxn)
     return n, S
-
-
-def channel_shifts(img: np.ndarray, ref: int = 1, pts: np.ndarray | None = None) -> dict:
-    """Mean offset (dy, dx) of each channel relative to channel ``ref`` (green) in pixels."""
-    if img.shape[0] < 3:
-        return {}
-    if pts is None:
-        _, S = star_points(img[ref])
-        pts = S[:, :2] if len(S) else np.zeros((0, 2))
-    if len(pts) < MIN_STARS:
-        return {"stars": int(len(pts))}
-    c_ref = _centroids(img[ref], pts)
-    res = {"stars": int(len(pts))}
-    for k, name in ((0, "R"), (2, "B")):
-        c = _centroids(img[k], pts)
-        d = c - c_ref
-        ok = np.isfinite(d).all(axis=1) & (np.abs(d) < 3).all(axis=1)
-        if ok.sum() < MIN_STARS:
-            continue
-        dy, dx = np.median(d[ok, 0]), np.median(d[ok, 1])
-        res[name] = (round(float(dy), 3), round(float(dx), 3))
-    return res
-
-
-def align_channels(img: np.ndarray, shifts: dict, log=print) -> tuple[np.ndarray, bool]:
-    """Shift R and B back by the measured offset if it is visible."""
-    todo = {k: v for k, v in shifts.items() if k in ("R", "B") and math.hypot(*v) >= FRINGE_MIN_PX}
-    if not todo:
-        return img, False
-    out = img.copy()
-    for name, (dy, dx) in todo.items():
-        k = {"R": 0, "B": 2}[name]
-        out[k] = ndi.shift(img[k], (-dy, -dx), order=3, mode="nearest", prefilter=True)
-        log("  Colour fringe corrected: %s shifted by %.2f px" % ({"R": "red", "B": "blue"}[name], math.hypot(dy, dx)))
-    return out, True
 
 
 # ------------------------------------------------------------------ key figures
@@ -187,89 +118,6 @@ def stretch(a: np.ndarray, target: float = 0.22) -> np.ndarray:
     return np.clip(((b - 1) * x) / ((2 * b - 1) * x - b), 0, 1)
 
 
-def preview_jpeg(img: np.ndarray, out_path: str, width: int = 1600) -> str:
-    from PIL import Image
-    C, H, W = img.shape
-    step = max(1, W // (width * 2))
-    small = img[:, ::step, ::step]
-    if C == 3:   # roughly match the channels (only for the preview)
-        med = np.median(small.reshape(3, -1), axis=1)
-        small = small - med[:, None, None] + med.mean()
-    st = stretch(small)
-    arr = (np.moveaxis(st, 0, -1) * 255).astype(np.uint8) if C == 3 else (st[0] * 255).astype(np.uint8)
-    im = Image.fromarray(arr)
-    im.thumbnail((width, width), Image.LANCZOS)
-    os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    im.save(out_path, "JPEG", quality=85)
-    return out_path
-
-
 # ------------------------------------------------------------------ whole flow per run
 
-def final_name(target: str, label: str, date: str, hours: float | None) -> str:
-    safe = lambda s: "".join(ch for ch in s if ch.isalnum() or ch in "-_") or "x"   # noqa: E731
-    h = ("_%.1fh" % hours) if hours else ""
-    return "%s_%s_%s%s.xisf" % (safe(target), safe(label), date, h)
 
-
-def unique(path: str) -> str:
-    if not os.path.exists(path):
-        return path
-    base, ext = os.path.splitext(path)
-    i = 2
-    while os.path.exists("%s_%d%s" % (base, i, ext)):
-        i += 1
-    return "%s_%d%s" % (base, i, ext)
-
-
-def process_master(master: str, run: dict, target: str, finaldir: str, previewdir: str, date: str,
-                   pixscale: float | None = None, fix_fringes: bool = True, log=print) -> list[dict]:
-    """Master → final results (colour fringes corrected, split if needed) with key figures and preview."""
-    os.makedirs(finaldir, exist_ok=True)
-    img = load_master(master)
-    kw = keywords_of(master)
-    hours = run.get("hours")
-    outputs = []
-    shifts_before = {}
-    if img.shape[0] == 3:
-        log("  Measuring colour channels …")
-        _, S = star_points(img[1])
-        pts = S[:, :2] if len(S) else np.zeros((0, 2))
-        shifts_before = channel_shifts(img, 1, pts)
-        log("  Offset relative to green: " + ", ".join(
-            "%s %.2f px" % (k, math.hypot(*v)) for k, v in shifts_before.items() if k in ("R", "B")) if any(
-            k in shifts_before for k in ("R", "B")) else "  Offset: too few stars to measure")
-        if fix_fringes:
-            img, changed = align_channels(img, shifts_before, log)
-            shifts_after = channel_shifts(img, 1, pts) if changed else shifts_before
-        else:
-            changed, shifts_after = False, shifts_before
-    else:
-        changed, shifts_after = False, {}
-    extra = {"ASTROSTK": "AstroStack %s" % run.get("name", ""), "FRINGEFX": "T" if changed else "F"}
-    if run.get("mode") == "extract" and img.shape[0] == 3:
-        for ch in run["outputs"]:
-            code = run["channel_map"][ch]
-            idx = ["RGB".index(c) for c in code]
-            mono = img[idx].mean(axis=0, keepdims=True)
-            path = unique(os.path.join(finaldir, final_name(target, ch, date, hours)))
-            xisf.write_image(path, mono, dict(kw, FILTER=ch, **extra), color=False)
-            k = kpis(mono, pixscale)
-            k["fringe_px"] = round(max([math.hypot(*shifts_after[c]) for c in ("R", "B") if c in shifts_after], default=0), 2) \
-                if shifts_after else None
-            k["fringe_before_px"] = round(max([math.hypot(*shifts_before[c]) for c in ("R", "B") if c in shifts_before], default=0), 2) \
-                if shifts_before else None
-            pv = preview_jpeg(mono, os.path.join(previewdir, os.path.splitext(os.path.basename(path))[0] + ".jpg"))
-            outputs.append(dict(name=ch, file=path, preview=pv, kpi=k))
-            log("  %s: %s" % (ch, os.path.basename(path)))
-    else:
-        label = run.get("label") or run.get("name") or "Master"
-        path = unique(os.path.join(finaldir, final_name(target, label, date, hours)))
-        xisf.write_image(path, img, dict(kw, **extra), color=img.shape[0] == 3)
-        k = kpis(img, pixscale, shifts_after)
-        if shifts_before:
-            k["fringe_before_px"] = round(max([math.hypot(*shifts_before[c]) for c in ("R", "B") if c in shifts_before], default=0), 2)
-        pv = preview_jpeg(img, os.path.join(previewdir, os.path.splitext(os.path.basename(path))[0] + ".jpg"))
-        outputs.append(dict(name=label, file=path, preview=pv, kpi=k))
-        log("  %s: %s" % (label, os.path.basename(path)))
-    return outputs
