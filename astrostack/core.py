@@ -89,8 +89,42 @@ class Core:
                             first_light=min((r["first"] for r in rows if r["first"]), default=None),
                             last_light=max((r["last"] for r in rows if r["last"]), default=None),
                             new_since_stack=new_lights if last_stack else None,
+                            clear=self._clear_state(pid),
                             busy=bool(self.tasks.active(pid))))
         return out
+
+    def _clear_state(self, pid: int) -> dict | None:
+        """Zusammengefasster Status „geklärt“ für die Kachel – dieselbe Regel wie in der Übersicht je Nacht:
+        rot = Flats fehlen, gelb = Flats oder Frames prüfen, grün = alles geklärt. ``None`` = noch kein Plan."""
+        plan = fplan.load_plan(self.db, pid)
+        runs = (plan or {}).get("runs") or []
+        if not runs:
+            return None
+        warn_frames: dict = {}
+        for r in self.db.query(
+                "SELECT COALESCE(f.filter, '') AS flt, COALESCE(f.night, '') AS night, COUNT(*) AS n "
+                "FROM files f JOIN project_files pf ON pf.file_id = f.id "
+                "JOIN file_status st ON st.file_id = f.id AND st.project_id = pf.project_id "
+                "WHERE pf.project_id = ? AND f.type = 'light' AND f.missing_since IS NULL AND st.status = 'use' "
+                "AND COALESCE(st.origin, '') != 'manual' AND COALESCE(st.reason, '') != '' GROUP BY 1, 2", (pid,)):
+            warn_frames[(r["flt"], r["night"])] = r["n"]
+        err = todo = 0
+        active = 0
+        for run in runs:
+            run_err = run_todo = 0
+            for f in run.get("flats") or []:
+                has = bool(f.get("file_ids") or f.get("master_path"))
+                if not has and not f.get("manual"):
+                    run_err += 1
+                elif (has and not f.get("manual") and not f.get("ok") and f.get("verdict") in ("critical", "warning")) \
+                        or warn_frames.get((run.get("filter") or "", f.get("night") or "")):
+                    run_todo += 1
+            if run.get("enabled") or run_err:
+                active += 1
+                err += run_err
+                todo += run_todo
+        level = "err" if err else "warn" if todo else "ok" if active else None
+        return None if level is None else dict(level=level, problems=err, todo=todo)
 
     def _cover_url(self, pid: int) -> str | None:
         """Bild für die Kachel: das gewählte Projektbild, sonst die Vorschau des neuesten Stacks."""

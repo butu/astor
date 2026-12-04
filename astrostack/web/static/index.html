@@ -204,6 +204,7 @@ h3{margin:0;font-size:16px;font-weight:700}
 .tile .badges .pill.err{color:var(--err)}
 .tile .badges .pill.busy{color:var(--info-2);margin-left:auto}
 .tile .tx{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.tile .tnr{display:flex;align-items:center;gap:8px;min-width:0}.tile .tnr .tn{flex:1;min-width:0}.tile .tcl{display:flex;flex:none}
 .tile .tn{font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .obj{font-size:12.5px;opacity:.5;font-weight:500;margin-left:6px}
 .hrs{display:flex;align-items:baseline;gap:6px}
@@ -398,7 +399,7 @@ body.remote .hideremote,body.remote #setBtn,body.remote #updBtn,body.remote [dat
 .acch .am{font-size:13px;opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 body.dropping #view{outline:2px dashed var(--accent);outline-offset:-6px}
-.acchw{display:flex;align-items:center;gap:8px}
+.acchw{display:flex;align-items:center;gap:8px;cursor:pointer}.ovh:has(.ovt[data-ovs]),.fgh{cursor:pointer}
 .chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.chips:empty{display:none}
 .chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:28px;padding:0 10px;border:0;border-radius:999px;background:var(--fill);color:#fff;font-size:13px;cursor:pointer}
 .chip:hover{background:var(--fill-2)}.chip bdi{max-width:280px}
@@ -1442,6 +1443,14 @@ function fbars(p){
     <span class="fb"><i style="width:${Math.max(3,100*f.hours/max)}%;background:${fbg(f.filter,90)}"></i></span><span class="fh">${hrs(f.hours)} h</span></div>`).join('')}
     ${fs.length>4?`<div class="small muted">+ ${fs.length-4} weitere Filter</div>`:''}</div>`;
 }
+// Zusammengefasster Status „geklärt“ aller Nächte (wie in der Übersicht): grün = alles geklärt
+function clearIcon(c){
+  if(!c)return '';
+  const t=c.level==='err'?(c.problems===1?'1 Problem: Flats fehlen':c.problems+' Probleme: Flats fehlen')+(c.todo?' · '+plural(c.todo,'Nacht','Nächte')+' prüfen':'')
+    :c.level==='warn'?plural(c.todo,'Nacht','Nächte')+' noch nicht geprüft':'Alles geklärt';
+  const I={ok:['okc','check'],warn:['warnc','warn'],err:['errc','error']}[c.level]||['muted','minus'];
+  return `<span class="tcl ${I[0]}" title="${esc(t)}" aria-label="${esc(t)}">${ic(I[1],'s18')}</span>`;
+}
 function tile(p){
   const ts=projTasks(p.id),t=ts.find(x=>x.state==='running')||ts[0];
   const cov=coverUrl(p);
@@ -1452,7 +1461,7 @@ function tile(p){
         <span class="pill busy" ${t?'':'hidden'}>${ic('spinner','tiny spin')} arbeitet</span></div>
       ${cov?'':`<span class="ini">${esc((p.object||'').toUpperCase())}</span>`}</div>
     <div class="tx">
-      <div class="tn">${esc(p.name)}</div>
+      <div class="tnr"><div class="tn">${esc(p.name)}</div>${clearIcon(p.clear)}</div>
       <div class="hrs"><b>${hrs(p.hours)}</b><span class="u">h</span><span class="l">${p.lights?plural(p.lights,'Light','Lights'):'noch keine Lights'}</span></div>
       ${fbars(p)}
       ${p.new_since_stack?`<div class="tnew">+${int(p.new_since_stack)} Frames seit dem letzten Stack</div>`:''}
@@ -1682,6 +1691,7 @@ const QN={A:['Gut','ok','check','#26a269'],B:['Mittel','neutral','dot','rgba(255
 const fmtH=h=>{h=h||0;return h<1?Math.round(h*60)+' min':String(Math.round(h*10)/10).replace('.',',')+' h';};
 // ---- Info-Knöpfe „Was heißt das?“
 const INFO={
+  exp:['Belichtung','Belichtungszeit der verwendeten Lights dieser Nacht. Mit der Maus darüber steht die effektive Belichtung: gewichtet nach Rauschen, eine Stunde bei Vollmond zählt weniger als eine Stunde in dunkler Nacht.','Mehr ist besser','up-arrow'],
   eff:['Effektive Belichtung','Belichtungszeit der verwendeten Lights, gewichtet nach Rauschen. Eine Stunde bei Vollmond zählt weniger als eine Stunde in dunkler Nacht.','Mehr ist besser','up-arrow'],
   q:['Qualität der Nacht','Signal je Stunde im Vergleich zur besten Nacht desselben Filters: Gut, Mittel oder Schwach.'],
   moon:['Mond','Beleuchteter Anteil des Mondes in dieser Nacht. Heller Mond hellt den Himmelshintergrund auf.','Weniger ist besser','down-arrow'],
@@ -1739,13 +1749,13 @@ function runView(r){
   let err=0,todo=0;
   for(const x of rows){
     x.n=ins?ins.find(n=>(n.night||'')===x.night&&(n.filter||'')===(r.filter||'')):null;
-    x.fr=nightFrames(r,x.night);x.s=nightState(x.f,x.fr);x.h=x.n?x.n.eff_h||0:0;x.key=r.id+'|'+x.night;
+    x.fr=nightFrames(r,x.night);x.s=nightState(x.f,x.fr);x.h=x.n?x.n.used_h||0:0;x.eff=x.n?x.n.eff_h||0:0;x.key=r.id+'|'+x.night;
     if(x.s.lv==='err')err++;else if(x.s.lv==='warn')todo++;
   }
   const V={date:x=>x.night,eff:x=>x.h,q:x=>x.n?x.n.grade:'Z',moon:x=>x.n?x.n.moon_illum:-1,st:x=>({err:0,warn:1,ok:2,muted:3}[x.s.lv])}[OVO.sort];
   const byDate=rows.slice().sort((a,b)=>a.night<b.night?-1:1);
   rows.sort((a,b)=>{const p=V(a),q=V(b);return (p<q?-1:p>q?1:a.night<b.night?-1:1)*(OVO.asc?1:-1);});
-  return {r,rows,byDate,err,todo,max:Math.max(.01,...rows.map(x=>x.h)),eff:ins?rows.reduce((a,x)=>a+x.h,0):null,
+  return {r,rows,byDate,err,todo,max:Math.max(.01,...rows.map(x=>x.h)),eff:ins?rows.reduce((a,x)=>a+x.eff,0):null,
     other:(r.problems||[]).filter(p=>!p.startsWith('Nacht '))};
 }
 // Warum sich ein Lauf gerade nicht stacken lässt ('' = geht)
@@ -1809,10 +1819,10 @@ function runHtml(v){
       <div class="rtt"><div class="rtl"><h2>${esc(r.name)}</h2><span class="rics">${icons.join('')}</span><button type="button" class="editbtn" data-rren="${esc(r.id)}" title="Lauf umbenennen" aria-label="Lauf umbenennen">${ic('edit','s14')}</button></div>
         <span class="rmeta">${off?esc(r.why_off||'wird nicht gestackt')+' · ':''}${plural((r.nights||[]).length,'Nacht','Nächte')} · ${top<100?`beste ${int(r.lights)} von ${int(r.lights_all)} Lights`:plural(r.lights,'Light','Lights')}${r.label?' · erkannt als „'+esc(r.filter||'?')+'“':''}</span></div>
       <span class="grow"></span>
-      <span class="rbars" title="Je Nacht ein Balken: Höhe = effektive Belichtung, Farbe = Qualität">${v.byDate.map(x=>x.n?`<i title="${esc(dm(x.night)+' · '+fmtH(x.h)+' · '+(QN[x.n.grade]||['–'])[0])}" style="height:${Math.max(3,Math.round(x.h/v.max*28))}px;background:${(QN[x.n.grade]||QN.B)[3]}"></i>`:'').join('')}</span>
-      <b class="reff" title="${v.eff==null?'Belichtung':'Effektive Belichtung'} · ${hrs(r.hours)} h aufgenommen und verwendet">${fmtH(v.eff==null?r.hours:v.eff)}</b></div>
+      <span class="rbars" title="Je Nacht ein Balken: Höhe = Belichtung, Farbe = Qualität">${v.byDate.map(x=>x.n?`<i title="${esc(dm(x.night)+' · '+fmtH(x.h)+' (effektiv '+fmtH(x.eff)+') · '+(QN[x.n.grade]||['–'])[0])}" style="height:${Math.max(3,Math.round(x.h/v.max*28))}px;background:${(QN[x.n.grade]||QN.B)[3]}"></i>`:'').join('')}</span>
+      <b class="reff" title="Belichtung der verwendeten Lights${v.eff==null?'':' · effektiv '+fmtH(v.eff)}">${fmtH(r.hours)}</b></div>
     ${open?`${v.other.map(x=>`<div class="rprob">${ic('warn','s14')}<span>${esc(x)}</span></div>`).join('')}
-    <div class="rtab"><div class="rtin"><div class="rrow rhead">${rhead('date','Nacht')}${rhead('eff','Effektive Belichtung','eff')}${rhead('q','Qualität','q')}${rhead('moon','Mond','moon','num')}${rhead('st','Status','st')}<span></span></div>
+    <div class="rtab"><div class="rtin"><div class="rrow rhead">${rhead('date','Nacht')}${rhead('eff','Belichtung','exp')}${rhead('q','Qualität','q')}${rhead('moon','Mond','moon','num')}${rhead('st','Status','st')}<span></span></div>
       ${v.rows.map(x=>nightHtml(v,x)).join('')||'<div class="rprob muted">Keine Nacht mit Lights.</div>'}</div></div>
     ${footHtml(v)}`:''}</section>`;
 }
@@ -1820,7 +1830,7 @@ function nightHtml(v,x){
   const n=x.n,q=n&&n.n_used?QN[n.grade]:null,op=OVO.night.has(x.key),I=LVI[x.s.lv];
   return `<div class="rn${op?' open':''}" data-nk="${esc(x.key)}"><div class="rrow nrow" data-ntog="${esc(x.key)}" role="button" tabindex="0" aria-expanded="${op}">
       <span>${esc(dm(x.night))}</span>
-      <span class="reb">${n?`<i style="width:${Math.max(4,Math.round(x.h/v.max*80))}px;background:${(q||QN.B)[3]}"></i>${fmtH(x.h)}`:ic('spinner','s14 spin')}</span>
+      <span class="reb"${n?` title="Effektiv ${esc(fmtH(x.eff))}"`:''}>${n?`<i style="width:${Math.max(4,Math.round(x.h/v.max*80))}px;background:${(q||QN.B)[3]}"></i>${fmtH(x.h)}`:ic('spinner','s14 spin')}</span>
       <span>${q?`<span class="pill ${q[1]}">${ic(q[2],'tiny')}${q[0]}</span>`:''}</span>
       <span class="num">${n&&n.moon_illum!=null?Math.round(n.moon_illum)+' %':'–'}</span>
       <span class="rsts ${I[0]}">${ic(I[1],'s14')}${esc(x.s.t)}</span>
@@ -1856,7 +1866,7 @@ function nightBody(v,x){
       ${acked&&(f.manual||bad)?`<span class="muted small">${f.manual?(hasFlats(f)?'Von dir gewählt':'Ohne Flats, von dir bestätigt'):'Von dir geprüft'}</span><button type="button" class="lnk" data-unack="${esc(x.key)}">Rückgängig</button>`:''}</div>
       ${conf?`<div class="ncal"><span>Ohne Flats bleiben Staub und Vignettierung im Bild.</span><button type="button" class="btn" data-noflatsok="${esc(x.key)}">Ohne Flats verwenden</button>${miss>1?`<button type="button" class="btn" data-noflatsall="${esc(r.id)}">Für alle ${miss} Nächte</button>`:''}<button type="button" class="lnk" data-noflatsno>Abbrechen</button></div>`:''}`:''}
     <div class="ngrid"><div class="nwhy">${n?`<span>${esc(n.why)}${n.todo&&!/^Nichts zu tun/.test(n.todo)?' '+esc(n.todo):''}</span>
-        <div class="nfs">${fact('Frames',n.n_used+'/'+n.n)}${fact('Belichtung',fmtH(n.used_h))}${n.fwhm_as?fact('FWHM',num(n.fwhm_as,1)+'″','fwhm'):''}${n.alt_min!=null?fact('Höhe',Math.round(n.alt_min)+'–'+Math.round(n.alt_max)+'°','alt'):''}
+        <div class="nfs">${fact('Frames',n.n_used+'/'+n.n)}${fact('Belichtung',`<span title="Effektiv ${esc(fmtH(n.eff_h))}">${fmtH(n.used_h)}</span>`)}${n.fwhm_as?fact('FWHM',num(n.fwhm_as,1)+'″','fwhm'):''}${n.alt_min!=null?fact('Höhe',Math.round(n.alt_min)+'–'+Math.round(n.alt_max)+'°','alt'):''}
         ${f?fact('Flats',hasFlats(f)?(ids.length?`<button type="button" class="lnk" data-nflats="${esc(x.key)}" title="Genau diese Flats zeigen">${f.master?'Master':int(ids.length)}</button>`:'Master'):'keine','flats'):''}${n.temp!=null?fact('Sensor',num(n.temp,1)+' °C'):''}</div>`:`<span class="muted">Wird ausgewertet …</span>`}</div>
       ${sky?`<div class="nsky">${skySvg(sky)}<div class="leg"><span><i class="l1"></i>${esc(S.P.object||S.P.name)}</span><span><i class="l2"></i>Mond</span><span><i class="l3"></i>Dämmerung</span><span><i class="l4 ok"></i>verwendet</span><span><i class="l4 no"></i>nicht verwendet</span></div></div>`:''}</div>
     <div class="nfr"><div class="nfh" data-frtog="${esc(x.key)}" role="button" tabindex="0" aria-expanded="${fo}"><span class="rch${fo?' open':''}">${ic('down','tiny')}</span><b>Frames</b><span class="muted">${used} von ${list.length} verwendet</span>
@@ -2664,6 +2674,14 @@ function accHead(g,k,open,title,meta,extra){
   return `<div class="acchw"><button type="button" class="acch${open?' open':''}" data-acc="${esc(g)}" data-acck="${esc(k)}" aria-expanded="${open}">${chev(open)}<span class="at">${title}</span>${meta?`<span class="am">${meta}</span>`:''}</button>${extra?`<span class="ax">${extra}</span>`:''}</div>`;
 }
 // Klicks auf Akkordeon-Köpfe in ``root``: umschalten, dann ``redraw`` (die Ansicht zeichnet sich neu)
+// Akkordeon-Köpfe sind auf ganzer Breite klickbar (wie die Stacks): ein Klick auf eine freie Stelle im Kopf
+// schaltet über den Kopf-Knopf um; eigene Knöpfe, Links und Felder im Kopf behalten ihre Funktion.
+const ACC_ROW='.ovh,.acchw,.fgh',ACC_BTN='.ovt[data-ovs],.acch,.vgh';
+document.addEventListener('click',e=>{
+  const row=e.target.closest&&e.target.closest(ACC_ROW);if(!row)return;
+  if(e.target.closest('button,a,input,select,textarea,label,[data-stop],[role="button"]'))return;
+  const b=row.querySelector(ACC_BTN);if(b)b.click();
+});
 function wireAcc(root,def,redraw){
   $$('[data-acc]',root).forEach(b=>b.onclick=()=>{accToggle(b.dataset.acc,b.dataset.acck,def);redraw();});
 }

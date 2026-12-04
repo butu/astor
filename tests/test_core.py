@@ -99,3 +99,39 @@ def test_events_are_published(c):
     items, _ = co.tasks.hub.since(0)
     kinds = {k for _, k, _ in items}
     assert {"task", "projects", "project"} <= kinds
+
+
+def test_project_tile_shows_aggregated_clear_state(c, monkeypatch):
+    """Feedback 0.15.1: Die Startseite zeigt je Projekt, ob alle Nächte geklärt sind (grün), etwas zu prüfen ist
+    (gelb) oder Flats fehlen (rot) – dieselbe Regel wie der Status je Nacht in der Übersicht."""
+    co, data = c
+    co.create_project("vdB 131", [data])
+    assert co.tasks.wait_idle(60)
+    pid = co.projects()[0]["id"]
+    assert co.projects()[0]["clear"]["level"] in ("ok", "warn", "err")
+    from astrostack.flow import plan as fplan
+    ok = dict(night="2026-07-01", file_ids=[1], verdict="good", ok=False, manual=None)
+    def state(*flats, enabled=True, flt="RGB"):
+        monkeypatch.setattr(fplan, "load_plan", lambda db, p: dict(runs=[dict(filter=flt, enabled=enabled,
+                                                                                    flats=list(flats))]))
+        return co._clear_state(pid)
+    assert state(ok, flt="gibt es nicht") == dict(level="ok", problems=0, todo=0)
+    assert state(dict(ok, verdict="warning"), flt="x")["level"] == "warn"
+    assert state(dict(ok, verdict="warning", ok=True), flt="x")["level"] == "ok"
+    assert state(dict(ok, file_ids=[]), dict(ok, night="2026-07-02", verdict="critical"), flt="x") == \
+        dict(level="err", problems=1, todo=1)
+    assert state(dict(ok, file_ids=[], manual=True), flt="x")["level"] == "ok"
+    assert state(dict(ok, file_ids=[], master_path="m.xisf"), flt="x")["level"] == "ok"
+    assert state(ok, enabled=False, flt="x") is None                  # kein aktiver Lauf: kein Symbol
+    monkeypatch.setattr(fplan, "load_plan", lambda db, p: None)
+    assert co._clear_state(pid) is None
+    # auffällige, noch verwendete Frames einer Nacht machen sie gelb (manuell entschiedene nicht)
+    fid, flt, night = co.db.one("SELECT f.id, f.filter, f.night FROM files f JOIN file_status st ON st.file_id = f.id "
+                                "WHERE st.project_id = ? AND f.type = 'light' AND st.status = 'use'", (pid,))
+    co.db.execute("UPDATE file_status SET reason = '' WHERE project_id = ? AND status = 'use'", (pid,))
+    assert state(dict(ok, night=night), flt=flt)["level"] == "ok"
+    co.db.execute("UPDATE file_status SET reason = 'unscharf (FWHM)', origin = 'auto' WHERE project_id = ? "
+                  "AND file_id = ?", (pid, fid))
+    assert state(dict(ok, night=night), flt=flt)["level"] == "warn"
+    co.db.execute("UPDATE file_status SET origin = 'manual' WHERE project_id = ? AND file_id = ?", (pid, fid))
+    assert state(dict(ok, night=night), flt=flt)["level"] == "ok"
