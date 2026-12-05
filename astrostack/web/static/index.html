@@ -51,10 +51,10 @@ svg.i.s18{width:18px;height:18px}
 [hidden]{display:none!important}
 
 /* ---------- buttons, fields, switches */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:34px;padding:0 12px;border:0;border-radius:6px;background:var(--fill);color:#fff;
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:34px;padding:0 12px;border:0;border-radius:8px;background:var(--fill);color:#fff;
   font-size:14px;font-weight:500;cursor:pointer;white-space:nowrap}
 .btn:hover{background:var(--fill-2)}
-.btn.primary{background:#fff;color:#0b0b0c;font-weight:700}
+.btn.primary{background:#ededed;color:#0b0b0c;font-weight:600}
 .btn.primary:hover{background:#e6e6e6}
 .btn.ghost{background:transparent}
 .btn.ghost:hover{background:var(--fill)}
@@ -71,7 +71,7 @@ svg.i.s18{width:18px;height:18px}
 .btn.busy{pointer-events:none;opacity:.7}
 .lnk{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:0;color:var(--info);font-weight:700;cursor:pointer;font-size:14px}
 .lnk:hover{text-decoration:underline}
-input[type=text],input[type=number],input[type=search],input[type=password],select,textarea{height:34px;padding:0 10px;border:0;border-radius:6px;background:var(--fill);color:#fff;
+input[type=text],input[type=number],input[type=search],input[type=password],select,textarea{height:34px;padding:0 10px;border:0;border-radius:8px;background:var(--fill);color:#fff;
   font-size:14px;outline:0;color-scheme:dark;min-width:0}
 select{cursor:pointer;padding:0 8px}
 select option{background:#1c1c1c}
@@ -132,7 +132,7 @@ header.hb{flex:none;position:relative;z-index:20;height:48px;display:flex;align-
 .pop .mi:disabled{opacity:.4;cursor:default}
 /* styled select boxes: the native <select> stays the source, a button with a list is shown */
 select[data-ui]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;margin:0}
-.uisel{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;height:34px;padding:0 10px 0 12px;border:0;border-radius:6px;background:var(--fill);color:#fff;
+.uisel{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;height:34px;padding:0 10px 0 12px;border:0;border-radius:8px;background:var(--fill);color:#fff;
   font-size:14px;cursor:pointer;max-width:100%;min-width:0;text-align:left}
 .uisel:hover{background:var(--fill-2)}
 .uisel:focus-visible{box-shadow:0 0 0 2px rgba(53,132,228,.6);outline:0}
@@ -159,7 +159,7 @@ select[data-ui]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:
 /* ---------- Layout */
 main.view{flex:1;min-height:0;overflow:auto;padding:28px 24px 80px;scroll-padding-top:60px}
 .wrap{width:100%;max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:24px}
-h1{margin:0;font-size:32px;font-weight:700;letter-spacing:-.025em;line-height:1.15}
+h1{margin:0;font-size:28px;font-weight:700;letter-spacing:-.025em;line-height:1.15}
 h2{margin:0;font-size:20px;font-weight:700;letter-spacing:-.015em}
 h3{margin:0;font-size:16px;font-weight:700}
 .sub{margin:0;font-size:14px;opacity:.65;text-wrap:pretty}
@@ -191,7 +191,7 @@ h3{margin:0;font-size:16px;font-weight:700}
 /* ---------- start page */
 .homehd{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 20px}
 .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
-.search{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-radius:6px;background:var(--fill);flex:0 1 300px;min-width:180px}
+.search{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:8px;background:var(--fill);flex:0 1 300px;min-width:180px}
 .search svg{opacity:.6}
 .search input{flex:1;min-width:0;height:auto;padding:0;border:0;background:transparent;box-shadow:none!important;font-size:14px}
 .tog{display:inline-flex;align-items:center;gap:10px;font-size:14px;cursor:pointer;user-select:none}
@@ -206,7 +206,19 @@ h3{margin:0;font-size:16px;font-weight:700}
 .tile .badges .pill{background:rgba(15,15,15,.85)}
 .tile .badges .pill.err{color:var(--err)}
 .tile .badges .pill.busy{color:var(--info-2);margin-left:auto}
-.tile .tx{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.tile .tx{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.tile .th{font-size:18px;font-weight:700;white-space:nowrap}
+.tile .ph .tst{position:absolute;left:10px;bottom:10px;background:rgba(11,11,12,.82);font-size:12px;font-weight:600;max-width:calc(100% - 20px)}
+.tile .ph .tst.ok{color:var(--ok)}.tile .ph .tst.warn{color:var(--warn)}.tile .ph .tst.err{color:var(--err)}.tile .ph .tst.neutral{color:rgba(255,255,255,.8)}
+.fbar1{display:flex;gap:2px;height:6px;border-radius:3px;overflow:hidden}.fbar1 i{display:block;min-width:4px;background:#fff}
+.tile .tf{display:inline-flex;align-items:center;gap:5px;margin-right:10px;white-space:nowrap}.tile .tf .fic{width:10px;height:10px;border-radius:3px}
+.tile .tmeta{justify-content:space-between;flex-wrap:nowrap;gap:8px;font-size:12.5px;opacity:.6}.tile .tmeta span{min-width:0}.tile .tmeta span:last-child{flex:none}
+.todo{overflow:hidden}.todoh{margin:0;padding:12px 16px;font-size:13px!important;font-weight:600;opacity:.65;border-bottom:1px solid var(--card-line)}
+.todor{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 16px;border-top:1px solid var(--div)}.todoh+.todor{border-top:0}
+.todor b{min-width:90px;max-width:220px;font-weight:600}.todot{flex:1 1 260px;opacity:.65;min-width:0}
+.todoi{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;flex:none}
+.todoi.warn{background:var(--warn-bg);color:var(--warn)}.todoi.err{background:var(--err-bg);color:var(--err)}.todoi.info{background:var(--info-bg);color:var(--info-2)}
+@media (max-width:640px){.todor{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:2px 10px}.todor b{max-width:none}.todot{grid-column:2/-1;grid-row:2;font-size:13px}.todor .btn{grid-column:3;grid-row:1}}
 .tile .tnr{display:flex;align-items:center;gap:8px;min-width:0}.tile .tnr .tn{flex:1;min-width:0}.tile .tcl{display:flex;flex:none}
 .tile .tn{font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .obj{font-size:12.5px;opacity:.5;font-weight:500;margin-left:6px}
@@ -279,7 +291,7 @@ h3{margin:0;font-size:16px;font-weight:700}
 .vgh{position:absolute;left:0;right:0;top:0;height:32px;min-height:0!important;padding:0 8px!important;border-radius:8px!important;display:flex;align-items:center;gap:12px;padding:0 4px;border:0;border-bottom:1px solid var(--div);font-size:14px;background:none;color:#fff;cursor:pointer;text-align:left;width:100%}
 .mhd.acc{display:flex;align-items:center;gap:6px;border:0;background:none;color:#fff;cursor:pointer;padding:0;text-align:left;font-family:inherit}
 .vgh:hover{background:rgba(255,255,255,.03)}.vgh b{display:inline-flex;align-items:center;gap:6px}
-.vgh.acch .at{font-size:15px}
+.vgh.acch .at{font-size:16px}
 .selbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 6px 6px 14px;border-radius:10px;background:var(--info-bg)}
 .selbar b{font-size:14px;margin-right:6px}
 .vgrid{position:relative;width:100%}
@@ -398,7 +410,7 @@ body.remote .hideremote,body.remote #setBtn,body.remote #updBtn,body.remote [dat
 .rst:hover{text-decoration:underline}
 .ro{font-size:13px;opacity:.7}
 /* accordion: ONE component everywhere – header row with arrow, title, count; solo mode per group */
-.acch{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:12px 16px;border:0;background:none;color:#fff;cursor:pointer;text-align:left;font:inherit;border-radius:12px}
+.acch{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 20px;border:0;background:none;color:#fff;cursor:pointer;text-align:left;font:inherit;border-radius:12px}
 .acch:hover{background:rgba(255,255,255,.03)}
 .acch .at{font-size:16px;font-weight:700;display:inline-flex;align-items:center;gap:8px}
 .acch .am{font-size:13px;opacity:.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
@@ -648,6 +660,8 @@ details>summary{cursor:pointer}
 .tl{display:flex;flex-direction:column}
 .tlhd{font-size:13px;font-weight:700;opacity:.55;text-transform:uppercase;letter-spacing:.06em;padding:18px 0 8px}
 .tlhd:first-child{padding-top:0}
+.tdays{display:flex;flex-direction:column;gap:12px}.tday{border-radius:14px;overflow:hidden}.tdh{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 20px}.tdh h3{flex:1;font-size:16px}.tdh .muted{font-size:13px}
+.tday .tl{padding:0 20px 6px}.tday .tli:first-child{border-top:1px solid var(--div)}
 .tli{display:grid;grid-template-columns:130px 36px minmax(0,1fr);gap:4px 12px;align-items:start;padding:10px 0;border-top:1px solid var(--div)}
 .tlhd+.tli{border-top:0}
 .tli .tw{font-size:13px;opacity:.6;padding-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -719,91 +733,100 @@ svg.i.s48{width:48px;height:48px}
 .vmh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px 4px;font-size:14px}
 .vmh.fsize{padding-bottom:10px;opacity:1}.vmh.fsize input{flex:1;width:auto;accent-color:var(--accent)}
 .vsep{width:1px;height:24px;background:var(--ring);margin:0 4px;flex:none}
-.btn.go{height:40px;padding:0 22px;border-radius:999px;background:#fff;color:#000;font-size:15px;font-weight:700}
+.btn.go{height:36px;padding:0 16px;border-radius:8px;background:#ededed;color:#0b0b0c;font-size:14px;font-weight:600}
 .btn.go:hover{background:#e6e6e6}.btn.go:disabled{background:rgba(255,255,255,.1);color:rgba(255,255,255,.6);opacity:1}
 body.pv{font-size:15px;line-height:1.5}
-body.pv main.view{padding-top:40px;padding-bottom:120px}
+body.pv main.view{padding-top:28px;padding-bottom:120px}
 body.pv .pop .mi{font-size:15px;padding:9px 12px}
 body.pv .lnk{font-size:15px;font-weight:600}
 body.pv .pill{font-size:13.5px;padding:3px 12px}
 body.pv main h2,body.pv .modal h2{font-size:19px;letter-spacing:-.01em}
-.pwrap{gap:40px}.ptop{display:flex;flex-direction:column;gap:24px}
+.pwrap{gap:24px}.ptop{display:flex;flex-direction:column;gap:16px}
 .pwrap .back{font-size:15px}
-.pwrap .phead{align-items:center;flex-wrap:nowrap;gap:18px}
+.pwrap .phead{align-items:center;flex-wrap:nowrap;gap:16px}
 .pcov{width:64px;height:64px;flex:none;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
 .pwrap .phead .pl{flex:1 1 auto;gap:4px}
 .pwrap .phead .pn{display:flex;flex-direction:column;gap:2px;min-width:0}
-.pwrap h1{font-size:36px}
-.pwrap .pmeta{font-size:15px;opacity:.7}
-.pwrap .phead>.btn.icon{width:38px;height:38px;flex:none}
+.pwrap h1{font-size:28px}
+.pwrap .pmeta{font-size:14px;opacity:.65}
+.pwrap .phead>.btn.icon{width:40px;height:40px;flex:none;background:transparent;box-shadow:inset 0 0 0 1px #2c2c30}.pwrap .phead>.btn.icon:hover{background:var(--fill)}
 .pwrap .editbtn{opacity:.6;width:32px;height:32px;justify-content:center;align-items:center}
-.pwrap .tabs a{padding:14px 16px;font-size:16px;font-weight:500}.pwrap .tabs a.on{font-weight:700}
+.pwrap .tabs a{min-height:44px;padding:0 14px;font-size:14.5px;font-weight:500}.pwrap .tabs a.on{font-weight:600}
 .pwrap .tabs a .n{font-size:14px;opacity:.65}
 /* overview: one stack card per filter */
-.ov{gap:32px}
+.ov{gap:20px}
 .rstacks{display:flex;flex-direction:column;gap:12px}
 .rstack{background:#151517;border:1px solid #2c2c30;border-radius:14px;overflow:hidden}
-.rhd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;min-height:84px;padding:16px 18px;cursor:pointer}
+.rhd{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:16px 20px 14px;cursor:pointer}
 .rhd:hover,.nfh:hover{background:rgba(255,255,255,.03)}
 .rhd:focus-visible,.nrow:focus-visible,.nfh:focus-visible,.ovt:focus-visible{outline:2px solid var(--info);outline-offset:-2px}
-.rdot{width:14px;height:14px;border-radius:999px;flex:none}
+.rdot{width:10px;height:10px;border-radius:999px;flex:none}
 .rtt{display:flex;flex-direction:column;gap:2px;min-width:0}.rtl{display:flex;align-items:center;gap:10px}
-body.pv main .rtl h2{font-size:26px;letter-spacing:-.015em;line-height:1.2}
+body.pv main .rtl h2{font-size:20px;letter-spacing:-.01em;line-height:1.2}
 .rics{display:flex;gap:8px}.rics span{display:flex}
 .rtl .editbtn{opacity:0;width:26px;height:26px}.rhd:hover .editbtn,.rtl .editbtn:focus-visible{opacity:.6}
-.rmeta{opacity:.65}
+.rmeta{opacity:.65;font-size:13px}
 .rstack.off .rdot,.rstack.off .rtt,.rstack.off .reff{opacity:.45}
-.rbars{display:flex;align-items:flex-end;gap:3px;height:28px}.rbars i{width:7px;border-radius:2px}
-.reff{min-width:72px;text-align:right;font-size:24px;letter-spacing:-.01em;line-height:1.1}
-.rprob{display:flex;gap:10px;align-items:center;padding:12px 18px;border-top:1px solid var(--div);color:var(--warn)}.rprob.muted{color:inherit}
+.rbars{display:flex;align-items:flex-end;gap:3px;height:22px}.rbars i{width:5px;border-radius:1px}
+.reff{min-width:64px;text-align:right;font-size:20px;letter-spacing:-.01em;line-height:1.1}
+.rprob{display:flex;gap:10px;align-items:center;padding:10px 20px;border-top:1px solid var(--div);color:var(--warn)}.rprob.muted{color:inherit}
 .rtab{overflow-x:auto;border-top:1px solid var(--div)}.rtin{min-width:680px}
-.rrow{display:grid;grid-template-columns:90px minmax(160px,1.3fr) 130px 90px minmax(140px,1fr) 24px;gap:12px;align-items:center;padding:14px 18px}
+.rrow{display:grid;grid-template-columns:88px minmax(160px,1.3fr) 112px 72px minmax(150px,1fr) 24px;gap:16px;align-items:center;min-height:34px;padding:0 20px;font-size:14px}
 .rrow>*{min-width:0}.rrow .num{text-align:right;justify-content:flex-end}
-.rhead{padding:10px 18px}.rhead>span{display:flex;align-items:center;gap:6px}
-.rh{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:none;color:rgba(255,255,255,.65);font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.rhead{min-height:30px;padding:0 20px}.rhead>span{display:flex;align-items:center;gap:4px}
+.rh{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:none;color:rgba(255,255,255,.55);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
 .rh:hover,.rh.on{color:#fff}
 .rn{border-top:1px solid var(--div)}
 .nrow{cursor:pointer}.nrow:hover,.rn.open>.nrow{background:rgba(255,255,255,.04)}
-.reb{display:flex;align-items:center;gap:10px;white-space:nowrap}.reb i{height:12px;border-radius:4px;flex:none}
-.rsts{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;white-space:nowrap}
+.reb{display:flex;align-items:center;gap:10px;white-space:nowrap}.reb i{height:6px;border-radius:3px;flex:none}
+.rsts{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500;white-space:nowrap}
 .rch{display:flex;justify-content:center;opacity:.65;transform:rotate(-90deg);transition:transform .15s}
 .rch.open,.rn.open>.nrow .rch{transform:none}
-.nb{background:rgba(255,255,255,.025)}
+.nb{background:#18181b;border-top:1px solid var(--card-line);padding:16px 20px 20px;display:flex;flex-direction:column;gap:16px}
 .ncal{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:14px 18px 0}.ncal+.ncal{padding-top:8px}
 .ncal .btn{font-weight:600}body.pv .ncal .lnk{font-size:14px}
 body.pv .uisel{font-size:15px}body.pv .rfo .uisel{height:32px;font-size:14px;max-width:260px}body.pv .ncal .uisel{max-width:340px}
 .nhint{display:inline-flex;align-items:center;gap:6px;padding:0;border:0;background:none;font-size:14px;cursor:help}
 .nhint.errc{color:var(--err)}.nhint.warnc{color:var(--warn)}.nhint.infoc{color:var(--info-2)}
-.ngrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:20px 32px;padding:18px 18px 28px}
-.nwhy{display:flex;flex-direction:column;gap:16px;line-height:1.55;text-wrap:pretty}
+.ngrid{display:flex;flex-wrap:wrap;gap:24px}.nleft{flex:1 1 340px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.nwhy{margin:0;max-width:760px;color:#c8c8cc;line-height:1.5;text-wrap:pretty}
+.nstat{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;border-radius:10px;overflow:hidden;background:#2c2c30}
+.nstat>div{background:#111113;padding:9px 12px;min-width:0}.nstat dt{display:flex;align-items:center;gap:4px;font-size:12px;color:#8e8e93}.nstat dd{margin:2px 0 0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nstat dd small{font-weight:400;font-size:12px;opacity:.6}
+.nstat .ib,.nflh .ib{width:18px;height:18px;background:transparent;color:#8e8e93}.nstat .ib:hover,.nflh .ib:hover{background:var(--fill);color:#fff}
+.nflat{display:flex;flex-direction:column;gap:8px}.nflh{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}body.pv .nflh .lnk{font-size:13px}.nlab{display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:600;color:#8e8e93}
+.nflr{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}body.pv .nflr .uisel{max-width:100%;font-size:14px}
+.nchips{display:flex;flex-wrap:wrap;gap:6px}.nchips .nhint{height:28px;padding:0 10px;border-radius:999px;background:rgba(255,255,255,.06);font-size:12.5px}.nchips .nhint:hover{background:rgba(255,255,255,.1)}
+.nflat .ncal{padding:0;font-size:13.5px}
 .nfs{display:flex;flex-wrap:wrap;gap:8px 24px}.nf{display:flex;align-items:center;gap:6px;white-space:nowrap}.nf>span{opacity:.65}.nf b{font-weight:600}
-.nsky{display:flex;flex-direction:column;gap:8px}
-svg.sky{width:100%;height:auto;display:block;background:#141416;border-radius:8px;overflow:hidden}
-.leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13.5px;color:rgba(255,255,255,.75)}.leg span{display:flex;align-items:center;gap:6px}
+.nsky{flex:1.4 1 380px;min-width:0;display:flex;flex-direction:column;gap:6px}
+svg.sky{width:100%;height:auto;display:block;background:#0d0d0f;border-radius:10px;overflow:hidden}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:rgba(255,255,255,.6)}.leg span{display:flex;align-items:center;gap:6px}
 .leg.big{gap:8px 22px;margin-top:12px;font-size:14px}.leg.big span{gap:8px}
 .leg i{flex:none}.leg .l1{width:16px;height:3px;border-radius:2px;background:#78aeed}.leg .l2{width:16px;border-top:2px dashed rgba(255,255,255,.7)}
 .leg .l3{width:14px;height:9px;border-radius:2px;background:rgba(255,255,255,.14)}.leg .l4{width:8px;height:8px;border-radius:999px}.leg .l4.ok{background:var(--ok)}.leg .l4.no{background:var(--err)}
-.leg .l5{height:14px;border-left:2px solid #f6d32d}.leg .l6{width:18px;border-top:1.5px dashed rgba(255,255,255,.45)}
-.nfr{border-top:1px solid var(--div)}.nfh{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 18px;cursor:pointer}
+.leg .l5{height:14px;border-left:2px solid #f6d32d}.leg .l7{width:14px;height:4px;border-radius:2px;background:#8ff0a4}.leg .l8{width:6px;height:10px;border-radius:1.5px;background:#ff938c}.leg .l6{width:18px;border-top:1.5px dashed rgba(255,255,255,.45)}
+.nfr{border-top:1px solid #26262a;display:flex;flex-direction:column;gap:4px}.nfh{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:44px;padding:0;cursor:pointer;font-size:14px}
 .nfh b{font-weight:600}.nfw{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600}.nfo{display:flex;align-items:center;gap:12px}
-.ngr{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:2px 18px 18px}
+.ngr{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
 .ngr .vt{position:relative;aspect-ratio:3/2}
-.rfo{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;min-height:56px;padding:10px 18px;border-top:1px solid var(--div)}
+.rfo{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;min-height:56px;padding:10px 20px;border-top:1px solid var(--card-line);background:#121214}
 .rcal{display:flex;align-items:center;gap:10px}.rci{display:flex;padding:0;border:0;background:none;cursor:help}.rci.okc{color:var(--ok)}.rci.warnc{color:var(--warn)}.rci.infoc{color:var(--info-2)}
 .rcf{padding:0;border:0;background:none;cursor:pointer}.rcf:hover{color:var(--info)}
 .rss{display:flex;align-items:center;gap:10px;font-weight:600;min-width:0}
 /* cards at the bottom */
-.ovc{overflow:hidden}.ovh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:60px;padding:0 18px 0 0}.ovh:hover{background:rgba(255,255,255,.03)}
-.ovt{display:flex;align-items:center;gap:12px;min-height:60px;padding:14px 0 14px 18px;border:0;background:none;color:#fff;cursor:pointer;text-align:left}
+.ovc{overflow:hidden;border-radius:14px}.ovh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:52px;padding:0 20px 0 0}.ovh:hover{background:rgba(255,255,255,.03)}
+.ovt{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 0 0 20px;border:0;background:none;color:#fff;cursor:pointer;text-align:left}
 .ovt .muted{font-size:15px}
-.tonx{padding:0 18px 18px 54px}.tonb{display:flex;flex-wrap:wrap;gap:24px 32px;align-items:flex-start;padding:0 18px 22px}
+.tonx{padding:0 20px 20px}.tonb{display:flex;flex-wrap:wrap;gap:24px 32px;align-items:flex-start;padding:4px 20px 20px}
 .tonb .tonc{flex:1 1 540px;min-width:0}.tonr{flex:1 1 280px;min-width:0;display:flex;flex-direction:column;gap:16px}.tonr>div{display:flex;flex-direction:column;gap:4px}
-.ton1{display:flex;align-items:center;gap:8px;font-size:14px}.ton1.muted{opacity:1;color:rgba(255,255,255,.65)}.ton2{font-size:26px;letter-spacing:-.01em}
+.ton1{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600}.ton1.muted{opacity:1;color:rgba(255,255,255,.65)}.ton2{font-size:24px;letter-spacing:-.01em;line-height:1.1}
 .tonr .ton3{gap:8px}.ton3>span{display:flex;align-items:center;gap:10px}.ton3 svg{opacity:.65}
-.eq{display:flex;flex-wrap:wrap;gap:12px 40px;padding:16px 18px 18px 54px;border-top:1px solid var(--div)}.eq div{display:flex;flex-direction:column;gap:2px}.eq span{font-size:14px;opacity:.65}.eq b{font-weight:600}
-.rgr{display:grid;grid-template-columns:20px 130px minmax(0,1fr);gap:6px 16px;align-items:start;padding:18px;border-top:1px solid var(--div)}
+.eq{display:flex;flex-wrap:wrap;gap:12px 40px;padding:14px 20px 16px;border-top:1px solid var(--div)}.eq div{display:flex;flex-direction:column;gap:2px}.eq span{font-size:14px;opacity:.65}.eq b{font-weight:600}
+.rgr{display:grid;grid-template-columns:20px 130px minmax(0,1fr);gap:6px 16px;align-items:start;padding:14px 20px;border-top:1px solid var(--div)}
 .rgr>span:first-child{padding-top:1px}.rgr>div{display:flex;flex-direction:column;gap:6px;line-height:1.55}.rgr b{font-weight:600}.rgr div span{opacity:.75;text-wrap:pretty}
-body.pv .srcrow{gap:16px;min-height:48px;padding:6px 10px 6px 18px}body.pv .srcrow .p,body.pv .srcrow .n{font-size:14px}body.pv .srcadd{padding:12px 18px 16px;flex-wrap:wrap}
+body.pv main .ovt h2,body.pv main .fgh h2{font-size:16px;letter-spacing:0}.ovt>svg.s18,.fgh .vgh>svg.s18{width:16px;height:16px;opacity:.6}
+.ovt .rch svg,.fgh .rch svg,.acch .chev svg{width:14px;height:14px}
+body.pv .srcrow{gap:16px;min-height:48px;padding:6px 12px 6px 20px}body.pv .srcrow .p,body.pv .srcrow .n{font-size:14px}body.pv .srcadd{padding:12px 20px 16px;flex-wrap:wrap}
 /* options window */
 .modal{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:24px}
 .mbox{width:100%;max-width:640px;max-height:calc(100vh / var(--z) - 48px);display:flex;flex-direction:column;background:var(--pop);border-radius:14px;box-shadow:0 0 0 1px #26262a,0 24px 64px rgba(0,0,0,.7);overflow:hidden}
@@ -821,9 +844,9 @@ body.pv .fbar{position:static;padding:0;margin:0;box-shadow:none;gap:12px}
 .fm{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px 0 14px;border:0;border-radius:999px;background:transparent;color:rgba(255,255,255,.75);font-size:15px;cursor:pointer;white-space:nowrap}
 .fm:hover{background:var(--fill)}.fm.on{background:rgba(53,132,228,.22);color:var(--info-2);font-weight:600}.fm svg{opacity:.65}
 body.pv .fbar .btn.icon{width:38px;height:38px}body.pv .fbar .infoc{color:var(--info)}#delBan:empty{display:none}
-.fgc{position:absolute;left:0;right:0;top:0;background:var(--card);border:1px solid var(--card-line);border-radius:12px;overflow:hidden}
-.fgh{display:flex;align-items:center;gap:12px;height:61px;padding-right:18px;border-bottom:1px solid var(--div)}.fgc.closed .fgh{border:0}.fgh:hover{background:rgba(255,255,255,.03)}
-body.pv .fgh .vgh{position:static;flex:1;width:auto;height:61px;padding:0 18px!important;border:0;border-radius:0!important;gap:12px}
+.fgc{position:absolute;left:0;right:0;top:0;background:var(--card);border:1px solid var(--card-line);border-radius:14px;overflow:hidden}
+.fgh{display:flex;align-items:center;gap:12px;height:52px;padding-right:20px;border-bottom:1px solid var(--div)}.fgc.closed .fgh{border:0}.fgh:hover{background:rgba(255,255,255,.03)}
+body.pv .fgh .vgh{position:static;flex:1;width:auto;height:52px;padding:0 20px!important;gap:10px;border:0;border-radius:0!important;gap:12px}
 .vt .ph .why svg{vertical-align:-1px;margin-right:5px}
 body.pv .vt{gap:0}body.pv .vt .ph{cursor:zoom-in}
 body.pv .vt.skip .ph{box-shadow:none}body.pv .vt.skip .ph img{opacity:.85;filter:grayscale(1) brightness(.6)}
@@ -866,7 +889,7 @@ body.pv .lb .meta,body.pv .gv .meta{font-size:15px;gap:8px 16px;border-color:var
 .gx2 .gn,.gx2 .gm{padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gx2 .gn{font-size:15px;font-weight:400}.gx2 .gm{font-size:14px;opacity:.65}.gx2.fail .gm{color:var(--err);opacity:1}
 .gx2 .rt{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding:12px;color:#fff;font-weight:600}
 .gx2 .pb{height:4px;border-radius:2px;background:rgba(255,255,255,.15);overflow:hidden}.gx2 .pb i{display:block;height:100%;background:var(--accent)}.gx2 .pb.indet i{width:30%!important;animation:indet 1.6s infinite ease-in-out}
-@media (max-width:1000px){body.pv main.view{padding-top:20px}body.pv .lb{grid-template-columns:1fr;grid-template-rows:56px minmax(0,1fr) 44%}.ngrid{grid-template-columns:1fr}.pwrap{gap:28px}.pwrap h1{font-size:29px}}
+@media (max-width:1000px){body.pv main.view{padding-top:20px}body.pv .lb{grid-template-columns:1fr;grid-template-rows:56px minmax(0,1fr) 44%}.pwrap{gap:28px}.pwrap h1{font-size:29px}}
 @media (max-width:640px){.vsep{display:none}.seg2 button{padding:0 10px;font-size:15px}.seg2{max-width:100%;overflow-x:auto}.rbars{display:none}.reff{font-size:20px}.rgr{grid-template-columns:20px minmax(0,1fr)}.rgr>div{grid-column:2}
   .eq{padding-left:18px}.selbar{left:8px;right:8px;transform:none;width:auto;max-width:none;justify-content:center}.sb2 button{padding:0 8px;font-size:14px}}
 @media (hover:none){.rtl .editbtn{opacity:.6}}
@@ -1029,7 +1052,7 @@ function ago(s){
   const d=(t-Date.now())/1000,a=Math.abs(d);
   if(a<60)return _t("just now");if(a<3600)return RTF.format(Math.round(d/60),'minute');
   if(a<86400)return RTF.format(Math.round(d/3600),'hour');if(a<86400*30)return RTF.format(Math.round(d/86400),'day');
-  return 'am '+ymd(s);
+  return _t("on {date}",{date:ymd(s)});
 }
 // remaining time in plain language
 function eta(s){
@@ -1508,39 +1531,45 @@ function placeholder(p){
   const nx=(20+rnd()*60).toFixed(0),ny=(25+rnd()*50).toFixed(0);
   return stars.join(',')+`,radial-gradient(60% 70% at ${nx}% ${ny}%,rgba(${col},.30),transparent 70%),radial-gradient(40% 50% at ${100-nx}% ${100-ny}%,rgba(${col},.12),transparent 70%),linear-gradient(160deg,#101018,#07070a)`;
 }
-function fbars(p){
-  const fs=(p.filters||[]).slice().sort((a,b)=>b.hours-a.hours),max=Math.max(...fs.map(f=>f.hours),0.0001);
-  if(!fs.length)return '';
-  return `<div class="fbars">${fs.slice(0,4).map(f=>`<div class="fbr" title="${esc(f.filter)}: ${int(f.lights)} Lights, ${num(f.hours,1)} h">
-    <span class="fn">${fic(f.filter)}<span class="ell">${esc(f.filter)}</span></span>
-    <span class="fb"><i style="width:${Math.max(3,100*f.hours/max)}%;background:#fff"></i></span><span class="fh">${hrs(f.hours)} h</span></div>`).join('')}
-    ${fs.length>4?`<div class="small muted">+ ${fs.length-4} ${_t("more filters")}</div>`:''}</div>`;
+// state of a project in one short line: [tone, text] – shown on the picture of the tile and in “To do”
+function projState(p){
+  const c=p.clear||{};
+  if(c.level==='err')return ['err',c.problems===1?_t("1 problem: flats missing"):c.problems+(' '+_t("problems: flats missing"))];
+  if(c.level==='warn'&&c.todo)return ['warn',plural(c.todo,_t("night"),_t("nights"))+(' '+_t("not checked yet"))];
+  if(p.stacked_at)return ['ok',_t("Stacked {ago}",{ago:ago(p.stacked_at)})];
+  return ['neutral',_t("Not stacked yet")];
 }
-// combined “clear” state of all nights (as in the overview): green = all clear
-function clearIcon(c){
-  if(!c)return '';
-  const t=c.level==='err'?(c.problems===1?_t("1 problem: flats missing"):c.problems+(' '+_t("problems: flats missing")))+(c.todo?' · '+plural(c.todo,_t("night"),_t("nights"))+(' '+_t("to check")):'')
-    :c.level==='warn'?plural(c.todo,_t("night"),_t("nights"))+(' '+_t("not checked yet")):_t("All clear");
-  const I={ok:['okc','check'],warn:['warnc','warn'],err:['errc','error']}[c.level]||['muted','minus'];
-  return `<span class="tcl ${I[0]}" title="${esc(t)}" aria-label="${esc(t)}">${ic(I[1],'s18')}</span>`;
+// exposure of all filters as one white bar, one segment per filter; the filter colour sits next to its name below
+function fbar(p){
+  const fs=(p.filters||[]).slice().sort((a,b)=>b.hours-a.hours);if(!fs.length)return '';
+  return `<div class="fbar1">${fs.map((f,i)=>`<i title="${esc(f.filter)}: ${int(f.lights)} Lights, ${num(f.hours,1)} h" style="flex:${Math.max(.02,f.hours)};opacity:${Math.max(.35,1-i*.3)}"></i>`).join('')}</div>
+    <div class="tmeta"><span class="ell">${fs.slice(0,3).map(f=>`<span class="tf">${fic(f.filter)}${esc(f.filter)} ${hrs(f.hours)} h</span>`).join('')}${fs.length>3?' +'+(fs.length-3):''}</span><span>${p.lights?plural(p.lights,'Light','Lights'):_t("no lights yet")}</span></div>`;
 }
 function tile(p){
   const ts=projTasks(p.id),t=ts.find(x=>x.state==='running')||ts[0];
-  const cov=coverUrl(p);
-  const meta=[p.opened_at?(_t("opened")+' ')+ago(p.opened_at):'',p.stacked_at?'gestackt '+ago(p.stacked_at):_t("not stacked yet")].filter(Boolean);
-  return `<button class="tile" data-pid="${p.id}" title="${esc(p.description||p.name)}">
+  const cov=coverUrl(p),st=projState(p);
+  const tip=[p.description||p.name,p.opened_at?(_t("opened")+' ')+ago(p.opened_at):'',p.stacked_at?_t("Stacked {ago}",{ago:ago(p.stacked_at)}):_t("Not stacked yet")].filter(Boolean).join('\n');
+  return `<button class="tile" data-pid="${p.id}" title="${esc(tip)}">
     <div class="ph" style="background:${cov?`#000 url('${esc(cov)}') center/cover`:placeholder(p)}">
       <div class="badges">${p.offline?`<span class="pill err">${ic('unavail','tiny')} ${_t("Source offline")}</span>`:'<span></span>'}
         <span class="pill busy" ${t?'':'hidden'}>${ic('spinner','tiny spin')} ${_t("working")}</span></div>
-      ${cov?'':`<span class="ini">${esc((p.object||'').toUpperCase())}</span>`}</div>
+      ${cov?'':`<span class="ini">${esc((p.object||'').toUpperCase())}</span>`}
+      <span class="pill tst ${st[0]}">${st[0]==='ok'?'':ic(st[0]==='neutral'?'minus':st[0]==='err'?'error':'warn','tiny')}${esc(st[1])}</span></div>
     <div class="tx">
-      <div class="tnr"><div class="tn">${esc(p.name)}</div>${clearIcon(p.clear)}</div>
-      <div class="hrs"><b>${hrs(p.hours)}</b><span class="u">h</span><span class="l">${p.lights?plural(p.lights,'Light','Lights'):_t("no lights yet")}</span></div>
-      ${fbars(p)}
+      <div class="tnr"><div class="tn">${esc(p.name)}</div><b class="th">${hrs(p.hours)} h</b></div>
+      ${fbar(p)}
       ${p.new_since_stack?`<div class="tnew">+${int(p.new_since_stack)} ${_t("frames since the last stack")}</div>`:''}
       <div class="tbusy" ${t?'':'hidden'}>${t?`${ic('spinner','s14 spin')}<span class="ell">${esc(taskText(t))}</span>`:''}</div>
-      <div class="tmeta">${meta.map(x=>`<span>${esc(x)}</span>`).join('')}</div>
     </div></button>`;
+}
+// “To do”: projects with nights to check or problems, and projects that were never stacked
+function todoHtml(){
+  const l=S.projects.filter(p=>p.lights&&((p.clear||{}).level==='err'||(p.clear||{}).level==='warn'&&(p.clear||{}).todo||!p.stacked_at));
+  if(!l.length)return '';
+  return `<section class="card todo"><h2 class="todoh">${_t("To do")} · ${l.length}</h2>${l.slice(0,6).map(p=>{const st=projState(p),chk=st[0]==='err'||st[0]==='warn';
+    return `<div class="todor"><span class="todoi ${chk?st[0]:'info'}">${ic(chk?(st[0]==='err'?'error':'warn'):'layers','s14')}</span><b class="ell">${esc(p.name)}</b>
+      <span class="todot">${esc(chk?st[1]+(p.stacked_at?'':' · '+_t("not stacked yet")):_t("All checked")+' · '+_t("not stacked yet"))}</span>
+      <a class="btn sm" href="#/p/${p.id}/overview">${chk?_t("Check nights"):_t("Open")}</a></div>`;}).join('')}</section>`;
 }
 function renderHome(){
   const v=$('#view');
@@ -1552,6 +1581,7 @@ function renderHome(){
     ${(b.settings_problems||[]).length?`<div class="banner warn">${ic('warn','s18')}<div class="grow bx">${esc(b.settings_problems.join(' · '))}</div></div>`:''}
     <div class="homehd"><div><h1>${_t("Projects")}</h1><p class="sub" id="homeSub"></p></div>
       <button class="btn primary" id="newBtn">${ic('plus')} ${_t("New project")}</button></div>
+    <div id="todo"></div>
     <div class="toolbar">
       <label class="search">${ic('search')}<input type="search" id="q" placeholder="${_t("Search name or object")}" aria-label="${_t("Search projects")}" value="${esc(S.home.q)}"></label>
       <select id="sort" aria-label="${_t("Sort")}">${Object.entries(SORTS).map(([k,[l]])=>`<option value="${k}" ${S.home.sort===k?'selected':''}>${l}</option>`).join('')}</select>
@@ -1575,6 +1605,7 @@ function renderTiles(){
   const list=all.filter(p=>!q||(p.name+' '+(p.object||'')+' '+(p.description||'')).toLowerCase().includes(q)).sort(SORTS[S.home.sort][1]);
   const total=all.reduce((s,p)=>s+(p.hours||0),0);
   $('#homeSub').textContent=all.length?plural(all.length,_t("project"),_t("Projects"))+' · '+hrs(total)+(' '+_t("h exposure in total")):'';
+  const td=$('#todo');if(td)td.innerHTML=todoHtml();
   const newTile=`<button class="tile new" id="newTile"><span class="plus">${ic('plus','s18')}</span><b>${_t("New project")}</b><span class="small muted">${_t("Choose folders – Astor does the rest in the background")}.</span></button>`;
   if(!all.length){
     box.innerHTML=`<div class="empty"><div class="t">${_t("No projects yet")}</div><div class="x">${_t("Create your first project: enter a name, choose folders with captures. Astor reads and measures everything in the background")}.</div>
@@ -1692,7 +1723,7 @@ function headMeta(p){
   const t=S.projects.find(x=>x.id===p.id)||{},c=p.counts||{};
   if(p._partial)return (_t("loading")+' …');
   const ng=new Set((((p.plan||{}).runs)||[]).flatMap(r=>r.nights||[])).size;
-  const a=c.light?[hrs(t.hours)+(' '+_t("h exposure")),plural(t.lights||0,'Frame','Frames'),plural(ng,_t("night"),_t("nights"))]:[Object.values(c).some(Boolean)?_t("no lights yet"):_t("no files yet")];
+  const a=c.light?[hrs(t.hours)+(' '+_t("h exposure")),(t.lights||0)<c.light?_t("{n} of {m} lights used",{n:int(t.lights||0),m:int(c.light)}):plural(c.light,'Light','Lights'),plural(ng,_t("night"),_t("nights"))]:[Object.values(c).some(Boolean)?_t("no lights yet"):_t("no files yet")];
   if(c.neu)a.push(int(c.neu)+(' '+_t("not read yet")));
   if(p.missing)a.push(int(p.missing)+(' '+_t("missing")));
   return a.join(' · ');
@@ -1743,7 +1774,7 @@ function startDescribe(){
 }
 function renderTabs(){
   const n=$('#pTabs');if(!n||!S.P)return;const c=S.P.counts||{},cur=S.route.tab;
-  n.innerHTML=Object.entries(TABS).map(([k,t])=>`<a href="#/p/${S.P.id}/${k}" class="${cur===k?'on':''}" data-tab="${k}">${ic(t.icon)}${t.label}${k==='frames'&&c.light?`<span class="n">${int(c.light)}</span>`:''}</a>`).join('');
+  n.innerHTML=Object.entries(TABS).map(([k,t])=>`<a href="#/p/${S.P.id}/${k}" class="${cur===k?'on':''}" data-tab="${k}">${ic(t.icon)}${t.label}${k==='frames'&&c.light?`<span class="n">${int(c.light)} Lights</span>`:''}</a>`).join('');
 }
 let lastTab='';
 function renderTab(){
@@ -1907,7 +1938,7 @@ function nightHtml(v,x){
   const n=x.n,q=n&&n.n_used?QN[n.grade]:null,op=OVO.night.has(x.key),I=LVI[x.s.lv];
   return `<div class="rn${op?' open':''}" data-nk="${esc(x.key)}"><div class="rrow nrow" data-ntog="${esc(x.key)}" role="button" tabindex="0" aria-expanded="${op}">
       <span>${esc(dm(x.night))}</span>
-      <span class="reb"${n?` title="Effektiv ${esc(fmtH(x.eff))}"`:''}>${n?`<i style="width:${Math.max(4,Math.round(x.h/v.max*80))}px;background:${(q||QN.B)[3]}"></i>${fmtH(x.h)}`:ic('spinner','s14 spin')}</span>
+      <span class="reb"${n?` title="${_t("Effective")} ${esc(fmtH(x.eff))}"`:''}>${n?`<i style="width:${Math.max(4,Math.round(x.h/v.max*80))}px;background:${(q||QN.B)[3]}"></i>${fmtH(x.h)}`:ic('spinner','s14 spin')}</span>
       <span>${q?`<span class="pill ${q[1]}">${ic(q[2],'tiny')}${q[0]}</span>`:''}</span>
       <span class="num">${n&&n.moon_illum!=null?Math.round(n.moon_illum)+' %':'–'}</span>
       <span class="rsts ${I[0]}">${ic(I[1],'s14')}${esc(x.s.t)}</span>
@@ -1933,20 +1964,25 @@ function nightBody(v,x){
     return `<button type="button" class="nhint ${LVI[l][0]}" data-it="${esc(h.title||'')}" data-ix="${esc(h.text||'')}">${ic(LVI[l][1],'s14')}${esc(h.title||'')}</button>`;}).join('');
   const acked=f&&(f.ok||f.manual),conf=OVO.confirm===x.key,ids=(f&&f.file_ids)||[];
   const miss=v.rows.filter(y=>noFlats(y.f)).length;
-  const fact=(k,val,info)=>`<span class="nf"><span>${k}</span><b>${val}</b>${info?infoBtn(info):''}</span>`;
   const list=sortNight(x.fr),used=list.filter(y=>y.status==='use').length,wn=list.filter(isWarn).length,fo=OVO.fr.has(x.key);
   const allSel=list.length&&list.every(y=>FV.sel.has(y.id));
+  const stat=(k,val,info)=>`<div><dt>${k}${info?infoBtn(info):''}</dt><dd>${val}</dd></div>`;
+  const nSky=sky?(sky.frames||[]).length:0,nOut=sky?(sky.frames||[]).filter(y=>y.status==='rejected'||y.status==='suggest').length:0;
   return `<div class="nb">
-    ${f?`<div class="ncal">${flatSelect(r,f)}${hi}<span class="grow"></span>
-      ${w?`<button type="button" class="btn" data-ack="${esc(x.key)}">${_t("Looks good")}</button>`:''}
-      ${missing&&!conf?`<button type="button" class="lnk" data-noflats="${esc(x.key)}">${_t("Without flats")} …</button>`:''}
-      ${acked&&(f.manual||bad)?`<span class="muted small">${f.manual?(hasFlats(f)?_t("Chosen by you"):_t("Without flats, confirmed by you")):_t("Checked by you")}</span><button type="button" class="lnk" data-unack="${esc(x.key)}">${_t("Undo")}</button>`:''}</div>
-      ${conf?`<div class="ncal"><span>${_t("Without flats, dust and vignetting stay in the image")}.</span><button type="button" class="btn" data-noflatsok="${esc(x.key)}">${_t("Use without flats")}</button>${miss>1?`<button type="button" class="btn" data-noflatsall="${esc(r.id)}">${_t("For all")} ${miss} ${_t("nights")}</button>`:''}<button type="button" class="lnk" data-noflatsno>${_t("Cancel")}</button></div>`:''}`:''}
-    <div class="ngrid"><div class="nwhy">${n?`<span>${esc(n.why)}${n.todo&&!n.todo.startsWith(_t("Nothing to do"))?' '+esc(n.todo):''}</span>
-        <div class="nfs">${fact('Frames',n.n_used+'/'+n.n)}${fact(_t("Exposure"),`<span title="Effektiv ${esc(fmtH(n.eff_h))}">${fmtH(n.used_h)}</span>`)}${n.fwhm_as?fact('FWHM',num(n.fwhm_as,1)+'″','fwhm'):''}${n.alt_min!=null?fact(_t("Altitude"),Math.round(n.alt_min)+'–'+Math.round(n.alt_max)+'°','alt'):''}
-        ${f?fact('Flats',hasFlats(f)?(ids.length?`<button type="button" class="lnk" data-nflats="${esc(x.key)}" title="${_t("Show exactly these flats")}">${f.master?'Master':int(ids.length)}</button>`:'Master'):_t("none"),'flats'):''}${n.temp!=null?fact('Sensor',num(n.temp,1)+' °C'):''}</div>`:`<span class="muted">${_t("Evaluating")} …</span>`}</div>
-      ${sky?`<div class="nsky">${skySvg(sky)}<div class="leg"><span><i class="l1"></i>${esc(S.P.object||S.P.name)}</span><span><i class="l2"></i>${_t("Moon")}</span><span><i class="l3"></i>${_t("Twilight")}</span><span><i class="l4 ok"></i>${_t("used")}</span><span><i class="l4 no"></i>${_t("not used")}</span></div></div>`:''}</div>
-    <div class="nfr"><div class="nfh" data-frtog="${esc(x.key)}" role="button" tabindex="0" aria-expanded="${fo}"><span class="rch${fo?' open':''}">${ic('down','tiny')}</span><b>Frames</b><span class="muted">${used} ${_t("of")} ${list.length} ${_t("used")}</span>
+    ${n?`<p class="nwhy">${esc(n.why)}${n.todo&&!n.todo.startsWith(_t("Nothing to do"))?' '+esc(n.todo):''}</p>`:`<p class="nwhy muted">${_t("Evaluating")} …</p>`}
+    <div class="ngrid"><div class="nleft">
+      ${n?`<dl class="nstat">${stat('Frames',_t("{n} of {m}",{n:int(n.n_used),m:int(n.n)}))}${stat(_t("Exposure"),`${fmtH(n.used_h)}${n.eff_h!=null?` <small title="${_t("Effective exposure")}">${_t("eff.")} ${esc(fmtH(n.eff_h))}</small>`:''}`,'exp')}
+        ${stat(_t("Moon"),n.moon_illum!=null?Math.round(n.moon_illum)+' %':'–','moon')}${stat('FWHM',n.fwhm_as?num(n.fwhm_as,1)+'″':'–','fwhm')}
+        ${stat(_t("Altitude"),n.alt_min!=null?Math.round(n.alt_min)+'–'+Math.round(n.alt_max)+'°':'–','alt')}${stat('Sensor',n.temp!=null?num(n.temp,1)+' °C':'–')}</dl>`:''}
+      ${f?`<div class="nflat"><div class="nflh"><span class="nlab">${_t("Flats for this night")}${infoBtn('flats')}</span>
+          ${hasFlats(f)&&ids.length?`<button type="button" class="lnk" data-nflats="${esc(x.key)}" title="${_t("Show exactly these flats")}">${_t("Show")}</button>`:''}<span class="grow"></span>
+          ${acked&&(f.manual||bad)?`<span class="muted">${f.manual?(hasFlats(f)?_t("Chosen by you"):_t("Without flats, confirmed by you")):_t("Checked by you")}</span><button type="button" class="lnk" data-unack="${esc(x.key)}">${_t("Undo")}</button>`:''}</div>
+        <div class="nflr">${flatSelect(r,f)}${w?`<button type="button" class="btn" data-ack="${esc(x.key)}">${_t("Looks good")}</button>`:''}
+          ${missing&&!conf?`<button type="button" class="lnk" data-noflats="${esc(x.key)}">${_t("Without flats")} …</button>`:''}</div>
+        ${hi?`<div class="nchips">${hi}</div>`:''}
+        ${conf?`<div class="ncal"><span>${_t("Without flats, dust and vignetting stay in the image")}.</span><button type="button" class="btn" data-noflatsok="${esc(x.key)}">${_t("Use without flats")}</button>${miss>1?`<button type="button" class="btn" data-noflatsall="${esc(r.id)}">${_t("For all")} ${miss} ${_t("nights")}</button>`:''}<button type="button" class="lnk" data-noflatsno>${_t("Cancel")}</button></div>`:''}</div>`:''}</div>
+      ${sky?`<div class="nsky">${skySvg(sky,n)}<div class="leg"><span><i class="l1"></i>${esc(S.P.object||S.P.name)}</span>${nSky?`<span><i class="l7"></i>${_t("Capture")} (${plural(nSky-nOut,'Frame','Frames')} ${_t("used")})</span>`:''}${nOut?`<span><i class="l8"></i>${_t("not used")}</span>`:''}<span><i class="l2"></i>${_t("Moon")}</span><span><i class="l3"></i>${_t("Twilight")}</span><span><i class="l6"></i>30${_t("° minimum altitude")}</span></div></div>`:''}</div>
+    <div class="nfr"><div class="nfh" data-frtog="${esc(x.key)}" role="button" tabindex="0" aria-expanded="${fo}"><span class="rch${fo?' open':''}">${ic('down','s14')}</span><b>Frames</b><span class="muted">${_t("{n} of {m} used",{n:int(used),m:int(list.length)})}</span>
         ${wn?`<span class="warnc nfw">${ic('warn','s14')}${wn} ${_t("to check")}</span>`:''}<span class="grow"></span>
         ${fo?`<span class="nfo" data-stop><select data-nsort aria-label="${_t("Sort frames")}">${NFSORT.map(([k,l])=>`<option value="${k}" ${OVO.fsort===k?'selected':''}>${l}</option>`).join('')}</select><button type="button" class="lnk" data-nsel="${esc(x.key)}">${allSel?_t("Clear selection"):_t("Select all")}</button></span>`:''}</div>
       ${fo?`<div class="ngr">${list.map((y,i)=>`<div class="vt st" data-ovk="${esc(x.key)}" data-ovi="${i}" data-fid="${y.id}"></div>`).join('')}</div>`:''}</div></div>`;
@@ -1965,7 +2001,7 @@ function footHtml(v){
   const ch=optChanged(r),why=runBlock(v);
   return `<div class="rfo">${row('bias','Bias','bias')}${row('darks','Darks','dark')}<span class="grow"></span>
     <span class="rcal"><span>${_t("Options")}</span><span class="muted">${ch?ch+(' '+_t("changed")):_t("automatic")}</span><button type="button" class="lnk" data-topt="${esc(r.id)}">${_t("Adjust")} …</button></span>
-    <button type="button" class="btn go" data-go="${esc(r.id)}" ${why?'disabled':''} title="${esc(why||(_t("Only")+' ')+r.name+' stacken')}">${esc(r.name)} stacken</button></div>`;
+    <button type="button" class="btn go" data-go="${esc(r.id)}" ${why?'disabled':''} title="${esc(why||_t("Stack only {x}",{x:r.name}))}">${esc(_t("Stack {x}",{x:r.name}))}</button></div>`;
 }
 const optChanged=r=>(r.settings||[]).filter(s=>s.fixed||s.edited).length+((r.top_percent||100)<100?1:0)+(r.reference_edited?1:0);
 function wireRuns(box,vs){
@@ -2053,7 +2089,7 @@ function optBody(r){
     return `<div class="sdrow"><label for="sd_${k}">${esc(L[0])}${ed?(' <span class="adj">'+_t("own value")+'</span>'):''}</label>
       <input type="text" inputmode="decimal" id="sd_${k}" data-sd="${esc(r.id+'|'+k)}" value="${v!=null&&ed?esc(String(v).replace('.',',')):''}" placeholder="${a!=null?(_t("Suggestion")+': ')+esc(String(a).replace('.',',')):_t("PixInsight default")}"><span class="od">${esc(L[1])}</span></div>`;}).join(''):'';
   const plan=S.P.plan||{};
-  return `${row(_t("Stack this run"),(_t("When switched off, this filter is skipped by “Stack all”")+'.')+(r.why_off?(' '+_t("Auto")+': ')+r.why_off:''),`<label class="switch"><input type="checkbox" data-run-en="${esc(r.id)}" ${r.enabled?'checked':''} aria-label="Lauf ${esc(r.name)} stacken"><span></span></label>`)}
+  return `${row(_t("Stack this run"),(_t("When switched off, this filter is skipped by “Stack all”")+'.')+(r.why_off?(' '+_t("Auto")+': ')+r.why_off:''),`<label class="switch"><input type="checkbox" data-run-en="${esc(r.id)}" ${r.enabled?'checked':''} aria-label="${esc(_t("Stack {x}",{x:r.name}))}"><span></span></label>`)}
     <div class="optrow"><span class="on">${_t("Only the best frames")}${infoBtn('bestF')}</span><div class="topsl"><input type="range" min="5" max="100" step="5" value="${top}" data-top="${esc(r.id)}" aria-label="${_t("Share of the best lights")}"><span class="muted small" data-topt2="1">${esc(topTextJS(r,top))}</span></div></div>
     ${row(_t("Reference"),(_t("Frame all others are aligned to. Automatic")+': ')+(r.reference_why||'')+'.',`<select id="opt_ref" data-ref="${esc(r.id)}" aria-label="${_t("Reference image")}" style="max-width:300px"><option value="auto" ${r.reference_edited?'':'selected'}>${_t("Automatic (best frame)")}</option>
         ${(r.reference_choices||[]).map(o=>`<option value="${o.id}" ${r.reference_edited&&o.id===r.reference_id?'selected':''}>${esc(o.name)} · FWHM ${num(o.fwhm,2)} · ${int(o.nstars)} ${_t("Stars")}</option>`).join('')}</select>`,r.reference_edited?' fixed':'')}
@@ -2083,17 +2119,38 @@ function renderRig(){
     ${!checks.length?`<div class="rgr"><span class="infoc">${ic('info')}</span><span class="muted">${_t("note")}</span><div><span>${esc(d.diag_note||(_t("No notes")+'.'))}</span></div></div>`:''}`:'');
   wireOvHead(box,renderRig);
 }
-function skySvg(s){
+/* night chart: altitude 0–90° with grid, hours inside the chart, the capture window highlighted on the curve,
+   one tick per frame below (green used, red not used), moon as a dashed line with a faint area, peak labelled */
+function skySvg(s,n){
   if(!s||!s.x||!s.x.length)return '';
-  const x0=s.x[0],x1=s.x[s.x.length-1],W=420,H=96,X=x=>(x-x0)/(x1-x0||1)*W,Y=a=>H-Math.max(0,a)*H/90;
-  const pts=arr=>s.x.map((x,i)=>X(x).toFixed(1)+','+Y(arr[i]).toFixed(1)).join(' ');
-  const ticks=[];for(let h=Math.ceil(x0/4)*4;h<=x1;h+=4)ticks.push(`<text x="${X(h).toFixed(1)}" y="${H+11}" fill="rgba(255,255,255,.6)" font-size="9" text-anchor="middle">${String(Math.floor(h)%24).padStart(2,'0')}</text>`);
-  const out=f=>f.status==='rejected'||f.status==='suggest';
-  const fr=(s.frames||[]).map(f=>`<circle cx="${X(f.x).toFixed(1)}" cy="${Y(f.alt).toFixed(1)}" r="3.2" stroke="#141416" stroke-width="1" fill="${out(f)?'#ff938c':'#8ff0a4'}"><title>${esc((f.frame||'')+' · '+(out(f)?_t("not used"):_t("used")))}</title></circle>`).join('');
-  return `<svg viewBox="0 0 ${W} 110" class="sky">${twilight(s.x,s.sun||[],X,H)}
-    <line x1="0" y1="${Y(30)}" x2="${W}" y2="${Y(30)}" stroke="rgba(255,255,255,.2)" stroke-dasharray="3 3"/><line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="rgba(255,255,255,.35)"/><text x="4" y="${Y(30)-4}" fill="rgba(255,255,255,.6)" font-size="9">30°</text>
-    ${s.moon?`<polyline points="${pts(s.moon)}" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round"/>`:''}
-    ${s.obj?`<polyline points="${pts(s.obj)}" fill="none" stroke="#78aeed" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`:''}${fr}${ticks.join('')}</svg>`;
+  const xs=s.x,x0=xs[0],x1=xs[xs.length-1],L=36,R=512,T=12,B=160,id='sk'+(++twN);
+  const X=x=>L+(x-x0)/(x1-x0||1)*(R-L),Y=a=>B-Math.max(0,Math.min(90,a))*(B-T)/90,f1=v=>v.toFixed(1);
+  const pts=arr=>xs.map((x,i)=>f1(X(x))+','+f1(Y(arr[i]))).join(' ');
+  const sun=s.sun||[],st=[];
+  xs.forEach((x,i)=>{const a=sun[i];if(a!=null)st.push(`<stop offset="${((X(x)-L)/(R-L)).toFixed(4)}" stop-color="#fff" stop-opacity="${(.1*Math.max(0,Math.min(1,(a+18)/18))).toFixed(3)}"/>`);});
+  const out=f=>f.status==='rejected'||f.status==='suggest',fr=s.frames||[];
+  const grid=[0,60,90].map(a=>`<line x1="${L}" y1="${f1(Y(a))}" x2="${R}" y2="${f1(Y(a))}"/>`).join('');
+  const lab=[90,60,30,0].map(a=>`<text x="30" y="${f1(Y(a)+3)}">${a}°</text>`).join('');
+  const ticks=[];for(let h=Math.ceil(x0/2)*2;h<=x1+1e-6;h+=2){const x=f1(X(h));ticks.push(`<line x1="${x}" y1="${B}" x2="${x}" y2="${B+4}" stroke="#3a3a3f"/><text x="${x}" y="200">${String(Math.floor(h)%24).padStart(2,'0')}:00</text>`);}
+  let win='',bars='';
+  if(fr.length){const fx=fr.map(f=>X(f.x)),a=Math.min(...fx),b=Math.max(...fx),w=Math.max(2,Math.min(6,(R-L)/fr.length*.7));
+    win=`<defs><clipPath id="${id}c"><rect x="${f1(a-1)}" y="0" width="${f1(b-a+2)}" height="${B}"/></clipPath></defs><rect x="${f1(a-1)}" y="${T}" width="${f1(b-a+2)}" height="${B-T}" fill="#8ff0a4" opacity=".05"/>`;
+    bars=fr.map(f=>`<rect x="${f1(X(f.x)-w/2)}" y="170" width="${f1(w)}" height="12" rx="1.5" fill="${out(f)?'#ff938c':'#8ff0a4'}"><title>${esc((f.frame||'')+' · '+(out(f)?_t("not used"):_t("used")))}</title></rect>`).join('');}
+  let peak='';
+  if(s.obj){let k=0;s.obj.forEach((v,i)=>{if(v>s.obj[k])k=i;});const px=X(xs[k]),py=Y(s.obj[k]),below=py<40;
+    peak=`<circle cx="${f1(px)}" cy="${f1(py)}" r="3.5" fill="#0d0d0f" stroke="#ededed" stroke-width="1.5"/><text x="${f1(Math.max(L+12,Math.min(R-12,px)))}" y="${f1(below?py+16:py-8)}" fill="#ededed" font-size="10" font-weight="600" text-anchor="middle">${Math.round(s.obj[k])}°</text>`;}
+  let moon='';
+  if(s.moon){let k=-1;s.moon.forEach((v,i)=>{if(v>0&&(k<0||v>s.moon[k]))k=i;});
+    moon=`<polygon points="${f1(L)},${B} ${pts(s.moon)} ${f1(R)},${B}" fill="#c8c8cc" opacity=".07"/><polyline points="${pts(s.moon)}" fill="none" stroke="#c8c8cc" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+    if(k>=0){const mx=X(xs[k]),anc=mx>R-60?'end':mx<L+60?'start':'middle';
+      moon+=`<text x="${f1(mx)}" y="${f1(Math.max(T+10,Y(s.moon[k])-6))}" fill="#c8c8cc" font-size="10" text-anchor="${anc}">${_t("Moon")}${n&&n.moon_illum!=null?' '+Math.round(n.moon_illum)+' %':''}</text>`;}}
+  const obj=s.obj?pts(s.obj):'';
+  return `<svg viewBox="0 0 520 212" class="sky" role="img" aria-label="${_t("Object altitude and moon during the night, with capture window and frames")}">
+    ${st.length?`<defs><linearGradient id="${id}">${st.join('')}</linearGradient></defs><rect x="${L}" y="${T}" width="${R-L}" height="${B-T}" fill="url(#${id})"/>`:''}${win}
+    <g stroke="#26262a">${grid}</g><line x1="${L}" y1="${f1(Y(30))}" x2="${R}" y2="${f1(Y(30))}" stroke="#5a5a60" stroke-dasharray="4 4"/>
+    <g fill="#8e8e93" font-size="10" text-anchor="end">${lab}</g>${moon}
+    ${obj?`<polyline points="${obj}" fill="none" stroke="#78aeed" stroke-width="2" opacity=".55" stroke-linejoin="round"/>${fr.length?`<polyline points="${obj}" fill="none" stroke="#8ff0a4" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" clip-path="url(#${id}c)"/>`:''}`:''}
+    ${peak}${bars}<g fill="#8e8e93" font-size="10" text-anchor="middle">${ticks.join('')}</g></svg>`;
 }
 // twilight: even transition from bright (sun on the horizon) to dark (−18°)
 let twN=0;
@@ -2114,14 +2171,14 @@ function renderTonight(t){
   const open=OVO.sec.vis;
   if(!t.available){box.innerHTML=ovHead('vis','night',_t("Tonight"),'','',open)+(open?`<div class="tonx muted">${esc(t.why||_t("not available"))}</div>`:'');wireOvHead(box,()=>renderTonight(t));return;}
   // moon in plain language, only events within the night window, in chronological order
-  const ev=[[t.moonrise,(_t("sets at")+' ')+hhmm(t.moonrise)+(' '+_t("rises at"))],[t.moonset,(_t("sets at")+' ')+hhmm(t.moonset)+(' '+_t("below"))]].filter(e=>e[0]!=null).sort((a,b)=>a[0]-b[0]).map(e=>e[1]);
+  const ev=[[t.moonrise,_t("rises at {t}",{t:hhmm(t.moonrise)})],[t.moonset,_t("sets at {t}",{t:hhmm(t.moonset)})]].filter(e=>e[0]!=null).sort((a,b)=>a[0]-b[0]).map(e=>e[1]);
   const moon=`${_t("Moon")} ${t.illum} %, `+(ev.length?ev.join(', '):(t.moon_up||[])[0]?_t("above the horizon all night"):_t("below the horizon all night"));
   const span=t.best?hhmm(t.best[0])+' – '+hhmm(t.best[1]):'';
   box.innerHTML=ovHead('vis','night',_t("Tonight"),'',t.best?`<span class="pill ok">${ic('check','tiny')}${_t("Well visible")} ${span}</span>`:`<span class="pill neutral">${_t("No dark window above")} ${t.min_alt}°</span>`,open)+(open?`<div class="tonb"><div class="tonc">${tonightSvg(t)}
       <div class="leg big"><span><i class="l1"></i>${esc(t.target||S.P.name)}</span><span><i class="l2"></i>${_t("Moon")}</span><span><i class="l3"></i>${_t("Twilight")}</span><span><i class="l5"></i>${_t("now")}</span><span><i class="l6"></i>${t.min_alt}${_t("° minimum altitude")}</span></div></div>
     <div class="tonr"><div><span class="muted ton1">${_t("Best time")} ${infoBtn('best')}</span><b class="ton2">${span||'–'}</b><span class="muted">${t.best?`${num(t.best_h,1)} ${_t("h dark and above")} ${t.min_alt}°`:`${_t("never dark and above")} ${t.min_alt}°`}</span></div>
       <div class="ton3"><span>${ic('up-arrow')}${_t("Culmination")} ${t.obj_max!=null?Math.round(t.obj_max)+'°':'–'}</span><span>${ic('nightlight')}${esc(moon)}</span><span>${ic('clock2')}${_t("Astronomically dark")} ${hhmm(t.dusk)} – ${hhmm(t.dawn)}</span>
-      <span class="muted small">${_t("Night of")} ${esc(dm(t.night))} · ${_t("Location from")} ${esc(t.site)}</span></div></div></div>`:'');
+      <span class="muted small">${_t("Night of")} ${esc(dm(t.night))} · ${esc(t.site)}</span></div></div></div>`:'');
   wireOvHead(box,()=>renderTonight(t));
 }
 function tonightSvg(t){
@@ -2396,10 +2453,10 @@ function teardownGrid(){
 }
 function layoutGrid(reset){
   const g=$('#vgrid');if(!g)return;
-  const pad=FV.group?18:0,W=g.clientWidth-2*pad,gap=12,vg=16,minW=W<700?Math.min(FV.size,Math.max(100,W/2-gap)):FV.size;
+  const pad=FV.group?20:0,W=g.clientWidth-2*pad,gap=12,vg=16,minW=W<700?Math.min(FV.size,Math.max(100,W/2-gap)):FV.size;
   const cols=Math.max(1,Math.floor((W+gap)/(minW+gap))),tw=(W-(cols-1)*gap)/cols,th=Math.round(tw*2/3),rh=th+vg;
   // rows: one card per group (header + tile rows); pos[i] = [x, y] of every tile
-  const rows=[],pos=new Array(FV.view.length),HH=62,CG=24;let y=0,i=0;
+  const rows=[],pos=new Array(FV.view.length),HH=53,CG=16;let y=0,i=0;
   const groups=FV.group?FV.groups:[{items:FV.view}];
   for(const gr of groups){
     const row=FV.group?{h:true,y,label:gr.label,key:gr.key,closed:gr.closed,g:gr,height:HH}:null;
@@ -3137,10 +3194,10 @@ function drawGallery(){
   if(!total){b.innerHTML=GV.pid===S.P.id?`<div class="empty"><div class="t">${_t("No images yet")}</div><div class="x">${_t("Your stacks appear here once they are finished, along with images you add or put into the project folder. You can choose an image as the project picture for the start page")}.</div></div>`:`<div class="live">${ic('spinner','s14 spin')} ${_t("Loading gallery")} …</div>`;return;}
   b.innerHTML=`<div class="gtiles2">${run.map(runTile).join('')}
     ${stacks.map(s=>`<button type="button" class="gx2 stk${s.status==='done'?'':' fail'}" data-sid="${s.id}" title="${esc(s.name+(s.error?' – '+s.error:''))}"><span class="ph"><span class="noimg">${s.status==='done'?(s.missing?ic('warn')+_t("File missing"):s.quality&&s.quality.error?ic('image')+_t("no preview"):ic('spinner','spin')+_t("Calculating preview")):ic('error')+(s.status==='failed'?_t("Failed"):_t("Cancelled"))}</span>
-        ${s.preview_url?`<img loading="lazy" alt="" src="${esc(s.preview_url)}">`:''}<span class="badges">${s.cover?`<span class="pill info">${ic('star','tiny')} ${_t("Project picture")}</span>`:''}${s.missing?('<span class="pill err">'+_t("File missing")+'</span>'):''}</span></span>
+        ${s.preview_url?`<img loading="lazy" alt="" src="${esc(s.preview_url)}">`:''}<span class="badges">${s.missing?('<span class="pill err">'+_t("File missing")+'</span>'):''}</span></span>
       <span class="gn">${esc(stackTitle(s))}</span><span class="gm">${esc(s.status==='done'?[s.hours?hrs(s.hours)+' h':'',s.size_bytes?bytes(s.size_bytes):'',s.imported?_t("imported"):s.settings&&s.settings.origin==='mcp'?_t("via Claude"):''].filter(Boolean).join(' · ')||ymd(s.created_at):s.error||'')}</span></button>`).join('')}
     ${imgs.map(a=>`<div class="gx2 gt${a.missing?' miss':''}" data-aid="${a.id}"><button type="button" class="ph" data-gi="${a.id}" title="${esc(a.path)}"><span class="noimg">${ic(a.missing?'warn':'image')}${a.missing?_t("File not found"):esc(EXTN[a.ext]||a.ext.toUpperCase())+(' – '+_t("no preview"))}</span>
-        <img loading="lazy" alt="" src="${esc(a.thumb_url)}" onerror="this.remove()"><span class="badges">${a.cover?`<span class="pill info">${ic('star','tiny')} ${_t("Project picture")}</span>`:''}${a.missing?('<span class="pill err">'+_t("File missing")+'</span>'):''}</span></button>
+        <img loading="lazy" alt="" src="${esc(a.thumb_url)}" onerror="this.remove()"><span class="badges">${a.missing?('<span class="pill err">'+_t("File missing")+'</span>'):''}</span></button>
       <div class="ga"><button type="button" class="btn sm icon${a.cover?' on':''}" data-gcover="${a.id}" title="${a.cover?_t("Reset project picture"):_t("As project picture")}" aria-label="${_t("As project picture")}">${ic('star','s14')}</button>
         <button type="button" class="btn sm icon" data-grm="${a.id}" title="${_t("Remove from the gallery (the file stays")})" aria-label="${_t("Remove from the gallery")}">${ic('close','s14')}</button></div>
       <span class="gn">${esc(a.name)}</span><span class="gm">${esc([ymd(a.added_at),bytes(a.size)].join(' · '))}</span></div>`).join('')}</div>`;
@@ -3314,7 +3371,7 @@ function pcVal(k,v){
   if(v==null)return k==='flat_ok'?_t("open"):_t("Automatic");
   if(k==='flat_ok'&&typeof v==='object')return Object.keys(v).map(n=>(_t("night")+' ')+dm(n)).join(', ');
   if(k==='top_percent')return (_t("best")+' ')+v+' %';
-  if(k==='enabled')return v?'an':_t("off");
+  if(k==='enabled')return v?_t("on"):_t("off");
   if(k==='flats'&&typeof v==='object')return Object.entries(v).map(([n,c])=>(_t("night")+' ')+dm(n)+': '+(c==='none'?_t("none"):String(c).startsWith('m:')?_t("Master from the library"):(_t("Flats from")+' ')+dm(String(c).split('|')[1]||''))).join(', ')||_t("Automatic");
   if(typeof v==='boolean')return v?_t("On"):_t("Off");
   const L=SETL[k];if(L&&L[1]==='sel'){const o=L[2].find(x=>x[0]===v);if(o)return o[1];}
@@ -3337,9 +3394,12 @@ function histDetails(i){
 }
 function timelineHtml(items,withProject){
   if(!items.length)return `<div class="empty"><div class="t">${_t("Nothing happened yet")}</div><div class="x">${_t("This shows what Astor finds and does: new captures per night and filter, stacks, your decisions")}.</div></div>`;
+  // one card per day, with the same header as all other cards
   let last='',out='';
+  const heads=[];
   for(const i of items){
-    const g=dayGroup(i.at);if(g!==last){out+=`<div class="tlhd">${esc(g)}</div>`;last=g;}
+    const g=dayGroup(i.at);if(g!==last){if(last)out+='</div></section>';heads.push(0);out+=`<section class="card tday"><div class="tdh"><h3>${esc(g)}</h3><span class="muted">@@N${heads.length-1}@@</span></div><div class="tl">`;last=g;}
+    heads[heads.length-1]++;
     // today and yesterday: time of day (less than an hour: “5 minutes ago”), otherwise relative
     const t=new Date(Date.parse(i.at)),fresh=Date.now()-t<3600e3;
     const when=fresh||!(g===_t("Today")||g===_t("Yesterday"))?agoLong(i.at):(g===_t("Yesterday")?(_t("yesterday")+' '):'')+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0');
@@ -3353,7 +3413,8 @@ function timelineHtml(items,withProject){
         ${det?`<div class="td">${esc(det)}</div>`:''}
         ${op?`<div class="hdet">${det2}${linked?`<button class="btn sm" data-hgo>${ic('next','s14')} ${_t("Open")}</button>`:''}</div>`:''}</div></div>`;
   }
-  return `<div class="tl">${out}</div>`;
+  if(last)out+='</div></section>';
+  return `<div class="tdays">${out.replace(/@@N(\d+)@@/g,(m,k)=>esc(plural(heads[+k],_t("event"),_t("events"))))}</div>`;
 }
 async function loadTimeline(pid){
   const q=new URLSearchParams({limit:HV.limit});if(pid!=null)q.set('project',pid);
@@ -3367,7 +3428,7 @@ async function renderProjectHistory(box){
   if(S.route.tab!=='history'||!box.isConnected||!S.P||S.P.id!==pid)return;
   box.innerHTML=`<div class="sec" style="gap:14px"><div class="toolbar"><div class="seg" id="hSeg">${HFILT.map(([k,l])=>`<button data-k="${k}" class="${HV.filter===k?'on':''}">${l}</button>`).join('')}</div>
     <span class="grow"></span><a class="lnk" href="#/verlauf">${_t("History of all projects")} ${ic('next','s14')}</a></div>
-    <div class="card" style="padding:14px 18px">${timelineHtml(hFilter(h),false)}</div></div>`;
+    ${timelineHtml(hFilter(h),false)}</div>`;
   wireTimeline(box,()=>renderProjectHistory(box));
   $$('#hSeg button').forEach(b=>b.onclick=()=>{HV.filter=b.dataset.k;renderProjectHistory(box);});
 }
@@ -3378,7 +3439,7 @@ async function renderGlobalHistory(){
   if(S.route.view!=='history')return;
   $('#gHist').innerHTML=`<div class="sec" style="gap:14px"><div class="toolbar"><div class="seg" id="hSeg">${HFILT.map(([k,l])=>`<button data-k="${k}" class="${HV.filter===k?'on':''}">${l}</button>`).join('')}</div>
       <select id="hProj" aria-label="${_t("project")}"><option value="">${_t("All projects")}</option>${S.projects.map(p=>`<option value="${p.id}" ${String(p.id)===HV.project?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
-    <div class="card" style="padding:14px 18px">${timelineHtml(hFilter(h),true)}</div>
+    ${timelineHtml(hFilter(h),true)}
     ${h.length>=HV.limit?`<button class="btn" id="hMore" style="align-self:center">${_t("Load older entries")}</button>`:''}</div>`;
   wireTimeline($('#gHist'),()=>renderGlobalHistory());
   $$('#hSeg button').forEach(b=>b.onclick=()=>{HV.filter=b.dataset.k;renderGlobalHistory();});

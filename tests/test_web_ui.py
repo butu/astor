@@ -197,8 +197,8 @@ def test_start_page_tiles_search_sort_months_and_new_project(page, app, tmp_path
     tiles = page.locator(".tile[data-pid]")
     expect(tiles).to_have_count(3)
     vdb = page.locator(".tile[data-pid]", has_text="vdB 131")
-    expect(vdb.locator(".hrs b")).to_have_text("1,0")                            # 6 Lights à 10 min
-    expect(vdb.locator(".fbr")).to_have_count(2)                                  # HaO3 + RGB
+    expect(vdb.locator(".th")).to_have_text("1,0 h")                            # 6 Lights à 10 min
+    expect(vdb.locator(".fbar1 i")).to_have_count(2)                                  # HaO3 + RGB
     expect(page.locator(".tile", has_text="Herz-Nebel").locator(".pill.err")).to_contain_text("Quelle offline")
     # sort by total exposure: Heart Nebula (40 × 5 min, minus rejected) first
     page.select_option("#sort", "hours")
@@ -233,7 +233,7 @@ def test_start_page_tiles_search_sort_months_and_new_project(page, app, tmp_path
     expect(page).to_have_url(re.compile(r"#/p/\d+$"))
     expect(page.locator("#pName")).to_have_text("Neu")
     assert app.core.tasks.wait_idle(60)
-    expect(page.locator(".pmeta")).to_contain_text("6 Frames", timeout=10000)
+    expect(page.locator(".pmeta")).to_contain_text("6 von 7 Lights verwendet", timeout=10000)
     expect(page.locator("#tind")).to_contain_text("Alles erledigt")
     folders = app.core.project(pid_of(app, "Neu"))["folders"]
     assert folders[0]["path"].endswith("vdB 131")
@@ -626,7 +626,7 @@ def test_gallery_stacks_note_cover_and_delete(page, app):
     expect(page.locator("#gv")).to_be_hidden()
     # project image → the start page shows the stack preview
     menu(page, good, "Als Projektbild")
-    expect(good.locator(".pill", has_text="Projektbild")).to_be_visible()
+    _wait(lambda: any(s.get("cover") for s in app.core.stacks(pid)))
     page.goto(app.url + "#/")
     ph = page.locator(".tile[data-pid='%d'] .ph" % pid)
     expect(ph).to_have_attribute("style", re.compile(r"/api/stacks/%d/preview" % b))
@@ -708,7 +708,7 @@ def test_gallery_add_folder_cover_on_start_tile_and_missing(page, app, tmp_path)
     first = page.locator(".gt[data-aid]", has_text="Iris final.jpg")
     first.hover()
     first.locator("[data-gcover]").click()
-    expect(first.locator(".pill", has_text="Projektbild")).to_be_visible()
+    expect(first.locator("[data-gcover].on")).to_be_visible()                  # the star marks the project picture
     # file missing
     os.remove(single)
     from astrostack import gallery
@@ -736,7 +736,7 @@ def test_history_timeline_project_and_global(page, app):
     app.core.db.execute("UPDATE events SET at = ? WHERE id = (SELECT MAX(id) FROM events WHERE kind = 'stack_done' "
                         "AND project_id = ?)", (ten_days, pid))
     page.goto(app.url + "#/p/%d/history" % pid)
-    tl = page.locator(".tl")
+    tl = page.locator(".tdays")
     expect(tl).to_contain_text("neue Lights")
     expect(tl).to_contain_text("Gestackt: HaO3 12 h")
     expect(tl).to_contain_text("Stacken fehlgeschlagen: RGB")
@@ -769,9 +769,9 @@ def test_history_timeline_project_and_global(page, app):
     expect(page.locator("h1")).to_have_text("Verlauf")
     page.locator("#hSeg button", has_text="Alles").click()
     expect(page.locator("#gHist .tp").first).to_be_visible()
-    expect(page.locator("#gHist .tl")).to_contain_text("Herz-Nebel")
+    expect(page.locator("#gHist .tdays")).to_contain_text("Herz-Nebel")
     page.select_option("#hProj", str(pid))
-    expect(page.locator("#gHist .tl")).not_to_contain_text("Herz-Nebel")
+    expect(page.locator("#gHist .tdays")).not_to_contain_text("Herz-Nebel")
     page.locator("#gHist .tp").first.click()
     expect(page).to_have_url(re.compile(r"#/p/%d/history$" % pid))
 

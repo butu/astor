@@ -346,7 +346,7 @@ def test_overview_nights_sort_rig_info_and_report(page, app):
     row = page.locator(".rstack .nrow").first
     expect(row.locator(".pill")).to_be_visible(timeout=20000)                # quality is computed
     row.click()
-    expect(page.locator(".nb .nwhy")).to_contain_text("Frames")
+    expect(page.locator(".nb .nstat")).to_contain_text("Frames")
     # sortable columns: second click reverses
     head = page.locator(".rstack").first.locator("[data-rsort='eff']")
     head.click()
@@ -585,12 +585,9 @@ def test_home_tile_shows_clear_state_and_accordion_heads_click_everywhere(page, 
     cl = next(p for p in app.core.projects() if p["id"] == pid)["clear"]
     assert cl, [p["clear"] for p in app.core.projects()]
     lv = cl["level"]
-    icon = page.locator(".tile[data-pid='%d'] .tcl" % pid)
-    expect(icon).to_have_class(re.compile({"ok": "okc", "warn": "warnc", "err": "errc"}[lv]))
-    if lv == "ok":
-        expect(icon).to_have_attribute("title", "Alles geklärt")
-    assert page.evaluate("clearIcon(null)") == ""
-    assert "warnc" in page.evaluate("clearIcon({level:'warn',problems:0,todo:2})")
+    pill = page.locator(".tile[data-pid='%d'] .tst" % pid)                   # state label on the picture
+    expect(pill).to_have_class(re.compile({"ok": "ok|neutral", "warn": "warn", "err": "err"}[lv]))
+    assert "Nächte noch nicht geprüft" in page.evaluate("projState({clear:{level:'warn',problems:0,todo:2}})[1]")
     page.goto(app.url + "#/p/%d/overview" % pid)
     assert app.core.tasks.wait_idle(60)          # opening re-checks the project; the card may be redrawn meanwhile
     card = page.locator("#srcCard")

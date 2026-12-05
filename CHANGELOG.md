@@ -3,6 +3,23 @@
 Newest version first. The section of the current version also appears in Astor's update dialog. Astor was called
 b2stacker before version 1.0; the entries below keep the old name.
 
+## 1.2.0 – 2026-12-05
+
+- **Start page clearer:** each tile shows its state on the picture ("Stacked 3 days ago", "2 nights not checked
+  yet"), name and hours in one line, and below the white exposure bar the filters with their hours and the number of
+  lights. A new **To do** list above the tiles names the projects that need attention, with a button straight to them.
+- **Project page tidier:** smaller title, the header says "158 of 175 lights used", the Frames tab shows the number of
+  lights. All collapsible sections (tonight, equipment, source folders, Frames groups) look and behave the same;
+  night rows are denser. All buttons have the same rounded corners.
+- **Expanded night redesigned:** the assessment is plain text instead of a warning box; below it the key figures
+  (frames, exposure, moon, FWHM, altitude, sensor) with their info icons and the flats block. The new altitude chart
+  shows 0–90° with the 30° minimum, the capture window in green on the object's curve, one tick per frame (red = not
+  used), the moon with its illumination, twilight and the highest point. The frames follow below a divider.
+- **History:** one card per day with the number of events.
+- **Gallery:** the "Project picture" badge is gone; the star marks the project picture.
+- English interface: "Stack RGB" button, "Effective", dates, moon rise/set and the location source were partly German;
+  now translated.
+
 ## 1.1.0 – 2026-12-05
 
 - **Image type per source folder:** when adding a folder (and in the new project dialog) choose "Detect

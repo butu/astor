@@ -762,7 +762,7 @@ def test_tonight_visibility(proj, tmp_path, monkeypatch):
     p2 = co.create_project("Mit Koordinaten", [str(folder)])
     assert co.tasks.wait_idle(60)
     t = co.tonight(p2["id"], "2026-11-06")
-    assert t["available"] and t["site"] == "Aufnahmen" and t["best"] and t["target"] == "vdB 131"
+    assert t["available"] and t["site"] == "Standort aus den Aufnahmen" and t["best"] and t["target"] == "vdB 131"
 
 
 def test_reveal_in_explorer_only_known_files(proj, tmp_path, monkeypatch):

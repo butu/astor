@@ -439,9 +439,9 @@ class Core:
             lat, lon, elev = s.site_lat, s.site_lon, s.site_elev
         except Exception:  # noqa: BLE001
             lat = lon = elev = None
-        src = tr("Settings")
+        src = tr("Location from the settings")
         if lat is None or lon is None:
-            lat, lon, elev, src = meta.site_lat, meta.site_lon, meta.site_elev, tr("Captures")
+            lat, lon, elev, src = meta.site_lat, meta.site_lon, meta.site_elev, tr("Location from the captures")
         if lat is None or lon is None:
             return dict(available=False, why=tr("No location – enter one in the settings."))
         key = (pid, round(lat, 3), round(lon, 3), round(meta.ra, 3), round(meta.dec, 3), night,

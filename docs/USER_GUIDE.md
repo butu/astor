@@ -47,10 +47,11 @@ settings and the working directory stay as they are.
 
 ## 2. Projects
 
-The **start page** shows all projects as tiles with exposure hours per filter, the last stack and notes ("Source
-offline", "3 new nights since the last stack"). Next to the name you see whether everything is **clear**: green tick =
-all nights clear, yellow warning sign = something to check, red sign = flats missing (details on hover). Search by name
-or object, sort, group by month. Collapsible sections open with a click anywhere on their header.
+The **start page** shows all projects as tiles with the total exposure, one bar with the share of each filter, the
+hours per filter, the number of lights and notes ("Source offline", "3 new nights since
+the last stack"). A label on the picture tells the state: when it was stacked, how many nights still need a check, or
+that flats are missing. Above the tiles, **To do** lists the projects with nights to check or problems and those never
+stacked, each with a button that opens the project. Search by name or object, sort, group by month. Collapsible sections open with a click anywhere on their header.
 
 **New project** → name, optionally a description, and one or more folders with captures. Lights, flats, bias and darks
 may be mixed in subfolders: Astor detects the type **from the header**, never from the folder name. If a folder holds
