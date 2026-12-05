@@ -34,6 +34,7 @@ class Settings:
     keep_awake: bool = True
     cleanup_intermediate: bool = True
     open_results: bool = True                  # open the results in PixInsight at the end
+    solo_accordions: bool = False              # UI: only one accordion per group open at a time
     min_free_ram_gb: float = 8.0
     language: str = ""                         # "en", "de" or "" = the system language
     backup_dir: str = ""                       # additional place for database backups; empty = only system/backup

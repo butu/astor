@@ -68,7 +68,7 @@ def check(force: bool = False, fetch=_get_json) -> dict:
         rel = fetch(API)
         tag = rel.get("tag_name") or ""
         asset = next((a for a in rel.get("assets", []) if a.get("name") == ASSET), None)
-        info.update(latest=tag.lstrip("vV"), notes=(rel.get("body") or "")[:3000], page=rel.get("html_url"),
+        info.update(latest=tag.lstrip("vV"), notes=(rel.get("body") or "")[:20000], page=rel.get("html_url"),
                     published=rel.get("published_at"), url=asset and asset.get("browser_download_url"),
                     size=asset and asset.get("size"))
         info["newer"] = bool(asset) and is_newer(tag)

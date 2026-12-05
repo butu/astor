@@ -1,7 +1,32 @@
 # Changelog
 
-Newest version first. The section of the current version also appears in Astor's update dialog. Astor was called
-b2stacker before version 1.0; the entries below keep the old name.
+Newest version first (German: [CHANGELOG.de.md](CHANGELOG.de.md)). The section of the current version also appears
+in Astor's update dialog. Astor was called b2stacker before version 1.0; the entries below keep the old name.
+
+## 1.3.0 – 2026-12-05
+
+- **Several months open at once:** on the start page, grouped by month, any number of months can be open. The new
+  setting **Solo mode for lists** brings back the old behaviour everywhere: only one month, filter or night of a group
+  open at a time.
+- **The "To do" box above the tiles is gone** – each tile still shows its state on the picture.
+- **One colour per filter, everywhere:** swatches, the cards, the night chart and the detailed report use the same,
+  distinct colours (before, R and Hα looked the same and the report coloured by order). L light grey, R red, G green,
+  B blue, Hα pink, OIII cyan, SII orange, dual band purple, colour camera yellow.
+- **Moon with its phase:** next to the illumination each night shows a small moon picture, waxing or waning; also in
+  "Tonight".
+- **Clearer night chart:** the time outside the astronomical night is shaded, and its start and end are marked with the
+  time. The captured span is drawn in the filter colour instead of green across the whole chart; frames not used are
+  grey. "Tonight" marks the astronomical night the same way.
+- **Reference values in the help:** the info icons for FWHM, object altitude, sensor temperature and moon say what
+  counts as good, medium or poor (e.g. FWHM below 2.5″ good, above 4″ poor).
+- **"2 missing" is now "2 files missing"** – a click lists the files that are no longer at their original place, with a
+  button to analyse again.
+- **Gallery:** an opened image is always shown in full resolution (before, stacks showed only their preview). Adding
+  images is down to one option, **Add folder …**; stacks from other programs stay under the project menu → Import
+  stacks.
+- **What's new, nicer:** the update dialog shows the changes formatted and in your language; the changelog now also
+  exists in German (`CHANGELOG.de.md`).
+- **New README** with screenshots; the details stay in `docs/`.
 
 ## 1.2.0 – 2026-12-05
 

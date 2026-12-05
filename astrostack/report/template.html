@@ -45,7 +45,7 @@ h2{font-size:16px;margin:0 0 12px;font-weight:600}
 .kpi .value{font-size:32px;font-weight:650;letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums}
 .kpi .value small{font-size:15px;font-weight:500;color:var(--text-secondary)}
 .kpi .foot{color:var(--text-muted);font-size:12px;margin-top:2px}
-.dot{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
+.dot{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
 .two{grid-template-columns:1fr 1fr}
 @media (max-width:860px){.two{grid-template-columns:1fr}}
 .chartbox{position:relative;height:260px}
@@ -277,8 +277,20 @@ function _t(s,vars){let r=I18N.strings[s];if(r==null)r=s.replace(/ \((report|com
   for(const el of document.querySelectorAll('[title],[aria-label]'))for(const a of ['title','aria-label']){const v=el.getAttribute(a);if(v&&I18N.strings[v]!=null)el.setAttribute(a,I18N.strings[v]);}
 })();
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const SLOTS = ['--s1','--s2','--s3','--s4','--s5'];
-const fcolor = f => css(SLOTS[Math.max(0,D.filters.indexOf(f)) % SLOTS.length]);
+/* ONE colour per filter, the same as in the app (astrostack/web/static/index.html: FCOL, fkind) */
+const FCOL={l:'#deddda',rgb:'#f6d32d',r:'#ed333b',g:'#57e389',b:'#3584e4',ha:'#ff5c8a',oiii:'#33c7de',sii:'#ff9f1c',hao3:'#c061cb',so3:'#b5835a'};
+function fkind(name){
+  const n=String(name||'').toLowerCase().replace(/[\s_\-\/]+/g,'');
+  if(/^(s(ii|2)).*o(iii|3)|sho/.test(n))return 'so3';
+  if(/h(a|alpha).*o(iii|3)|^hao3|extreme|enhance|alpt|duo|quad|dualband|nbz|l-?ultimate/.test(n))return 'hao3';
+  if(/^(ha|halpha|hα|h)$/.test(n)||/^ha\d/.test(n))return 'ha';
+  if(/^(oiii|o3)/.test(n))return 'oiii';
+  if(/^(sii|s2)/.test(n))return 'sii';
+  if(/^(l|lum|luminance|clear)$/.test(n))return 'l';
+  if(/^(r|red)$/.test(n))return 'r';if(/^(g|green)$/.test(n))return 'g';if(/^(b|blue)$/.test(n))return 'b';
+  return 'rgb';
+}
+const fcolor = f => FCOL[fkind(f)] || FCOL.rgb;
 const STATUS = {ok:[_t('OK (report)'),'b-good'], warn:[_t('Hint'),'b-warning'], suggest:[_t('Excluded automatically'),'b-serious'], rejected:[_t('Excluded by hand/by folder'),'b-muted'], error:[_t('Measurement failed'),'b-critical']};
 // unknown statuses from newer analyses must render as text instead of crashing the report
 const st = s => STATUS[s] || [String(s||_t('unknown')),'b-muted'];

@@ -5,116 +5,77 @@
 
 # Astor – Astrophotography Organizer
 
-Review, rate and stack astrophotography raw data with **PixInsight** – automatically, traceably,
-with a click or through an AI assistant. Original files are never modified.
+[![tests](https://github.com/butu/b2stacker/actions/workflows/tests-windows.yml/badge.svg)](https://github.com/butu/b2stacker/actions/workflows/tests-windows.yml)
+[![release](https://img.shields.io/github/v/release/butu/b2stacker?label=release)](https://github.com/butu/b2stacker/releases/latest)
+![Windows](https://img.shields.io/badge/platform-Windows-blue.svg)
+![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)
 
-The user interface is available in **English and German** (Settings → Language; by default it follows the system
-language).
+Astor keeps your astrophotography captures in order. You point it at the folders your capture software writes (NINA,
+ASIAIR, Ekos, SharpCap …), and it reads, measures and rates every frame, matches flats, darks and bias, and stacks
+with **PixInsight** (WBPP) at a click – with a plain reason for every decision. Your original files are never changed.
 
-📖 **Documentation**
+It runs on your own Windows PC, in English or German.
 
-| | |
-|---|---|
-| [User guide](docs/USER_GUIDE.md) | Step by step: projects, frames, stacking, settings, self-test, NAS |
-| [Architecture](docs/ARCHITECTURE.md) | How the app is built: database, jobs, pipeline, handover to PixInsight, UI |
-| [Findings](docs/FINDINGS.md) | Lessons from real data and WBPP quirks (dated) |
-| [Changelog](CHANGELOG.md) | What changed in which version |
-| [Agent guide](AGENTS.md) | Short reference for AI agents and developers |
+![Start page with all projects](docs/images/start.png)
 
-Astor was called **b2stacker** before version 1.0. An installed b2stacker updates itself to Astor and then offers to
-move to its new place; projects, settings and the Claude connection are kept.
+## Features
 
-## Getting started (Windows)
+- One project per object. Astor finds new nights by itself, reads the FITS/XISF headers and sorts the frames into
+  filters and nights.
+- Every light is measured (sharpness, star shape, stars, background) and rated against its night. Weak frames are left
+  out with a reason; you have the last word, and your choice survives every new analysis.
+- Each night shows its quality, the moon with its phase, the matching flats and a sky chart with the object's altitude
+  and the astronomical night.
+- Stacking runs PixInsight's WBPP in the background, one folder per stack. Masters are reused across projects in the
+  calibration library.
+- Stacks and your processed images live in the project gallery, with quality values, notes and a side-by-side
+  comparison.
+- A history in plain language, a detailed report per project, and a self-test with the real PixInsight.
+- Claude and other AI assistants can operate Astor over MCP; a phone on the home network can review frames and stack.
 
-Download **`Astor.exe`** from [Releases](https://github.com/butu/b2stacker/releases/latest) and double-click it
-(SmartScreen: "More info" → "Run anyway"). The start page offers to **install** Astor to
-`%LOCALAPPDATA%\Astor\` – this adds a Start menu shortcut and makes updates reliable. Astor opens in its own
-program window (WebView2); a second double-click brings the open window to the front.
+![A night with its key figures, flats and sky chart](docs/images/night.png)
 
-**Updates:** "Update x.y.z" appears in the top right → "Update now and restart". A small window shows the swap; if it
-fails, the previous version starts again.
+## How a project comes together
 
-On first start Astor asks for the **working directory** (a large, fast disk – not OneDrive) and for PixInsight.
+1. **Create a project** and choose the folders with your captures.
+2. **Astor works in the background:** it reads the headers, measures and rates the frames and builds a stacking plan.
+3. **Check the nights:** confirm or drop conspicuous frames (keys V and N), pick flats if needed.
+4. **Stack** with one click – PixInsight does the work, Astor shows the progress.
+5. **Compare and keep** the results in the gallery.
 
-## How it works
+![Frames of a project, grouped by night](docs/images/frames.png)
 
-1. **Create a project** – choose folders (NINA, ASIAIR, Ekos, SharpCap …). Frame type, filter and night come from the
-   FITS/XISF header.
-2. **Automatic in the background** – find new files, read headers, measure, rate, match calibration frames, and build
-   a plan with a reason for every WBPP setting. A watcher notices new nights by itself.
-3. **Review frames** – tile view without paging, large view with stars and zoom, keyboard (V/N/A/Del).
-4. **Stack** – one click; PixInsight + WBPP run in the background, one folder per stack in the project folder, masters
-   are reused across projects (calibration library).
-5. **Compare stacks** – quality values, notes, blend comparison with registration (also rotated).
-6. **Gallery and history** – processed images belong to the project, the history is in plain language.
+## Getting started
 
-Raw data is only read; the only exception is deleting frames marked for deletion after confirmation. Details:
-[User guide](docs/USER_GUIDE.md), internals: [Architecture](docs/ARCHITECTURE.md).
+Download **`Astor.exe`** from the [latest release](https://github.com/butu/b2stacker/releases/latest) and double-click
+it. Windows SmartScreen may warn the first time: "More info" → "Run anyway". The start page offers to install Astor to
+`%LOCALAPPDATA%\Astor\`, with a Start menu shortcut and reliable updates.
 
-## AI control (MCP)
+On first start Astor asks for a **working directory** (a large, fast disk – not OneDrive) and for PixInsight. Updates
+appear in the top right ("Update x.y.z") and install with one click.
 
-**Settings → AI control (MCP)** shows the address (`http://127.0.0.1:8775/mcp`) and key, plus ready-made entries for
-OpenCode, Claude Code and other tools. For the Claude desktop app, `Astor.exe mcp` forwards to the running
-program. Details: [User guide, section 12](docs/USER_GUIDE.md#12-control-by-claude-and-other-ai-tools).
+Astor was called **b2stacker** before version 1.0; an installed b2stacker updates itself to Astor and keeps projects,
+settings and the Claude connection.
 
-## Command line
+## Documentation
 
-All commands give machine-readable output with `--json` (before the command). The exe accepts the same commands
-(`Astor.exe --json projects`) – output goes to the calling console or redirection.
+| Topic                                              | Document                                        |
+| -------------------------------------------------- | ----------------------------------------------- |
+| Using Astor: projects, frames, stacking, settings  | [User guide](docs/USER_GUIDE.md)                |
+| Control by Claude and other AI tools (MCP)          | [User guide, section 12](docs/USER_GUIDE.md#12-control-by-claude-and-other-ai-tools) |
+| How it is built: database, jobs, WBPP handover      | [Architecture](docs/ARCHITECTURE.md)            |
+| Lessons from real data and WBPP quirks              | [Findings](docs/FINDINGS.md)                    |
+| What changed in which version                      | [Changelog](CHANGELOG.md) · [Deutsch](CHANGELOG.de.md) |
 
-| Command | Purpose |
-|---|---|
-| `Astor.exe` (no arguments) | program window |
-| `Astor web [--no-browser]` / `gui` | user interface in the browser, or only the server |
-| `Astor projects` · `project <p>` | all projects · overview of one project |
-| `Astor refresh <p>` | check for new or changed files now |
-| `Astor frames <p> [--type …] [--status …]` | frames with status, reason and measurements |
-| `Astor stack <p> [--runs …]` · `stacks <p>` | stack with PixInsight · stacks with quality values |
-| `Astor history [<p>]` | history in plain language |
-| `Astor mcp [--install]` | MCP server for AI assistants, or register it in the Claude desktop app |
-| `Astor logs [--kind error] [--project X] [--trace]` | log events |
-| `Astor settings [--set key=value]` | settings |
+Command line, development setup, building the exe and translations: [Development](docs/DEVELOPMENT.md). AI coding
+agents start with [AGENTS.md](AGENTS.md).
 
-The commands that change something talk to the running app (one job queue); it is started if needed.
+## Built with
 
-## Development
-
-Linux works for development without PixInsight; tests use a fake PixInsight that runs as a real process.
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e '.[dev]'
-python -m astrostack web --no-browser        # http://127.0.0.1:8775/
-python -m pytest -q
-```
-
-The JavaScript syntax checks need Node.js, the browser tests Playwright. On every branch the tests also run on Windows
-(`.github/workflows/tests-windows.yml`). Only the self-test in the app checks the real WBPP.
-
-Building the exe (Windows):
-
-```powershell
-py -m venv .venv
-.venv\Scripts\activate
-pip install -e .[dev]
-pip install pyinstaller
-pyinstaller packaging/astrostack.spec --noconfirm   # → dist/Astor.exe
-```
-
-Every push to `main` builds the exe on GitHub (Windows), tests it and publishes it as release `v<version>` (version in
-`astrostack/__init__.py`; the same version replaces the file).
-
-### Translations
-
-All source text is English. Translations live in `astrostack/locale/<lang>.json`, keyed by the English text. Python
-uses `tr("…")`, the browser UI `_t("…")`; `tests/test_i18n.py` fails when a text has no German translation.
+Python, NumPy, SciPy, Astropy, SQLite, pywebview and a single-page interface in plain HTML and JavaScript; stacking by
+PixInsight's WBPP.
 
 ## License
 
-Astor is free software: you can redistribute it and/or modify it under the terms of the
-[GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the License,
-or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY.
-
-Chart.js (MIT) is bundled under `astrostack/report/vendor/` so that the report works without internet.
-PixInsight is commercial software by Pleiades Astrophoto and is not part of this project.
+Astor is free software under the [GNU General Public License v3](LICENSE) (or later). Chart.js (MIT) is bundled for
+the offline report. PixInsight is commercial software by Pleiades Astrophoto and is not part of this project.

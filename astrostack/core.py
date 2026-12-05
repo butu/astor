@@ -265,6 +265,10 @@ class Core:
                                           "WHERE pf.project_id = ? AND f.missing_since IS NULL", (pid,)) or 0
         p["missing"] = self.db.value("SELECT COUNT(*) FROM files f JOIN project_files pf ON pf.file_id = f.id "
                                      "WHERE pf.project_id = ? AND f.missing_since IS NOT NULL", (pid,))
+        # which files those are (no longer at their place: moved or deleted) – the UI lists them on request
+        p["missing_files"] = [dict(path=r["path"], type=r["type"], since=r["missing_since"]) for r in self.db.query(
+            "SELECT f.path, f.type, f.missing_since FROM files f JOIN project_files pf ON pf.file_id = f.id "
+            "WHERE pf.project_id = ? AND f.missing_since IS NOT NULL ORDER BY f.path LIMIT 500", (pid,))] if p["missing"] else []
         p["decisions"] = dict(self.db.query("SELECT status, COUNT(*) FROM file_status WHERE project_id = ? "
                                             "GROUP BY status", (pid,)))
         p["plan"] = fplan.load_plan(self.db, pid)

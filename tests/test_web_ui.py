@@ -212,7 +212,8 @@ def test_start_page_tiles_search_sort_months_and_new_project(page, app, tmp_path
     page.fill("#q", "")
     expect(tiles).to_have_count(3)
     # by month: vdB 131 appears in July and in October
-    # accordion in solo mode (feedback 0.13.1): one month open, the newest at the start
+    # months as accordions, the newest open at the start; several can be open at once (feedback 5 Dec 2026) –
+    # only the setting "solo mode" keeps one month open
     page.locator("label.tog", has_text="Nach Monat").click()
     heads = page.locator(".hmon .acch")
     expect(heads).to_have_count(5)
@@ -220,8 +221,15 @@ def test_start_page_tiles_search_sort_months_and_new_project(page, app, tmp_path
     expect(page.locator(".hmon .acch[aria-expanded='true']")).to_have_count(1)
     expect(page.locator(".tile[data-pid]", has_text="vdB 131")).to_have_count(1)
     page.locator(".hmon .acch", has_text="Juli 2026").click()
+    expect(page.locator(".hmon .acch[aria-expanded='true']")).to_have_count(2)
+    expect(page.locator(".tile[data-pid]", has_text="vdB 131")).to_have_count(2)
+    # solo mode: opening a month closes the others
+    page.evaluate("S.boot.settings.solo_accordions=true")
+    page.locator(".hmon .acch", has_text="Juli 2026").click()              # close July
+    page.locator(".hmon .acch", has_text="Juli 2026").click()              # open it again – October closes
     expect(page.locator(".hmon .acch[aria-expanded='true']")).to_have_text(re.compile("Juli 2026"))
     expect(page.locator(".tile[data-pid]", has_text="vdB 131")).to_have_count(1)
+    page.evaluate("S.boot.settings.solo_accordions=false")
     page.locator("label.tog", has_text="Nach Monat").click()
     expect(page.locator(".hmon")).to_have_count(0)
 
@@ -700,7 +708,13 @@ def test_gallery_add_folder_cover_on_start_tile_and_missing(page, app, tmp_path)
     single = _img(str(tmp_path / "anders.jpg"), (90, 90, 90))
     page.goto(app.url + "#/p/%d/gallery" % pid)
     expect(page.locator("#gBody .empty")).to_contain_text("Noch keine Bilder")
-    add = lambda path: (menu(page, "#gMenu", "Pfad eingeben"), page.fill("#txtIn", path), page.click("#txtOk"))  # noqa: E731
+    # the gallery menu offers only "Add folder" (feedback 5 Dec 2026); the folder dialog is native, so the test adds
+    # through the same function the menu calls
+    page.click("#gMenu")
+    expect(page.locator("#selPop .mi")).to_have_count(1)
+    expect(page.locator("#selPop .mi")).to_contain_text("Ordner hinzufügen")
+    page.keyboard.press("Escape")
+    add = lambda path: page.evaluate("p => addImages([p])", path)  # noqa: E731
     add(str(d))
     expect(page.locator(".gt[data-aid]")).to_have_count(2)
     add(single)
@@ -752,7 +766,7 @@ def test_history_timeline_project_and_global(page, app):
     fd = page.locator(".tli[data-kind='files_discovered']").first
     fd.click()
     expect(fd.locator(".hdet")).to_contain_text("Nacht")
-    expect(page.locator(".tli .hdet")).to_have_count(1)                          # solo: the previous one is closed
+    expect(page.locator(".tli .hdet")).to_have_count(2)                          # several can be open (no solo mode)
     fd.locator("[data-hgo]").click()
     expect(page).to_have_url(re.compile(r"#/p/%d/frames$" % pid))
     # plan change with old → new

@@ -50,8 +50,12 @@ settings and the working directory stay as they are.
 The **start page** shows all projects as tiles with the total exposure, one bar with the share of each filter, the
 hours per filter, the number of lights and notes ("Source offline", "3 new nights since
 the last stack"). A label on the picture tells the state: when it was stacked, how many nights still need a check, or
-that flats are missing. Above the tiles, **To do** lists the projects with nights to check or problems and those never
-stacked, each with a button that opens the project. Search by name or object, sort, group by month. Collapsible sections open with a click anywhere on their header.
+that flats are missing. Search by name or object, sort, group by month – several months can be open at once (unless
+**solo mode** is on, see Settings). Collapsible sections open with a click anywhere on their header.
+
+The project header sums up exposure, lights used and nights. If files of the project are no longer at their original
+place (moved, renamed, deleted, drive not connected), it says e.g. **"2 files missing"**; a click lists them, with a
+button to analyse again.
 
 **New project** → name, optionally a description, and one or more folders with captures. Lights, flats, bias and darks
 may be mixed in subfolders: Astor detects the type **from the header**, never from the folder name. If a folder holds
@@ -79,8 +83,10 @@ The rule everywhere: **quiet when everything is fine.** Notes and warnings only 
 or to know – "ready" or "fine" is not shown separately.
 
 The **overview** shows a **stack card** for each filter: at the top the exposure of the used lights and a bar per night
-(height = exposure, colour = quality), below it one row per night with exposure, quality (Good/Medium/Weak), moon and
-**status**. The **effective** exposure (weighted by noise – what the night is really worth) appears when you hover
+(height = exposure, colour = quality), below it one row per night with exposure, quality (Good/Medium/Weak), moon (with
+a small picture of its phase) and **status**. Every filter has one fixed colour – in the swatches, the cards, the night
+chart and the report: L light grey, R red, G green, B blue, Hα pink, OIII cyan, SII orange, Hα/OIII dual band purple,
+colour camera without filter yellow. The **effective** exposure (weighted by noise – what the night is really worth) appears when you hover
 over it; the hours always count the real exposure time. Clicking a column sorts, clicking the header collapses the
 card. A **double click** on a header (a filter card, a night, a group in the Frames tab) collapses all of its kind at
 once; another double click opens them all again. The status tells you what to do:
@@ -90,7 +96,10 @@ once; another double click opens them all again. The status tells you what to do
 - **Red, Flats missing:** this filter can only be stacked once you have chosen flats or confirmed "Without flats".
 
 Clicking a night shows its flats (selectable), the reasoning, measurements, the **sky path** and the **frames** of that
-night. **Looks good** confirms conspicuous flats; this holds until the night gets other flats. **Without flats …** works
+night. The info icons next to FWHM, altitude, sensor temperature and moon give rough reference values (good / medium /
+poor). The sky path shows the object's altitude, the moon and the captured span in the filter colour, one tick per
+frame (grey = not used); the time outside the astronomical night (sun above −18°) is shaded, and its start and end are
+marked with the time. **Looks good** confirms conspicuous flats; this holds until the night gets other flats. **Without flats …** works
 for one or for all affected nights. Both can be undone. You confirm conspicuous frames with **V** or sort them out with
 **N**.
 
@@ -239,12 +248,13 @@ click zooms; dragging next to the slider pans the image.
 
 ## 8. Gallery
 
-Processed images (JPEG, PNG, TIFF, PSD, XISF, FITS) belong to the project: in the gallery's **⋮** menu use **Add images
-…**, **Add folder …** or **Enter path …**, or simply put them into the project folder – the watcher finds them. The
+Processed images (JPEG, PNG, TIFF, PSD, XISF, FITS) belong to the project: in the gallery's **⋮** menu use **Add folder …**,
+or simply put them into the project folder – the watcher finds them. Stacks made with other programs are taken over as
+stacks with **Import stacks …** in the project menu. The
 files stay where they are. An image can become the **project picture** of the start page tile. "Remove from the
 gallery" only hides it.
 
-The large view shows everything about the image: pixel dimensions, channels, bit depth, image scale and field of view,
+Opened images are always shown in full resolution. The large view shows everything about the image: pixel dimensions, channels, bit depth, image scale and field of view,
 measured stars, FWHM, roundness, noise and background as well as the complete FITS header or the EXIF data. **Compare
 …** lays any two images on top of each other – for example the stack and your processed result – with a slider and the
 measured values side by side.
@@ -289,6 +299,7 @@ The gear in the top right:
 | Fallback location | Latitude, longitude, height – when the captures contain no location (night, moon position). |
 | Keep the PC awake | No sleep mode while stacking. |
 | Open the result | Open it in PixInsight after stacking. |
+| Solo mode for lists | Only one entry per group is open at a time (months on the start page, filters, nights): opening one closes the others. Off by default. |
 
 The whole interface can be enlarged in the top right (− 100 % +) or with **Ctrl + plus/minus/0** or **Ctrl + mouse
 wheel**; the setting is remembered.

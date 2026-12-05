@@ -213,12 +213,6 @@ h3{margin:0;font-size:16px;font-weight:700}
 .fbar1{display:flex;gap:2px;height:6px;border-radius:3px;overflow:hidden}.fbar1 i{display:block;min-width:4px;background:#fff}
 .tile .tf{display:inline-flex;align-items:center;gap:5px;margin-right:10px;white-space:nowrap}.tile .tf .fic{width:10px;height:10px;border-radius:3px}
 .tile .tmeta{justify-content:space-between;flex-wrap:nowrap;gap:8px;font-size:12.5px;opacity:.6}.tile .tmeta span{min-width:0}.tile .tmeta span:last-child{flex:none}
-.todo{overflow:hidden}.todoh{margin:0;padding:12px 16px;font-size:13px!important;font-weight:600;opacity:.65;border-bottom:1px solid var(--card-line)}
-.todor{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 16px;border-top:1px solid var(--div)}.todoh+.todor{border-top:0}
-.todor b{min-width:90px;max-width:220px;font-weight:600}.todot{flex:1 1 260px;opacity:.65;min-width:0}
-.todoi{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;flex:none}
-.todoi.warn{background:var(--warn-bg);color:var(--warn)}.todoi.err{background:var(--err-bg);color:var(--err)}.todoi.info{background:var(--info-bg);color:var(--info-2)}
-@media (max-width:640px){.todor{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:2px 10px}.todor b{max-width:none}.todot{grid-column:2/-1;grid-row:2;font-size:13px}.todor .btn{grid-column:3;grid-row:1}}
 .tile .tnr{display:flex;align-items:center;gap:8px;min-width:0}.tile .tnr .tn{flex:1;min-width:0}.tile .tcl{display:flex;flex:none}
 .tile .tn{font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .obj{font-size:12.5px;opacity:.5;font-weight:500;margin-left:6px}
@@ -344,7 +338,13 @@ h3{margin:0;font-size:16px;font-weight:700}
 .cmpbox{transform-origin:0 0}
 .hbtn.on{background:rgba(255,255,255,.16)}
 .hbtn.upd{background:var(--info-bg);color:var(--info-2);font-weight:700}
-#updDlg .notes{white-space:pre-wrap;max-height:260px;overflow:auto;background:var(--card);border-radius:8px;padding:10px 12px;font-size:13px}
+#updDlg{width:min(680px,94vw)}
+#updDlg .notes{max-height:52vh;overflow:auto;background:var(--card);border-radius:12px;padding:14px 18px;font-size:13.5px;line-height:1.55}
+.md>:first-child{margin-top:0}.md>:last-child{margin-bottom:0}
+.md h3,.md h4,.md h5{margin:14px 0 6px;font-size:15px;font-weight:700}.md h4,.md h5{font-size:14px}
+.md p{margin:8px 0;opacity:.85}.md ul,.md ol{margin:6px 0;padding-left:20px}.md li{margin:5px 0;opacity:.9}.md li::marker{color:var(--info)}
+.md b{color:#fff;opacity:1}.md code{font-family:var(--mono,ui-monospace,Consolas,monospace);font-size:12.5px;background:rgba(255,255,255,.08);padding:1px 5px;border-radius:4px}
+.md hr{border:0;border-top:1px solid var(--div);margin:14px 0}.md .mdl{text-decoration:underline dotted;cursor:help}
 .pbar{height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:8px}.pbar>div{height:100%;background:var(--accent)}
 .stinfo{font-size:13px;opacity:.75;text-wrap:pretty}
 .touchonly{display:none}
@@ -554,6 +554,9 @@ dialog.rep iframe{flex:1;border:0;width:100%;background:#1e1e1e;border-radius:0 
 .rcheck .ct{font-weight:600}.rcheck .cx2{opacity:.8;margin-top:2px;line-height:1.45}
 .rcheck .ca{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;opacity:.55}
 dialog.ask{width:min(360px,92vw);background:#262626;border-radius:16px}
+.missl{border:0;background:none;padding:0;font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:4px;color:var(--warn)!important;text-decoration:underline dotted;text-underline-offset:3px}
+.missl2{display:flex;flex-direction:column;gap:2px;max-height:55vh;overflow:auto}
+.missr{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--div);font-size:13px}
 dialog.ask .at{padding:24px 22px 18px;text-align:center;display:flex;flex-direction:column;gap:8px}
 dialog.ask .at b{font-size:18px}
 dialog.ask .at div{font-size:14px;opacity:.8;text-wrap:pretty;white-space:pre-line}
@@ -804,7 +807,12 @@ svg.sky{width:100%;height:auto;display:block;background:#0d0d0f;border-radius:10
 .leg.big{gap:8px 22px;margin-top:12px;font-size:14px}.leg.big span{gap:8px}
 .leg i{flex:none}.leg .l1{width:16px;height:3px;border-radius:2px;background:#78aeed}.leg .l2{width:16px;border-top:2px dashed rgba(255,255,255,.7)}
 .leg .l3{width:14px;height:9px;border-radius:2px;background:rgba(255,255,255,.14)}.leg .l4{width:8px;height:8px;border-radius:999px}.leg .l4.ok{background:var(--ok)}.leg .l4.no{background:var(--err)}
-.leg .l5{height:14px;border-left:2px solid #f6d32d}.leg .l7{width:14px;height:4px;border-radius:2px;background:#8ff0a4}.leg .l8{width:6px;height:10px;border-radius:1.5px;background:#ff938c}.leg .l6{width:18px;border-top:1.5px dashed rgba(255,255,255,.45)}
+.leg .l1.lo{background:rgba(237,237,237,.5)}.leg .l9{height:12px;border-left:1.5px dashed #c0bfbc}
+.moonv{display:inline-flex;align-items:center;gap:6px}.moonic{flex:none;vertical-align:-3px}
+.tscale{display:flex;flex-direction:column;gap:3px;margin:8px 0 2px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.05)}
+.tsr{display:grid;grid-template-columns:10px 70px 1fr;gap:8px;align-items:center;font-size:12.5px}.tsr b{font-weight:600}
+.tsd{width:8px;height:8px;border-radius:99px}.tsd.ok{background:var(--ok)}.tsd.warn{background:var(--warn)}.tsd.err{background:var(--err)}
+.leg .l5{height:14px;border-left:2px solid #f6d32d}.leg .l7{width:14px;height:4px;border-radius:2px;background:#8ff0a4}.leg .l8{width:6px;height:8px;border-radius:1.5px;background:#6e6e73}.leg .l6{width:18px;border-top:1.5px dashed rgba(255,255,255,.45)}
 .nfr{border-top:1px solid #26262a;display:flex;flex-direction:column;gap:4px}.nfh{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:44px;padding:0;cursor:pointer;font-size:14px}
 .nfh b{font-weight:600}.nfw{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600}.nfo{display:flex;align-items:center;gap:12px}
 .ngr{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
@@ -1002,6 +1010,9 @@ body.pv .lb .meta,body.pv .gv .meta{font-size:15px;gap:8px 16px;border-color:var
 <dialog id="cheatDlg" style="width:min(760px,94vw)"><div class="hd"><h2 id="cheatT">Cheat sheet</h2><button class="btn ghost icon" data-close aria-label="Close"></button></div>
   <div class="bd" id="cheatBody"></div></dialog>
 
+<dialog id="missDlg" style="width:min(760px,94vw)"><div class="hd"><h2 id="missT">Missing files</h2><button class="btn ghost icon" data-close aria-label="Close"></button></div>
+  <div class="bd" id="missBody"></div></dialog>
+
 <dialog id="askDlg" class="ask"><div class="at"><b id="askT"></b><div id="askX"></div></div>
   <div class="af"><button class="btn" id="askNo">Cancel</button><button class="btn" id="askOk">OK</button></div></dialog>
 
@@ -1129,7 +1140,9 @@ ICONS.dot='<circle cx="8" cy="8" r="4"/>';
 ICONS.clock2='<circle cx="8" cy="8" r="6.75" fill="none" stroke="currentColor" stroke-width="1.5"/><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M8 4.25V8h2.75"/>';
 
 // ---------- filter colours
-const FCOL={ha:'#e01b24',oiii:'#2190a4',sii:'#a51d2d',r:'#e01b24',g:'#2ec27e',b:'#3584e4',l:'#deddda'};
+/* ONE colour per filter, everywhere: swatches, run dots, night chart, report. Keep in sync with
+   astrostack/report/template.html (tests/test_filter_colors.py checks it). */
+const FCOL={l:'#deddda',rgb:'#f6d32d',r:'#ed333b',g:'#57e389',b:'#3584e4',ha:'#ff5c8a',oiii:'#33c7de',sii:'#ff9f1c',hao3:'#c061cb',so3:'#b5835a'};
 function fkind(name){
   const n=String(name||'').toLowerCase().replace(/[\s_\-\/]+/g,'');
   if(/^(s(ii|2)).*o(iii|3)|sho/.test(n))return 'so3';
@@ -1141,12 +1154,24 @@ function fkind(name){
   if(/^(r|red)$/.test(n))return 'r';if(/^(g|green)$/.test(n))return 'g';if(/^(b|blue)$/.test(n))return 'b';
   return 'rgb';
 }
-function fbg(name,deg){
-  const k=fkind(name),C=FCOL;deg=deg||135;
-  return {rgb:`linear-gradient(${deg}deg,${C.r} 0 33.3%,${C.g} 33.3% 66.6%,${C.b} 66.6%)`,
-    hao3:`linear-gradient(${deg}deg,${C.ha} 0 50%,${C.oiii} 50%)`,so3:`linear-gradient(${deg}deg,${C.sii} 0 50%,${C.oiii} 50%)`}[k]||C[k];
-}
+const fcol=name=>FCOL[fkind(name)]||FCOL.rgb;
+const fbg=name=>fcol(name);
+const hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join(',');
 const fic=(name,big)=>`<span class="fic${big?' lg':''}" style="background:${fbg(name)}"></span>`;
+// moon with its phase: lit fraction from the measured illumination, waxing/waning from the date of the night
+function moonAge(night){const t=Date.parse(String(night||'').slice(0,10)+'T23:00:00Z');if(isNaN(t))return null;
+  const P=29.530588853;return ((((t-Date.UTC(2000,0,6,18,14))/864e5)%P)+P)%P/P;}
+function moonIc(night,illum,sz){
+  if(illum==null)return '';
+  const il=Math.max(0,Math.min(1,illum/100)),a=moonAge(night),wax=a==null||a<.5,r=7,c=8,k=1-2*il,rx=(Math.abs(k)*r).toFixed(2),cres=k>0;
+  let d='';
+  if(il>=.985)d=`M${c},${c-r}A${r},${r} 0 1 1 ${c},${c+r}A${r},${r} 0 1 1 ${c},${c-r}Z`;
+  else if(il>.015)d=wax?`M${c},${c-r}A${r},${r} 0 0 1 ${c},${c+r}A${rx},${r} 0 0 ${cres?0:1} ${c},${c-r}Z`
+                       :`M${c},${c-r}A${r},${r} 0 0 0 ${c},${c+r}A${rx},${r} 0 0 ${cres?1:0} ${c},${c-r}Z`;
+  const tt=(il<.015?_t("New moon"):il>=.985?_t("Full moon"):wax?_t("Waxing moon"):_t("Waning moon"))+' · '+Math.round(illum)+' %';
+  return `<svg class="moonic" width="${sz||16}" height="${sz||16}" viewBox="0 0 16 16" role="img" aria-label="${esc(tt)}"><title>${esc(tt)}</title><circle cx="8" cy="8" r="7" fill="#2b2b30" stroke="rgba(255,255,255,.28)" stroke-width=".75"/>${d?`<path d="${d}" fill="#f2f0e6"/>`:''}</svg>`;
+}
+const moonTxt=(night,illum)=>illum==null?'–':`<span class="moonv">${moonIc(night,illum)}${Math.round(illum)} %</span>`;
 const ftag=(name,big)=>`<span class="ftag">${fic(name,big)}${esc(name||'?')}</span>`;
 
 // ---------- Server
@@ -1525,13 +1550,13 @@ function hashStr(s){let h=2166136261;for(const c of String(s))h=Math.imul(h^c.ch
 // placeholder: small starry sky with a nebula veil, the same per project (computed from the name)
 function placeholder(p){
   let h=hashStr(p.name);const rnd=()=>{h=Math.imul(h^(h>>>15),2246822507)>>>0;h=Math.imul(h^(h>>>13),3266489909)>>>0;return ((h^=h>>>16)>>>0)/4294967296;};
-  const f=(p.filters||[])[0],k=fkind(f?f.filter:''),col={ha:'224,27,36',oiii:'33,144,164',sii:'165,29,45',hao3:'190,40,70',so3:'120,40,90',l:'150,150,170'}[k]||'53,132,228';
+  const f=(p.filters||[])[0],k=fkind(f?f.filter:''),col=k==='rgb'?'53,132,228':hexRgb(FCOL[k]);   // colour camera: a blue veil looks better than yellow
   const stars=[];for(let i=0;i<26;i++){const x=(rnd()*100).toFixed(1),y=(rnd()*100).toFixed(1),r=rnd()<.15?1.6:.8,a=(.35+rnd()*.6).toFixed(2);
     stars.push(`radial-gradient(${r}px ${r}px at ${x}% ${y}%,rgba(255,255,255,${a}) 99%,transparent)`);}
   const nx=(20+rnd()*60).toFixed(0),ny=(25+rnd()*50).toFixed(0);
   return stars.join(',')+`,radial-gradient(60% 70% at ${nx}% ${ny}%,rgba(${col},.30),transparent 70%),radial-gradient(40% 50% at ${100-nx}% ${100-ny}%,rgba(${col},.12),transparent 70%),linear-gradient(160deg,#101018,#07070a)`;
 }
-// state of a project in one short line: [tone, text] – shown on the picture of the tile and in “To do”
+// state of a project in one short line: [tone, text] – shown on the picture of the tile
 function projState(p){
   const c=p.clear||{};
   if(c.level==='err')return ['err',c.problems===1?_t("1 problem: flats missing"):c.problems+(' '+_t("problems: flats missing"))];
@@ -1562,15 +1587,6 @@ function tile(p){
       <div class="tbusy" ${t?'':'hidden'}>${t?`${ic('spinner','s14 spin')}<span class="ell">${esc(taskText(t))}</span>`:''}</div>
     </div></button>`;
 }
-// “To do”: projects with nights to check or problems, and projects that were never stacked
-function todoHtml(){
-  const l=S.projects.filter(p=>p.lights&&((p.clear||{}).level==='err'||(p.clear||{}).level==='warn'&&(p.clear||{}).todo||!p.stacked_at));
-  if(!l.length)return '';
-  return `<section class="card todo"><h2 class="todoh">${_t("To do")} · ${l.length}</h2>${l.slice(0,6).map(p=>{const st=projState(p),chk=st[0]==='err'||st[0]==='warn';
-    return `<div class="todor"><span class="todoi ${chk?st[0]:'info'}">${ic(chk?(st[0]==='err'?'error':'warn'):'layers','s14')}</span><b class="ell">${esc(p.name)}</b>
-      <span class="todot">${esc(chk?st[1]+(p.stacked_at?'':' · '+_t("not stacked yet")):_t("All checked")+' · '+_t("not stacked yet"))}</span>
-      <a class="btn sm" href="#/p/${p.id}/overview">${chk?_t("Check nights"):_t("Open")}</a></div>`;}).join('')}</section>`;
-}
 function renderHome(){
   const v=$('#view');
   const b=S.boot||{};
@@ -1581,7 +1597,6 @@ function renderHome(){
     ${(b.settings_problems||[]).length?`<div class="banner warn">${ic('warn','s18')}<div class="grow bx">${esc(b.settings_problems.join(' · '))}</div></div>`:''}
     <div class="homehd"><div><h1>${_t("Projects")}</h1><p class="sub" id="homeSub"></p></div>
       <button class="btn primary" id="newBtn">${ic('plus')} ${_t("New project")}</button></div>
-    <div id="todo"></div>
     <div class="toolbar">
       <label class="search">${ic('search')}<input type="search" id="q" placeholder="${_t("Search name or object")}" aria-label="${_t("Search projects")}" value="${esc(S.home.q)}"></label>
       <select id="sort" aria-label="${_t("Sort")}">${Object.entries(SORTS).map(([k,[l]])=>`<option value="${k}" ${S.home.sort===k?'selected':''}>${l}</option>`).join('')}</select>
@@ -1605,7 +1620,6 @@ function renderTiles(){
   const list=all.filter(p=>!q||(p.name+' '+(p.object||'')+' '+(p.description||'')).toLowerCase().includes(q)).sort(SORTS[S.home.sort][1]);
   const total=all.reduce((s,p)=>s+(p.hours||0),0);
   $('#homeSub').textContent=all.length?plural(all.length,_t("project"),_t("Projects"))+' · '+hrs(total)+(' '+_t("h exposure in total")):'';
-  const td=$('#todo');if(td)td.innerHTML=todoHtml();
   const newTile=`<button class="tile new" id="newTile"><span class="plus">${ic('plus','s18')}</span><b>${_t("New project")}</b><span class="small muted">${_t("Choose folders – Astor does the rest in the background")}.</span></button>`;
   if(!all.length){
     box.innerHTML=`<div class="empty"><div class="t">${_t("No projects yet")}</div><div class="x">${_t("Create your first project: enter a name, choose folders with captures. Astor reads and measures everything in the background")}.</div>
@@ -1618,7 +1632,7 @@ function renderTiles(){
     const groups=new Map();
     for(const p of list){const ms=(p.months||[]).length?p.months:[''];for(const m of ms){if(!groups.has(m))groups.set(m,[]);groups.get(m).push(p);}}
     const keys=[...groups.keys()].sort((a,b)=>!a?1:!b?-1:a<b?1:-1);
-    // solo accordion: one month open – at first the newest
+    // months as accordions – at first the newest is open; several at once unless solo mode is on
     box.innerHTML=keys.map(k=>{const op=accIs('home',k,keys[0]);return `<div class="hmon">${accHead('home',k,op,esc(monthName(k)),plural(groups.get(k).length,_t("project"),_t("Projects")))}${op?`<div class="tiles">${groups.get(k).map(tile).join('')}</div>`:''}</div>`;}).join('');
     wireAcc(box,keys[0],renderTiles);
   }else box.innerHTML=`<div class="tiles">${list.map(tile).join('')}${q?'':newTile}</div>`;
@@ -1725,18 +1739,34 @@ function headMeta(p){
   const ng=new Set((((p.plan||{}).runs)||[]).flatMap(r=>r.nights||[])).size;
   const a=c.light?[hrs(t.hours)+(' '+_t("h exposure")),(t.lights||0)<c.light?_t("{n} of {m} lights used",{n:int(t.lights||0),m:int(c.light)}):plural(c.light,'Light','Lights'),plural(ng,_t("night"),_t("nights"))]:[Object.values(c).some(Boolean)?_t("no lights yet"):_t("no files yet")];
   if(c.neu)a.push(int(c.neu)+(' '+_t("not read yet")));
-  if(p.missing)a.push(int(p.missing)+(' '+_t("missing")));
   return a.join(' · ');
+}
+// files of the project that are no longer at their original place (moved or deleted) – a link to the list
+function missLink(p){
+  if(!p.missing||p._partial)return '';
+  return `<button type="button" class="missl" id="pMiss" title="${_t("These files are no longer at their original place – moved or deleted. Click for the list")}">${ic('warn','tiny')} ${p.missing===1?_t("1 file missing"):_t("{n} files missing",{n:int(p.missing)})}</button>`;
+}
+function openMissing(){
+  const p=S.P;if(!p)return;const l=p.missing_files||[];
+  const TYP={light:'Light',flat:'Flat',dark:'Dark',bias:'Bias',darkflat:'Dark flat'};
+  $('#missT').textContent=p.missing===1?_t("1 file missing"):_t("{n} files missing",{n:int(p.missing)});
+  $('#missBody').innerHTML=`<p class="small muted" style="margin:0 0 12px">${_t("Astor no longer finds these files at their original place – they were moved, renamed or deleted, or the drive is not connected. They are left out of stacking. If you moved them, add the new folder as a source folder; if the drive is back, analyse again")}.</p>
+    <div class="missl2">${l.map(f=>`<div class="missr"><span class="pill neutral">${esc(TYP[f.type]||f.type||'?')}</span><bdi class="mono ell" title="${esc(f.path)}">${esc(f.path)}</bdi><span class="small muted">${f.since?esc(ago(f.since)):''}</span></div>`).join('')}</div>
+    ${p.missing>l.length?`<p class="small muted">… ${_t("and {n} more",{n:int(p.missing-l.length)})}</p>`:''}
+    <div class="row" style="margin-top:14px"><span class="grow"></span><button class="btn" id="missRe">${_t("Analyze again")}</button></div>`;
+  $('#missRe').onclick=async()=>{onTask(await api('/api/projects/'+p.id+'/refresh',{}));$('#missDlg').close();};
+  $('#missDlg').showModal();
 }
 function renderHead(){
   const p=S.P,h=$('#pHead');if(!h||!p)return;
   if(h.querySelector('input,textarea'))return;           // being edited right now: do not overwrite
   const t=S.projects.find(x=>x.id===p.id)||p,cov=coverUrl(t);
   h.innerHTML=`<div class="pcov" style="background:${cov?`#000 url('${esc(cov)}') center/cover`:placeholder(t)}"></div>
-    <div class="pl"><div class="pt"><div class="pn"><h1 id="pName">${esc(p.name)}</h1><span class="pmeta">${esc(headMeta(p))}</span></div><button type="button" class="editbtn" id="pRen" title="${_t("Rename")}" aria-label="${_t("Rename")}">${ic('edit')}</button></div>
+    <div class="pl"><div class="pt"><div class="pn"><h1 id="pName">${esc(p.name)}</h1><span class="pmeta">${esc(headMeta(p))}${missLink(p)}</span></div><button type="button" class="editbtn" id="pRen" title="${_t("Rename")}" aria-label="${_t("Rename")}">${ic('edit')}</button></div>
       ${p.description?`<p class="pdesc" id="pDesc" title="${_t("Click to edit")}">${esc(p.description)}</p>`:''}</div>
     <button type="button" class="btn icon" id="pMenu" title="${_t("More actions")}" aria-label="${_t("More actions")}">${ic('more')}</button>`;
   $('#pRen').onclick=startRename;$('#pName').ondblclick=startRename;
+  const pm=$('#pMiss');if(pm)pm.onclick=openMissing;
   const d=$('#pDesc');if(d)d.onclick=startDescribe;
   $('#pMenu').onclick=e=>{const rem=document.body.classList.contains('remote');openMenu(e.currentTarget,[
     [_t("Analyze again"),async()=>onTask(await api('/api/projects/'+p.id+'/refresh',{})),(_t("Reads the source folders again. Your choices stay")+'.')],
@@ -1790,8 +1820,7 @@ const OVF={pid:null,list:null,json:'',tok:0};          // all lights of the proj
 const OVO={sec:{vis:true,rig:false,src:false},run:{},night:new Set(),fr:new Set(),confirm:'',sort:'date',asc:true,fsort:'time'};
 try{const o=JSON.parse(localStorage.getItem('b2-ov2')||'{}');Object.assign(OVO.sec,o.sec||{});Object.assign(OVO.run,o.run||{});}catch(e){}
 const saveOV=()=>{try{localStorage.setItem('b2-ov2',JSON.stringify({sec:OVO.sec,run:OVO.run}));}catch(e){}};
-const RCOL={rgb:'#3584e4',hao3:'#c061cb',so3:'#9141ac',sii:'#2190a4',l:'#e5a50a',ha:'#e01b24',oiii:'#33c7de',r:'#e01b24',g:'#2ec27e',b:'#3584e4'};
-const rcol=r=>RCOL[fkind(r.filter||r.name)]||'#3584e4';
+const rcol=r=>fcol(r.filter||r.name);
 const QN={A:[_t("Good"),'ok','check','#26a269'],B:[_t("Medium"),'neutral','dot','rgba(255,255,255,.4)'],C:[_t("Weak"),'warn','warn','#cd9309']};
 const fmtH=h=>{h=h||0;return h<1?Math.round(h*60)+' min':String(Math.round(h*10)/10).replace('.',',')+' h';};
 // ---- info buttons “What does this mean?”
@@ -1799,10 +1828,15 @@ const INFO={
   exp:[_t("Exposure"),(_t("Exposure time of the lights used in this night. Hover to see the effective exposure: weighted by noise, an hour at full moon counts less than an hour in a dark night")+'.'),_t("More is better"),'up-arrow'],
   eff:[_t("Effective exposure"),(_t("Exposure time of the lights used, weighted by noise. An hour at full moon counts less than an hour in a dark night")+'.'),_t("More is better"),'up-arrow'],
   q:[_t("Quality of the night"),(_t("Signal per hour compared with the best night of the same filter: good, medium or weak")+'.')],
-  moon:[_t("Moon"),(_t("Illuminated fraction of the moon in this night. A bright moon brightens the sky background")+'.'),_t("Less is better"),'down-arrow'],
+  moon:[_t("Moon"),(_t("Illuminated fraction of the moon in this night. A bright moon brightens the sky background")+'. '+_t("The graphic shows the phase. A moon below the horizon does not matter, and narrowband filters cope with much more moon than RGB or luminance")+'.'),_t("Less is better"),'down-arrow',
+    [['ok',_t("Good"),'< 25 %'],['warn',_t("Medium"),'25–60 %'],['err',_t("Poor"),_t("> 60 % (broadband)")]]],
   st:['Status',(_t("Shows whether a night is ready: flats match and all conspicuous frames are decided. Yellow means check, red blocks stacking. Confirm conspicuous frames with V or drop them with N")+'.')],
-  fwhm:[_t("FWHM · star sharpness"),(_t("Diameter of a star at half brightness, in arcseconds (″). Depends on seeing, focus and tracking")+'.'),_t("Smaller is better"),'down-arrow'],
-  alt:[_t("Object altitude"),(_t("Altitude of the object above the horizon during the captures. Low on the horizon the image gets softer and brighter")+'.'),_t("Higher is better"),'up-arrow'],
+  fwhm:[_t("FWHM · star sharpness"),(_t("Diameter of a star at half brightness, in arcseconds (″). Depends on seeing, focus and tracking")+'. '+_t("Rough guide for amateur setups in Central Europe; with a coarse image scale (over 2″/px) the values are naturally higher")+'.'),_t("Smaller is better"),'down-arrow',
+    [['ok',_t("Good"),'< 2.5″'],['warn',_t("Medium"),'2.5–4″'],['err',_t("Poor"),'> 4″']]],
+  alt:[_t("Object altitude"),(_t("Altitude of the object above the horizon during the captures. Low on the horizon the image gets softer and brighter")+'. '+_t("Below 30° the light passes through twice as much air as at the zenith")+'.'),_t("Higher is better"),'up-arrow',
+    [['ok',_t("Good"),'> 50°'],['warn',_t("Medium"),'30–50°'],['err',_t("Poor"),'< 30°']]],
+  temp:[_t("Sensor temperature"),(_t("Temperature of the camera sensor during the captures. Colder means less thermal noise; what matters most is that it stays constant and that the darks were taken at the same temperature (±2 °C)")+'.'),_t("Colder and constant is better"),'down-arrow',
+    [['ok',_t("Good"),_t("≤ −5 °C (cooled)")],['warn',_t("Medium"),'−5…15 °C'],['err',_t("Poor"),_t("> 15 °C (uncooled, summer)")]]],
   flats:['Flats',(_t("Calibration frames that correct dust and vignetting of the optics. They must match filter and camera settings. For each night Astor takes the flats of the same night, otherwise the closest in time. An existing master flat is reused")+'.')],
   best:[_t("Best time"),(_t("Time span in which it is astronomically dark and the object is high enough")+'.')],
   rig:[_t("Equipment"),(_t("What Astor reads from the frames about mount, optics and camera. Red: costs frames. Yellow: worth a look. Blue: good to know. Green: fine")+'.')],
@@ -1815,7 +1849,8 @@ const infoBtn=k=>`<button type="button" class="ib" data-info="${k}" title="${_t(
 function showInfo(el){
   const t=el.dataset.info?INFO[el.dataset.info]:[el.dataset.it||'',el.dataset.ix||''];if(!t)return;
   const p=$('#tipPop');
-  p.innerHTML=`<b>${esc(t[0])}</b><span class="tx">${esc(t[1])}</span>${t[2]?`<span class="td okc">${ic(t[3],'s14')}${esc(t[2])}</span>`:''}`;
+  const sc=t[4]?`<span class="tscale">${t[4].map(([tone,l,v])=>`<span class="tsr"><i class="tsd ${tone}"></i><b>${esc(l)}</b><span>${esc(LANG==='de'?v.replace(/(\d)\.(\d)/g,'$1,$2'):v)}</span></span>`).join('')}</span>`:'';
+  p.innerHTML=`<b>${esc(t[0])}</b><span class="tx">${esc(t[1])}</span>${sc}${t[2]?`<span class="td okc">${ic(t[3],'s14')}${esc(t[2])}</span>`:''}`;
   openPop('tipPop',el,true);
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-info],[data-it]');if(!b)return;e.preventDefault();e.stopPropagation();showInfo(b);},true);
@@ -1940,7 +1975,7 @@ function nightHtml(v,x){
       <span>${esc(dm(x.night))}</span>
       <span class="reb"${n?` title="${_t("Effective")} ${esc(fmtH(x.eff))}"`:''}>${n?`<i style="width:${Math.max(4,Math.round(x.h/v.max*80))}px;background:${(q||QN.B)[3]}"></i>${fmtH(x.h)}`:ic('spinner','s14 spin')}</span>
       <span>${q?`<span class="pill ${q[1]}">${ic(q[2],'tiny')}${q[0]}</span>`:''}</span>
-      <span class="num">${n&&n.moon_illum!=null?Math.round(n.moon_illum)+' %':'–'}</span>
+      <span class="num">${n?moonTxt(x.night,n.moon_illum):'–'}</span>
       <span class="rsts ${I[0]}">${ic(I[1],'s14')}${esc(x.s.t)}</span>
       <span class="rch">${ic('down','s14')}</span></div>
     ${op?nightBody(v,x):''}</div>`;
@@ -1972,8 +2007,8 @@ function nightBody(v,x){
     ${n?`<p class="nwhy">${esc(n.why)}${n.todo&&!n.todo.startsWith(_t("Nothing to do"))?' '+esc(n.todo):''}</p>`:`<p class="nwhy muted">${_t("Evaluating")} …</p>`}
     <div class="ngrid"><div class="nleft">
       ${n?`<dl class="nstat">${stat('Frames',_t("{n} of {m}",{n:int(n.n_used),m:int(n.n)}))}${stat(_t("Exposure"),`${fmtH(n.used_h)}${n.eff_h!=null?` <small title="${_t("Effective exposure")}">${_t("eff.")} ${esc(fmtH(n.eff_h))}</small>`:''}`,'exp')}
-        ${stat(_t("Moon"),n.moon_illum!=null?Math.round(n.moon_illum)+' %':'–','moon')}${stat('FWHM',n.fwhm_as?num(n.fwhm_as,1)+'″':'–','fwhm')}
-        ${stat(_t("Altitude"),n.alt_min!=null?Math.round(n.alt_min)+'–'+Math.round(n.alt_max)+'°':'–','alt')}${stat('Sensor',n.temp!=null?num(n.temp,1)+' °C':'–')}</dl>`:''}
+        ${stat(_t("Moon"),moonTxt(x.night,n.moon_illum),'moon')}${stat('FWHM',n.fwhm_as?num(n.fwhm_as,1)+'″':'–','fwhm')}
+        ${stat(_t("Altitude"),n.alt_min!=null?Math.round(n.alt_min)+'–'+Math.round(n.alt_max)+'°':'–','alt')}${stat('Sensor',n.temp!=null?num(n.temp,1)+' °C':'–','temp')}</dl>`:''}
       ${f?`<div class="nflat"><div class="nflh"><span class="nlab">${_t("Flats for this night")}${infoBtn('flats')}</span>
           ${hasFlats(f)&&ids.length?`<button type="button" class="lnk" data-nflats="${esc(x.key)}" title="${_t("Show exactly these flats")}">${_t("Show")}</button>`:''}<span class="grow"></span>
           ${acked&&(f.manual||bad)?`<span class="muted">${f.manual?(hasFlats(f)?_t("Chosen by you"):_t("Without flats, confirmed by you")):_t("Checked by you")}</span><button type="button" class="lnk" data-unack="${esc(x.key)}">${_t("Undo")}</button>`:''}</div>
@@ -1981,7 +2016,7 @@ function nightBody(v,x){
           ${missing&&!conf?`<button type="button" class="lnk" data-noflats="${esc(x.key)}">${_t("Without flats")} …</button>`:''}</div>
         ${hi?`<div class="nchips">${hi}</div>`:''}
         ${conf?`<div class="ncal"><span>${_t("Without flats, dust and vignetting stay in the image")}.</span><button type="button" class="btn" data-noflatsok="${esc(x.key)}">${_t("Use without flats")}</button>${miss>1?`<button type="button" class="btn" data-noflatsall="${esc(r.id)}">${_t("For all")} ${miss} ${_t("nights")}</button>`:''}<button type="button" class="lnk" data-noflatsno>${_t("Cancel")}</button></div>`:''}</div>`:''}</div>
-      ${sky?`<div class="nsky">${skySvg(sky,n)}<div class="leg"><span><i class="l1"></i>${esc(S.P.object||S.P.name)}</span>${nSky?`<span><i class="l7"></i>${_t("Capture")} (${plural(nSky-nOut,'Frame','Frames')} ${_t("used")})</span>`:''}${nOut?`<span><i class="l8"></i>${_t("not used")}</span>`:''}<span><i class="l2"></i>${_t("Moon")}</span><span><i class="l3"></i>${_t("Twilight")}</span><span><i class="l6"></i>30${_t("° minimum altitude")}</span></div></div>`:''}</div>
+      ${sky?`<div class="nsky">${skySvg(sky,n,rcol(v.r))}<div class="leg"><span><i class="l1 lo"></i>${esc(S.P.object||S.P.name)}</span>${nSky?`<span><i class="l7" style="background:${rcol(v.r)}"></i>${_t("Capture")} (${plural(nSky-nOut,'Frame','Frames')} ${_t("used")})</span>`:''}${nOut?`<span><i class="l8"></i>${_t("not used")}</span>`:''}<span><i class="l2"></i>${_t("Moon")}</span><span><i class="l3"></i>${_t("Not astronomically dark")}</span><span><i class="l9"></i>${_t("Astronomical night begins/ends")}</span><span><i class="l6"></i>30${_t("° minimum altitude")}</span></div></div>`:''}</div>
     <div class="nfr"><div class="nfh" data-frtog="${esc(x.key)}" role="button" tabindex="0" aria-expanded="${fo}"><span class="rch${fo?' open':''}">${ic('down','s14')}</span><b>Frames</b><span class="muted">${_t("{n} of {m} used",{n:int(used),m:int(list.length)})}</span>
         ${wn?`<span class="warnc nfw">${ic('warn','s14')}${wn} ${_t("to check")}</span>`:''}<span class="grow"></span>
         ${fo?`<span class="nfo" data-stop><select data-nsort aria-label="${_t("Sort frames")}">${NFSORT.map(([k,l])=>`<option value="${k}" ${OVO.fsort===k?'selected':''}>${l}</option>`).join('')}</select><button type="button" class="lnk" data-nsel="${esc(x.key)}">${allSel?_t("Clear selection"):_t("Select all")}</button></span>`:''}</div>
@@ -2119,23 +2154,33 @@ function renderRig(){
     ${!checks.length?`<div class="rgr"><span class="infoc">${ic('info')}</span><span class="muted">${_t("note")}</span><div><span>${esc(d.diag_note||(_t("No notes")+'.'))}</span></div></div>`:''}`:'');
   wireOvHead(box,renderRig);
 }
-/* night chart: altitude 0–90° with grid, hours inside the chart, the capture window highlighted on the curve,
-   one tick per frame below (green used, red not used), moon as a dashed line with a faint area, peak labelled */
-function skySvg(s,n){
+/* night chart: altitude 0–90° with grid, hours below; outside the astronomical night (sun above −18°) shaded,
+   its start and end marked with the time; the capture window highlighted on the curve in the filter colour,
+   one tick per frame below (filter colour used, grey not used), moon as a dashed line with a faint area, peak labelled */
+function skySvg(s,n,fcolor){
   if(!s||!s.x||!s.x.length)return '';
   const xs=s.x,x0=xs[0],x1=xs[xs.length-1],L=36,R=512,T=12,B=160,id='sk'+(++twN);
   const X=x=>L+(x-x0)/(x1-x0||1)*(R-L),Y=a=>B-Math.max(0,Math.min(90,a))*(B-T)/90,f1=v=>v.toFixed(1);
   const pts=arr=>xs.map((x,i)=>f1(X(x))+','+f1(Y(arr[i]))).join(' ');
-  const sun=s.sun||[],st=[];
-  xs.forEach((x,i)=>{const a=sun[i];if(a!=null)st.push(`<stop offset="${((X(x)-L)/(R-L)).toFixed(4)}" stop-color="#fff" stop-opacity="${(.1*Math.max(0,Math.min(1,(a+18)/18))).toFixed(3)}"/>`);});
+  const sun=s.sun||[],col=fcolor||'#78aeed';
+  // astronomical night = sun below −18°: everything outside is shaded, start and end are marked with their time
+  const edges=[];for(let i=1;i<xs.length;i++){const a=sun[i-1],b=sun[i];if(a==null||b==null||(a>-18)===(b>-18))continue;
+    edges.push({x:xs[i-1]+(-18-a)/(b-a)*(xs[i]-xs[i-1]),dusk:a>-18});}
+  const shadeR=(a,b)=>`<rect x="${f1(X(a))}" y="${T}" width="${f1(Math.max(0,X(b)-X(a)))}" height="${B-T}" fill="#fff" opacity=".075"/>`;
+  let shade='',from=sun.length&&sun[0]!=null&&sun[0]>-18?x0:null;
+  for(const e of edges){if(e.dusk){if(from!=null)shade+=shadeR(from,e.x);from=null;}else from=e.x;}
+  if(from!=null)shade+=shadeR(from,x1);
+  const noDark=!edges.length&&sun.length&&sun.every(a=>a==null||a>-18);
+  const edgeL=edges.map(e=>{const ex=X(e.x);return `<line x1="${f1(ex)}" y1="${T}" x2="${f1(ex)}" y2="${B}" stroke="#c0bfbc" stroke-width="1" stroke-dasharray="2 3"/><text x="${f1(e.dusk?ex+4:ex-4)}" y="${T+10}" fill="#c0bfbc" font-size="10" text-anchor="${e.dusk?'start':'end'}">${e.dusk?'☾ ':''}${hhmm(e.x)}${e.dusk?'':' ☀'}</text>`;}).join('')
+    +(noDark?`<text x="${f1((L+R)/2)}" y="${T+12}" fill="#c0bfbc" font-size="10" text-anchor="middle">${_t("No astronomical night")}</text>`:'');
   const out=f=>f.status==='rejected'||f.status==='suggest',fr=s.frames||[];
   const grid=[0,60,90].map(a=>`<line x1="${L}" y1="${f1(Y(a))}" x2="${R}" y2="${f1(Y(a))}"/>`).join('');
   const lab=[90,60,30,0].map(a=>`<text x="30" y="${f1(Y(a)+3)}">${a}°</text>`).join('');
   const ticks=[];for(let h=Math.ceil(x0/2)*2;h<=x1+1e-6;h+=2){const x=f1(X(h));ticks.push(`<line x1="${x}" y1="${B}" x2="${x}" y2="${B+4}" stroke="#3a3a3f"/><text x="${x}" y="200">${String(Math.floor(h)%24).padStart(2,'0')}:00</text>`);}
   let win='',bars='';
   if(fr.length){const fx=fr.map(f=>X(f.x)),a=Math.min(...fx),b=Math.max(...fx),w=Math.max(2,Math.min(6,(R-L)/fr.length*.7));
-    win=`<defs><clipPath id="${id}c"><rect x="${f1(a-1)}" y="0" width="${f1(b-a+2)}" height="${B}"/></clipPath></defs><rect x="${f1(a-1)}" y="${T}" width="${f1(b-a+2)}" height="${B-T}" fill="#8ff0a4" opacity=".05"/>`;
-    bars=fr.map(f=>`<rect x="${f1(X(f.x)-w/2)}" y="170" width="${f1(w)}" height="12" rx="1.5" fill="${out(f)?'#ff938c':'#8ff0a4'}"><title>${esc((f.frame||'')+' · '+(out(f)?_t("not used"):_t("used")))}</title></rect>`).join('');}
+    win=`<defs><clipPath id="${id}c"><rect x="${f1(a-1)}" y="0" width="${f1(b-a+2)}" height="${B}"/></clipPath></defs>`;
+    bars=fr.map(f=>`<rect x="${f1(X(f.x)-w/2)}" y="${out(f)?174:170}" width="${f1(w)}" height="${out(f)?8:12}" rx="1.5" fill="${out(f)?'#6e6e73':col}"><title>${esc((f.frame||'')+' · '+(out(f)?_t("not used"):_t("used")))}</title></rect>`).join('');}
   let peak='';
   if(s.obj){let k=0;s.obj.forEach((v,i)=>{if(v>s.obj[k])k=i;});const px=X(xs[k]),py=Y(s.obj[k]),below=py<40;
     peak=`<circle cx="${f1(px)}" cy="${f1(py)}" r="3.5" fill="#0d0d0f" stroke="#ededed" stroke-width="1.5"/><text x="${f1(Math.max(L+12,Math.min(R-12,px)))}" y="${f1(below?py+16:py-8)}" fill="#ededed" font-size="10" font-weight="600" text-anchor="middle">${Math.round(s.obj[k])}°</text>`;}
@@ -2146,10 +2191,10 @@ function skySvg(s,n){
       moon+=`<text x="${f1(mx)}" y="${f1(Math.max(T+10,Y(s.moon[k])-6))}" fill="#c8c8cc" font-size="10" text-anchor="${anc}">${_t("Moon")}${n&&n.moon_illum!=null?' '+Math.round(n.moon_illum)+' %':''}</text>`;}}
   const obj=s.obj?pts(s.obj):'';
   return `<svg viewBox="0 0 520 212" class="sky" role="img" aria-label="${_t("Object altitude and moon during the night, with capture window and frames")}">
-    ${st.length?`<defs><linearGradient id="${id}">${st.join('')}</linearGradient></defs><rect x="${L}" y="${T}" width="${R-L}" height="${B-T}" fill="url(#${id})"/>`:''}${win}
+    ${shade}${win}
     <g stroke="#26262a">${grid}</g><line x1="${L}" y1="${f1(Y(30))}" x2="${R}" y2="${f1(Y(30))}" stroke="#5a5a60" stroke-dasharray="4 4"/>
-    <g fill="#8e8e93" font-size="10" text-anchor="end">${lab}</g>${moon}
-    ${obj?`<polyline points="${obj}" fill="none" stroke="#78aeed" stroke-width="2" opacity=".55" stroke-linejoin="round"/>${fr.length?`<polyline points="${obj}" fill="none" stroke="#8ff0a4" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" clip-path="url(#${id}c)"/>`:''}`:''}
+    <g fill="#8e8e93" font-size="10" text-anchor="end">${lab}</g>${edgeL}${moon}
+    ${obj?`<polyline points="${obj}" fill="none" stroke="#ededed" stroke-width="1.5" opacity=".45" stroke-linejoin="round"/>${fr.length?`<polyline points="${obj}" fill="none" stroke="${col}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" clip-path="url(#${id}c)"/>`:''}`:''}
     ${peak}${bars}<g fill="#8e8e93" font-size="10" text-anchor="middle">${ticks.join('')}</g></svg>`;
 }
 // twilight: even transition from bright (sun on the horizon) to dark (−18°)
@@ -2175,9 +2220,9 @@ function renderTonight(t){
   const moon=`${_t("Moon")} ${t.illum} %, `+(ev.length?ev.join(', '):(t.moon_up||[])[0]?_t("above the horizon all night"):_t("below the horizon all night"));
   const span=t.best?hhmm(t.best[0])+' – '+hhmm(t.best[1]):'';
   box.innerHTML=ovHead('vis','night',_t("Tonight"),'',t.best?`<span class="pill ok">${ic('check','tiny')}${_t("Well visible")} ${span}</span>`:`<span class="pill neutral">${_t("No dark window above")} ${t.min_alt}°</span>`,open)+(open?`<div class="tonb"><div class="tonc">${tonightSvg(t)}
-      <div class="leg big"><span><i class="l1"></i>${esc(t.target||S.P.name)}</span><span><i class="l2"></i>${_t("Moon")}</span><span><i class="l3"></i>${_t("Twilight")}</span><span><i class="l5"></i>${_t("now")}</span><span><i class="l6"></i>${t.min_alt}${_t("° minimum altitude")}</span></div></div>
+      <div class="leg big"><span><i class="l1"></i>${esc(t.target||S.P.name)}</span><span><i class="l2"></i>${_t("Moon")}</span><span><i class="l3"></i>${_t("Not astronomically dark")}</span><span><i class="l9"></i>${_t("Astronomical night begins/ends")}</span><span><i class="l5"></i>${_t("now")}</span><span><i class="l6"></i>${t.min_alt}${_t("° minimum altitude")}</span></div></div>
     <div class="tonr"><div><span class="muted ton1">${_t("Best time")} ${infoBtn('best')}</span><b class="ton2">${span||'–'}</b><span class="muted">${t.best?`${num(t.best_h,1)} ${_t("h dark and above")} ${t.min_alt}°`:`${_t("never dark and above")} ${t.min_alt}°`}</span></div>
-      <div class="ton3"><span>${ic('up-arrow')}${_t("Culmination")} ${t.obj_max!=null?Math.round(t.obj_max)+'°':'–'}</span><span>${ic('nightlight')}${esc(moon)}</span><span>${ic('clock2')}${_t("Astronomically dark")} ${hhmm(t.dusk)} – ${hhmm(t.dawn)}</span>
+      <div class="ton3"><span>${ic('up-arrow')}${_t("Culmination")} ${t.obj_max!=null?Math.round(t.obj_max)+'°':'–'}</span><span>${moonIc(t.night,t.illum,18)||ic('nightlight')}${esc(moon)}</span><span>${ic('clock2')}${_t("Astronomically dark")} ${hhmm(t.dusk)} – ${hhmm(t.dawn)}</span>
       <span class="muted small">${_t("Night of")} ${esc(dm(t.night))} · ${esc(t.site)}</span></div></div></div>`:'');
   wireOvHead(box,()=>renderTonight(t));
 }
@@ -2191,6 +2236,7 @@ function tonightSvg(t){
     <line x1="0" y1="${Y(t.min_alt)}" x2="${W}" y2="${Y(t.min_alt)}" stroke="rgba(255,255,255,.3)" stroke-width="1.5" stroke-dasharray="4 4"/><line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="rgba(255,255,255,.4)" stroke-width="1.5"/>
     <text x="8" y="${Y(t.min_alt)-5}" fill="rgba(255,255,255,.6)" font-size="12">${t.min_alt}°</text>
     ${now>=x0&&now<=x1?`<line x1="${X(now).toFixed(1)}" y1="0" x2="${X(now).toFixed(1)}" y2="${H}" stroke="#f6d32d" stroke-width="2"/><text x="${(X(now)+6).toFixed(1)}" y="18" fill="#f6d32d" font-size="13">${_t("now")}</text>`:''}
+    ${[[t.dusk,1],[t.dawn,0]].filter(([h])=>h!=null&&h>x0&&h<x1).map(([h,d])=>{const ex=X(h).toFixed(1);return `<line x1="${ex}" y1="0" x2="${ex}" y2="${H}" stroke="rgba(255,255,255,.55)" stroke-width="1.2" stroke-dasharray="2 4"/><text x="${d?(X(h)+5).toFixed(1):(X(h)-5).toFixed(1)}" y="${H-8}" fill="rgba(255,255,255,.7)" font-size="12" text-anchor="${d?'start':'end'}">${d?'☾ ':''}${hhmm(h)}${d?'':' ☀'}</text>`;}).join('')}
     <polyline points="${pts(t.moon)}" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="2.5" stroke-dasharray="7 5" stroke-linecap="round"/>
     ${mi>=0?`<text x="${Math.max(24,Math.min(W-24,X(xs[mi]))).toFixed(1)}" y="${Math.max(14,Y(t.moon[mi])-8).toFixed(1)}" fill="rgba(255,255,255,.65)" font-size="12" text-anchor="middle">${_t("Moon")}</text>`:''}
     <polyline points="${pts(t.obj)}" fill="none" stroke="#78aeed" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${ticks.join('')}</svg>`;
@@ -2806,9 +2852,13 @@ const chev=o=>`<span class="chev${o?' open':''}">${ic('down','s14')}</span>`;
    one. ACC[group] = open key ('' = all closed); without an entry the view's default applies. */
 const ACC={};
 try{Object.assign(ACC,JSON.parse(localStorage.getItem('b2-acc')||'{}'));}catch(e){}
-const accCur=(g,def)=>g in ACC?ACC[g]:(def||'');
-const accIs=(g,k,def)=>accCur(g,def)===k;
-function accToggle(g,k,def){ACC[g]=accCur(g,def)===k?'':k;try{localStorage.setItem('b2-acc',JSON.stringify(ACC));}catch(e){}}
+// solo mode (setting): opening an entry closes the others of its group; otherwise any number can be open
+const SOLO=()=>!!((S.boot&&S.boot.settings)||{}).solo_accordions;
+// ACC[group] = list of open keys (older versions stored one key as a string)
+const accCur=(g,def)=>{const v=g in ACC?ACC[g]:(def?[def]:[]);return Array.isArray(v)?v:(v?[v]:[]);};
+const accIs=(g,k,def)=>accCur(g,def).includes(k);
+function accToggle(g,k,def){const cur=accCur(g,def);ACC[g]=cur.includes(k)?cur.filter(x=>x!==k):SOLO()?[k]:cur.concat([k]);
+  try{localStorage.setItem('b2-acc',JSON.stringify(ACC));}catch(e){}}
 function accHead(g,k,open,title,meta,extra){
   // buttons on the right (extra) sit NEXT TO the header button – buttons must not be nested
   return `<div class="acchw"><button type="button" class="acch${open?' open':''}" data-acc="${esc(g)}" data-acck="${esc(k)}" aria-expanded="${open}">${chev(open)}<span class="at">${title}</span>${meta?`<span class="am">${meta}</span>`:''}</button>${extra?`<span class="ax">${extra}</span>`:''}</div>`;
@@ -2830,7 +2880,11 @@ document.addEventListener('click',e=>{
 const GCLK={g:null,t:0,any:false};
 function accGroupClick(e,g,keys,isOpen,setOpen,toggle){
   if(e&&e.detail===2&&GCLK.g===g&&Date.now()-GCLK.t<900){const open=!GCLK.any;GCLK.g=null;keys.forEach(k=>setOpen(k,open));return true;}
-  GCLK.g=g;GCLK.t=Date.now();GCLK.any=keys.some(isOpen);toggle();return false;
+  GCLK.g=g;GCLK.t=Date.now();GCLK.any=keys.some(isOpen);
+  const before=keys.filter(isOpen);toggle();
+  // solo mode: the entry that was just opened stays the only open one of its group
+  if(SOLO()){const opened=keys.filter(k=>isOpen(k)&&!before.includes(k));if(opened.length)keys.forEach(k=>{if(!opened.includes(k))setOpen(k,false);});}
+  return false;
 }
 function wireAcc(root,def,redraw){
   $$('[data-acc]',root).forEach(b=>b.onclick=()=>{accToggle(b.dataset.acc,b.dataset.acck,def);redraw();});
@@ -3169,10 +3223,7 @@ function renderGallery(box){
     <div class="ghd"><h2>${_t("images")}</h2><span class="muted" id="gCount"></span>${infoBtn('stackq')}<span class="grow"></span><button type="button" class="btn icon hideremote" id="gMenu" title="${_t("Add and compare images")}" aria-label="${_t("Add and compare images")}">${ic('more')}</button></div>
     <div id="gBody"></div></div>`;
   const gm=$('#gMenu');if(gm)gm.onclick=()=>{const dn=doneStacks();openMenu(gm,[
-    [(_t("Add images")+' …'),async()=>{const r=await api('/api/pick-files',{initial:''});await addImages(r.paths);},(_t("JPEG, PNG, TIFF, PSD, XISF, FITS. The files stay where they are")+'.')],
-    [(_t("Add folder")+' …'),async()=>{const f=await pickFolder('');if(f)await addImages([f]);}],
-    [(_t("Enter path")+' …'),async()=>{const v=await askText(_t("Add image or folder"),_t("Path"),'',(_t("An image or a whole folder")+'.'),_t("Add"));if(v)await addImages([v]);}],
-    [(_t("Import stacks")+' …'),()=>openImport()],
+    [(_t("Add folder")+' …'),async()=>{const f=await pickFolder('');if(f)await addImages([f]);},(_t("All images in it: JPEG, PNG, TIFF, PSD, XISF, FITS. The files stay where they are")+'.')],
     ...(dn.length>=2?[null,[_t("Compare newest stack"),()=>{
       // newest stack vs. the next older one of the same run (otherwise the next older one at all)
       const b=dn[0],a=dn.slice(1).find(x=>x.run_label===b.run_label)||dn[1];openCompare(a.id,b.id);}]]:[])]);};
@@ -3271,7 +3322,16 @@ function renderGv(){
   ld.classList.toggle('center',!!a.missing);
   if(a.missing){img.removeAttribute('src');ld.hidden=false;ld.innerHTML=`${ic('warn','s14')} ${_t("File missing – it was moved or deleted")}.`;}
   else{img.src=a.thumb_url;ld.hidden=false;ld.innerHTML=`${ic('spinner','s14 spin')} ${_t("loading large view")} …`;
-    const hi=new Image();hi.onload=()=>{if(tok===GV.tok){img.src=hi.src;ld.hidden=true;}};hi.onerror=()=>{if(tok===GV.tok)ld.innerHTML=`${ic('warn','s14')} ${_t("There is no preview for this format")}.`;};hi.src=a.view_url;}
+    // always in full resolution (like the comparison): the large view first, then the full image; the stack
+    // preview and the 1800 px view are only steps on the way
+    const srcs=[a.view_url,a.id?'/api/assets/'+a.id+'/full?v='+encodeURIComponent(a.version||''):null].filter(Boolean);
+    let got=false;
+    const step=i=>{if(i>=srcs.length||tok!==GV.tok)return;const hi=new Image();
+      hi.onload=()=>{if(tok!==GV.tok)return;img.src=hi.src;got=true;
+        if(i<srcs.length-1){ld.innerHTML=`${ic('spinner','s14 spin')} ${_t("loading full resolution")} …`;step(i+1);}else ld.hidden=true;};
+      hi.onerror=()=>{if(tok!==GV.tok)return;if(i<srcs.length-1)step(i+1);else if(got)ld.hidden=true;else ld.innerHTML=`${ic('warn','s14')} ${_t("There is no preview for this format")}.`;};
+      hi.src=srcs[i];};
+    step(0);}
   const gst=a.stack&&(S.P.stacks||[]).find(x=>x.id===a.stack_id);
   $('#gvSide').innerHTML=`<div class="row" style="gap:8px">${a.cover?`<span class="pill info">${ic('star','tiny')} ${_t("Project picture")}</span>`:''}${a.missing?('<span class="pill err">'+_t("File missing")+'</span>'):''}<span class="pill ${a.stack?'info':'neutral'}">${a.stack?'Stack':esc(EXTN[a.ext]||a.ext)}</span></div>
     <div class="meta"><span>${_t("Belongs to")}</span><span>${esc(a.stack_name?'Stack '+a.stack_name:_t("whole project"))}</span><span>${_t("Located in")}</span><span>${esc(a.place||'')}</span><span>${_t("Size")}</span><span>${bytes(a.size)}</span><span>${_t("Added")}</span><span>${esc(ymd(a.added_at))}</span></div>
@@ -3461,11 +3521,40 @@ async function pollUpdate(){
   if($('#updDlg').open)renderUpdate();
   pollUpdate.t=setTimeout(pollUpdate,UPD&&UPD.latest?30*60000:60000);
 }
+/* small Markdown renderer for release notes (headings, lists, paragraphs, bold, italic, code, links, rules);
+   everything is escaped first, so the text from GitHub can never inject HTML */
+function mdInline(t){
+  return esc(t).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')
+    .replace(/(^|[\s(])\*([^*\s][^*]*?)\*(?=[\s.,;:)!?]|$)/g,'$1<i>$2</i>').replace(/(^|[\s(])_([^_\s][^_]*?)_(?=[\s.,;:)!?]|$)/g,'$1<i>$2</i>')
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,'<span class="mdl" title="$2">$1</span>');
+}
+function md(src){
+  const out=[];let para=[],list=null;
+  const flushP=()=>{if(para.length){out.push('<p>'+mdInline(para.join(' '))+'</p>');para=[];}};
+  const flushL=()=>{if(list){out.push(`<${list.t}>${list.items.map(x=>'<li>'+mdInline(x)+'</li>').join('')}</${list.t}>`);list=null;}};
+  for(const raw of String(src||'').replace(/\r/g,'').split('\n')){
+    const l=raw.replace(/\s+$/,'');let m;
+    if(!l.trim()){flushP();flushL();continue;}
+    if(/^\s*<!--.*-->\s*$/.test(l))continue;
+    if((m=l.match(/^(#{1,6})\s+(.*)$/))){flushP();flushL();const h=Math.min(5,Math.max(3,m[1].length+1));out.push(`<h${h}>${mdInline(m[2])}</h${h}>`);continue;}
+    if(/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)){flushP();flushL();out.push('<hr>');continue;}
+    if((m=l.match(/^\s*([-*+]|\d+[.)])\s+(.*)$/))){flushP();const t=/\d/.test(m[1])?'ol':'ul';if(!list||list.t!==t){flushL();list={t,items:[]};}list.items.push(m[2]);continue;}
+    if(list&&/^\s+\S/.test(raw)){list.items[list.items.length-1]+=' '+l.trim();continue;}
+    flushL();para.push(l.trim());
+  }
+  flushP();flushL();return out.join('');
+}
+// release notes carry both languages (<!-- lang:en --> … <!-- lang:de --> …): show the one of the interface
+function notesFor(n){
+  const m=[...String(n||'').matchAll(/<!--\s*lang:(\w+)\s*-->/g)];if(!m.length)return n;
+  const parts={};m.forEach((x,i)=>{parts[x[1]]=n.slice(x.index+x[0].length,i+1<m.length?m[i+1].index:undefined);});
+  return parts[LANG]||parts.en||n;
+}
 function renderUpdate(){
   const u=UPD||{},d=u.download,act=[...S.tasks.values()].length>0;
   $('#updTitle').textContent=u.newer?`Version ${u.latest} ${_t("is available")}`:'Astor';
   let h=`<div class="meta" style="border:0;padding:0;max-width:360px"><span>${_t("Installed")}</span><span><b>${esc(u.current||(S.boot&&S.boot.version)||'?')}</b></span>${u.latest?`<span>${_t("Newest")}</span><span>${esc(u.latest)}${u.published?' · '+ymd(u.published):''}</span>`:''}</div>`;
-  if(u.notes)h+=`<div class="notes">${esc(u.notes)}</div>`;
+  if(u.notes)h+=`<div class="notes md">${md(notesFor(u.notes))}</div>`;
   if(d&&d.state==='download'){const pc=d.total?Math.round(100*d.done/d.total):0;
     h+=`<div>${_t("Downloading new version")} … ${pc} % (${num(d.done/1048576,0)} ${_t("of")} ${num((d.total||0)/1048576,0)} MB)<div class="pbar"><div style="width:${pc}%"></div></div></div>`;}
   else if(d&&d.state==='restart')h+=`<div><b>${_t("Restarting")} …</b> ${_t("A small window shows the replacement; Astor opens in the new version shortly")}.</div>`;
@@ -3597,6 +3686,7 @@ const SETF=[
   ['min_free_ram_gb',(_t("Min. free RAM (GB")+')'),'number',(_t("Stacking does not start below this – protects against crashes")+'.')],
   ['keep_awake',_t("Keep the PC awake while stacking"),'bool',(_t("Prevents sleep mode")+'.')],
   ['open_results',_t("Open the result in PixInsight after stacking"),'bool',''],
+  ['solo_accordions',_t("Solo mode for lists"),'bool',(_t("Only one entry per group is open at a time (months, filters, nights): opening one closes the others")+'.')],
 ];
 function openSettings(){
   const s=(S.boot&&S.boot.settings)||{};

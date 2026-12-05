@@ -253,6 +253,8 @@ def test_changelog_has_entry_for_current_version(tmp_path):
     release_notes.main(astrostack.__version__, str(out), "abc123")
     text = out.read_text(encoding="utf-8")
     assert "program window" in text and "abc123" in text and len(text) > 300
+    # both languages, marked for the update dialog
+    assert "<!-- lang:en -->" in text and "<!-- lang:de -->" in text and "Programmfenster" in text
     assert release_notes.section("0.0.0", "## 0.1\nx") is None
 
 
@@ -285,3 +287,11 @@ def test_version_is_the_same_in_package_and_pyproject():
     root = os.path.dirname(os.path.dirname(__file__))
     toml = open(os.path.join(root, "pyproject.toml"), encoding="utf-8").read()
     assert re.search(r'^version = "([^"]+)"', toml, re.M).group(1) == astrostack.__version__
+
+
+def test_german_changelog_has_the_same_versions():
+    import re
+    root = os.path.dirname(os.path.dirname(__file__))
+    heads = [re.findall(r"^## (\S+)", open(os.path.join(root, n), encoding="utf-8").read(), re.M)
+             for n in ("CHANGELOG.md", "CHANGELOG.de.md")]
+    assert heads[0] == heads[1] and heads[0]
