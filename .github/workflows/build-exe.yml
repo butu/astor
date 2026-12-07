@@ -23,19 +23,17 @@ jobs:
         # A push to main publishes v<version>. If that release already exists (version not bumped, or main
         # moved on in parallel), stop here instead of replacing its exe – that is how v0.16.0 got overwritten.
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $v = python -c "import re,pathlib; print(re.search(r'__version__ = \"([^\"]+)\"', pathlib.Path('astrostack/__init__.py').read_text()).group(1))"
-          $tag = "v$v"
-          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
-          if ($LASTEXITCODE -eq 0) {
-            Write-Host "::error::Release $tag already exists. Bump the version in astrostack/__init__.py and pyproject.toml (and add a CHANGELOG section) before pushing to main."
+          v=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' astrostack/__init__.py | tr -d '\r')
+          if [ -z "$v" ]; then echo "::error::Could not read __version__ from astrostack/__init__.py"; exit 1; fi
+          if gh release view "v$v" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release v$v already exists. Bump the version in astrostack/__init__.py and pyproject.toml (and add a CHANGELOG section) before pushing to main."
             exit 1
-          }
-          $global:LASTEXITCODE = 0
-          Write-Host "Release $tag does not exist yet – OK"
+          fi
+          echo "Release v$v does not exist yet – OK"
 
       - name: Dependencies
         run: |
