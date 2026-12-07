@@ -3,6 +3,11 @@
 Neueste Version oben. Der Abschnitt der aktuellen Version erscheint auch im Update-Dialog von Astor. Vor Version 1.0
 hieß Astor b2stacker; die Einträge darunter behalten den alten Namen. Die englische Fassung steht in `CHANGELOG.md`.
 
+## 1.3.1 – 2026-12-07
+
+- **Sicherere Veröffentlichung:** Eine neue Version kann eine bereits veröffentlichte nicht mehr versehentlich
+  ersetzen. Am Programm selbst ändert sich nichts.
+
 ## 1.3.0 – 2026-12-05
 
 - **Mehrere Monate gleichzeitig offen:** Auf der Startseite (nach Monat gruppiert) lassen sich beliebig viele Monate

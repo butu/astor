@@ -3,6 +3,11 @@
 Newest version first (German: [CHANGELOG.de.md](CHANGELOG.de.md)). The section of the current version also appears
 in Astor's update dialog. Astor was called b2stacker before version 1.0; the entries below keep the old name.
 
+## 1.3.1 – 2026-12-07
+
+- **Safer releases:** a new version can no longer accidentally replace an already published release. Nothing changes
+  in the program itself.
+
 ## 1.3.0 – 2026-12-05
 
 - **Several months open at once:** on the start page, grouped by month, any number of months can be open. The new
