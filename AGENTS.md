@@ -35,4 +35,4 @@
 - New bundled resources (HTML/JS/JSON, e.g. a new `locale/<lang>.json`) must be covered by both `pyproject.toml` package-data and the explicit `datas` list in `packaging/astrostack.spec`.
 - Every version needs a `## <version>` section in `CHANGELOG.md` (English, user-facing); `packaging/release_notes.py` turns it into the GitHub release text shown in the in-app update dialog, and `tests/test_hardening.py` fails without it.
 - Keep versions in `astrostack/__init__.py` and `pyproject.toml` synchronized. Release tags are derived from `astrostack.__version__`, including tag-triggered builds.
-- A push to `main` or a `v*` tag builds and publishes a GitHub release; reusing a version replaces its exe asset. Do not treat pushing `main` as a deploy-free operation.
+- A push to `main` or a `v*` tag builds and publishes a GitHub release; if release `v<version>` already exists, the build fails at its first step instead of replacing the exe, so bump the version first. Do not treat pushing `main` as a deploy-free operation.

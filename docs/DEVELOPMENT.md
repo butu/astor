@@ -55,7 +55,8 @@ pyinstaller packaging/astrostack.spec --noconfirm   # → dist/Astor.exe
 ```
 
 Every push to `main` builds the exe on GitHub (Windows), tests it and publishes it as release `v<version>` (version in
-`astrostack/__init__.py`; the same version replaces the file).
+`astrostack/__init__.py`). If release `v<version>` already exists, the build stops before building instead of
+replacing its exe – bump the version first).
 
 ### Translations
 

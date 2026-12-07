@@ -42,7 +42,8 @@ Local results do not replace the Windows CI: push a feature branch, then `gh run
 ## Rules
 
 - **A push to `main` (or a `v*` tag) builds and publishes a release** that is offered to the user as an update. Only
-  with explicit consent; otherwise push a feature branch.
+  with explicit consent; otherwise push a feature branch. Before pushing, `git fetch origin main --tags` and pick a version
+  above the highest existing tag – CI refuses to overwrite an existing release.
 - Every new version: `astrostack/__init__.py` + `pyproject.toml` + a section in `CHANGELOG.md` (English, for users).
 - Every start of an external program gets a fixed working folder (`system.pixinsight_cwd`, `appclient.start_cwd`):
   under the Claude desktop app it would otherwise be `C:\Windows\System32`, and PixInsight 1.9.6 crashes there
