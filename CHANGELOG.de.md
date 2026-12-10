@@ -9,6 +9,8 @@ hieß Astor b2stacker; die Einträge darunter behalten den alten Namen. Die engl
   alter Download) gestartet, nachdem ein neueres Astor die Daten schon aktualisiert hat, bricht sie nicht mehr mit einem
   Fehlerfenster ab. Gibt es das installierte Astor, wird stattdessen dieses gestartet; sonst bietet Astor an, die
   neueste Version gleich herunterzuladen und zu installieren. Die Daten bleiben in jedem Fall unverändert.
+- **Claude startet das richtige Astor:** Zeigt der Eintrag in der Claude-App noch auf eine alte Astor-Kopie, öffnet die
+  Claude-Verbindung jetzt das installierte Astor statt dieser Kopie im Hintergrund.
 - Die Update-Prüfung nutzt den neuen Repository-Namen (`butu/astor`).
 
 ## 1.3.1 – 2026-12-07
