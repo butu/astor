@@ -52,6 +52,12 @@ def find() -> str | None:
 def _start_command(window: bool) -> list[str]:
     if getattr(sys, "frozen", False):
         base = [sys.executable]
+        try:          # a stray copy (old download, Claude entry to an old file): start the installed, updated Astor
+            from . import install
+            if sys.platform == "win32" and not install.is_installed() and os.path.exists(install.install_exe()):
+                base = [install.install_exe()]
+        except Exception:  # noqa: BLE001
+            pass
     else:
         base = [sys.executable, "-m", "astrostack"]
     return base if window else base + ["gui", "--no-browser"]

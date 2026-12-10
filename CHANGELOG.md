@@ -9,6 +9,8 @@ in Astor's update dialog. Astor was called b2stacker before version 1.0; the ent
   after a newer Astor has already updated the data, it no longer dies with an error window. If the installed Astor
   exists, that one is started instead; otherwise Astor offers to download and install the newest version right away.
   The data stays untouched either way.
+- **Claude starts the right Astor:** if the Claude app's entry still points to an old copy of Astor, the Claude
+  connection now opens the installed Astor instead of that copy in the background.
 - The update check uses the new repository name (`butu/astor`).
 
 ## 1.3.1 – 2026-12-07

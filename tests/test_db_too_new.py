@@ -110,3 +110,19 @@ def test_run_does_not_crash_on_a_too_new_database(monkeypatch):
     monkeypatch.setattr(window, "database_too_new", seen.append)
     window.run(0)
     assert seen == [ERR]
+
+
+def test_mcp_bridge_from_a_stray_copy_starts_the_installed_astor(tmp_path, monkeypatch):
+    """Claude's entry pointed to an old Astor.exe: the bridge started that copy in the background, and it crashed."""
+    from astrostack import appclient, install
+    target = tmp_path / "Astor" / "Astor.exe"
+    target.parent.mkdir()
+    target.write_bytes(b"MZ")
+    monkeypatch.setattr(appclient.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(appclient.sys, "platform", "win32")
+    monkeypatch.setattr(appclient.sys, "executable", str(tmp_path / "Downloads" / "Astor.exe"))
+    monkeypatch.setattr(install, "install_exe", lambda app="Astor": str(target))
+    assert appclient._start_command(True) == [str(target)]
+    assert appclient._start_command(False) == [str(target), "gui", "--no-browser"]
+    monkeypatch.setattr(appclient.sys, "executable", str(target))          # the installed one starts itself
+    assert appclient._start_command(True) == [str(target)]
