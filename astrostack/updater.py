@@ -21,7 +21,7 @@ import urllib.request
 from . import __version__, logbook
 from .i18n import tr
 
-REPO = "butu/b2stacker"
+REPO = "butu/astor"                     # renamed from butu/b2stacker; GitHub redirects the old name
 API = "https://api.github.com/repos/%s/releases/latest" % REPO
 ASSET = "Astor.exe"
 CHECK_EVERY_S = 6 * 3600

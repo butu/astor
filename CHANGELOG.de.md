@@ -3,6 +3,14 @@
 Neueste Version oben. Der Abschnitt der aktuellen Version erscheint auch im Update-Dialog von Astor. Vor Version 1.0
 hieß Astor b2stacker; die Einträge darunter behalten den alten Namen. Die englische Fassung steht in `CHANGELOG.md`.
 
+## 1.3.2 – 2026-12-10
+
+- **Kein Absturz mehr, wenn ein älteres Astor auf neuere Daten trifft:** Wird eine ältere Kopie von Astor (z. B. ein
+  alter Download) gestartet, nachdem ein neueres Astor die Daten schon aktualisiert hat, bricht sie nicht mehr mit einem
+  Fehlerfenster ab. Gibt es das installierte Astor, wird stattdessen dieses gestartet; sonst bietet Astor an, die
+  neueste Version gleich herunterzuladen und zu installieren. Die Daten bleiben in jedem Fall unverändert.
+- Die Update-Prüfung nutzt den neuen Repository-Namen (`butu/astor`).
+
 ## 1.3.1 – 2026-12-07
 
 - **Sicherere Veröffentlichung:** Eine neue Version kann eine bereits veröffentlichte nicht mehr versehentlich

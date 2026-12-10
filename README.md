@@ -5,8 +5,8 @@
 
 # Astor – Astrophotography Organizer
 
-[![tests](https://github.com/butu/b2stacker/actions/workflows/tests-windows.yml/badge.svg)](https://github.com/butu/b2stacker/actions/workflows/tests-windows.yml)
-[![release](https://img.shields.io/github/v/release/butu/b2stacker?label=release)](https://github.com/butu/b2stacker/releases/latest)
+[![tests](https://github.com/butu/astor/actions/workflows/tests-windows.yml/badge.svg)](https://github.com/butu/astor/actions/workflows/tests-windows.yml)
+[![release](https://img.shields.io/github/v/release/butu/astor?label=release)](https://github.com/butu/astor/releases/latest)
 ![Windows](https://img.shields.io/badge/platform-Windows-blue.svg)
 ![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)
 
@@ -47,7 +47,7 @@ It runs on your own Windows PC, in English or German.
 
 ## Getting started
 
-Download **`Astor.exe`** from the [latest release](https://github.com/butu/b2stacker/releases/latest) and double-click
+Download **`Astor.exe`** from the [latest release](https://github.com/butu/astor/releases/latest) and double-click
 it. Windows SmartScreen may warn the first time: "More info" → "Run anyway". The start page offers to install Astor to
 `%LOCALAPPDATA%\Astor\`, with a Start menu shortcut and reliable updates.
 

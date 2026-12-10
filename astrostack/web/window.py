@@ -11,10 +11,13 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 import threading
 import time
 
 from .. import __version__, logbook
+from .. import db as dbm
 from . import desktop as oldwin
 from ..settings import Settings
 from . import server
@@ -30,6 +33,79 @@ def _start(port: int) -> server.WebServer:
     return srv
 
 
+REDIRECTED = "B2_TOO_NEW_REDIRECTED"
+
+
+def _message_box(text: str, title: str, yes_no: bool = False) -> bool:
+    """Native Windows message box (there is no program window yet). → True for “Yes” (or OK)."""
+    if sys.platform != "win32":
+        print(title + ": " + text, file=sys.stderr)
+        return False
+    import ctypes
+    flags = (0x04 if yes_no else 0x00) | (0x30 if yes_no else 0x10) | 0x00010000   # Yes/No|OK, warning|error, foreground
+    return ctypes.windll.user32.MessageBoxW(None, text, title, flags) in (1, 6)        # IDOK, IDYES
+
+
+def _start_detached(exe: str) -> None:
+    from ..appclient import independent_env
+    env = dict(independent_env(), **{REDIRECTED: "1"})
+    subprocess.Popen([exe], close_fds=True, env=env, cwd=os.path.dirname(exe),
+                     creationflags=0x00000008 | 0x00000200 if sys.platform == "win32" else 0)
+
+
+def database_too_new(err: Exception, ask=_message_box, start=_start_detached, updater=None, install=None,
+                     wait_s: float = 600) -> str:
+    """This Astor is older than the database in the working directory (another, newer Astor already updated it).
+
+    Never touches the database. Instead of a crash with a traceback:
+      1. Started from a copy outside the installation place (e.g. an old download) while the installed Astor.exe
+         exists → start that one instead (it is the one the updater keeps current).
+      2. Otherwise offer the update right here, without opening the database; or quit with a clear message.
+    → what happened: "redirected", "update", "update_failed", "declined" (for tests and the log)."""
+    from .. import install as _install, updater as _updater
+    install = install or _install
+    updater = updater or _updater
+    title = "Astor " + __version__
+    logbook.error("Database too new: %s" % err)
+    try:
+        exe, target = install.current_exe(), install.install_exe()
+        if (exe and not install.is_installed(exe) and os.path.exists(target) and not os.environ.get(REDIRECTED)):
+            logbook.event("too_new_redirect", exe=exe, target=target)
+            start(target)
+            return "redirected"
+    except Exception:  # noqa: BLE001 – then offer the update
+        pass
+    workdir = ""
+    try:
+        workdir = Settings.load().workdir
+    except Exception:  # noqa: BLE001
+        pass
+    text = tr("Your Astor data (%s) was already opened by a newer Astor version. This version (%s) cannot read it "
+              "and leaves it untouched.\n\n%s") % (workdir or "?", __version__, err)
+    if not updater.frozen():
+        ask(text + "\n\n" + tr("Started from source code – please update with “git pull”."), title)
+        return "declined"
+    if not ask(text + "\n\n" + tr("Download and install the newest Astor now?"), title, True):
+        return "declined"
+    done = threading.Event()
+    try:
+        updater.check(force=True)
+        updater.start_install(done.set)
+        while not done.wait(0.5):
+            dl = updater.status().get("download") or {}
+            if dl.get("state") == "error":
+                raise RuntimeError(dl.get("error") or "?")
+            wait_s -= 0.5
+            if wait_s <= 0:
+                raise RuntimeError(tr("The download takes too long."))
+        return "update"
+    except Exception as e:  # noqa: BLE001
+        logbook.error("Update after a too new database failed: %s" % e)
+        ask(tr("The update failed: %s\n\nPlease download the newest Astor.exe from %s.")
+            % (e, "https://github.com/%s/releases/latest" % updater.REPO), title)
+        return "update_failed"
+
+
 def run(port: int = server.PORT) -> None:
     url = server.already_running(port)
     srv = None
@@ -40,7 +116,11 @@ def run(port: int = server.PORT) -> None:
         except Exception:  # noqa: BLE001
             pass
     else:
-        srv = _start(port)
+        try:
+            srv = _start(port)
+        except dbm.DatabaseTooNew as e:
+            database_too_new(e)
+            return
         url = srv.url
     logbook.event("window_start", url=url, ui="web", attach=srv is None)
     try:

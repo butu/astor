@@ -3,6 +3,14 @@
 Newest version first (German: [CHANGELOG.de.md](CHANGELOG.de.md)). The section of the current version also appears
 in Astor's update dialog. Astor was called b2stacker before version 1.0; the entries below keep the old name.
 
+## 1.3.2 – 2026-12-10
+
+- **No more crash when an older Astor meets newer data:** if an older copy of Astor (e.g. an old download) is started
+  after a newer Astor has already updated the data, it no longer dies with an error window. If the installed Astor
+  exists, that one is started instead; otherwise Astor offers to download and install the newest version right away.
+  The data stays untouched either way.
+- The update check uses the new repository name (`butu/astor`).
+
 ## 1.3.1 – 2026-12-07
 
 - **Safer releases:** a new version can no longer accidentally replace an already published release. Nothing changes

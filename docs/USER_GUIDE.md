@@ -29,7 +29,7 @@ language). This guide uses the English labels.
 
 ## 1. Installation and first start
 
-1. Download **`Astor.exe`** from [Releases](https://github.com/butu/b2stacker/releases/latest) and double-click
+1. Download **`Astor.exe`** from [Releases](https://github.com/butu/astor/releases/latest) and double-click
    it. SmartScreen warning: "More info" → "Run anyway".
 2. If Astor runs from the download folder, the start page offers **Install**. Astor then always lives in
    `%LOCALAPPDATA%\Astor\Astor.exe`, gets a Start menu shortcut, and updates work reliably. The downloaded
